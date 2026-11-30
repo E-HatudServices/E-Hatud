@@ -1,0 +1,2459 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>E-Hatud | Admin Console</title>
+  <link rel="manifest" href="./admin-manifest.json" />
+  <meta name="theme-color" content="#0f172a" />
+  <link rel="icon" type="image/png" sizes="192x192" href="./admin-icon-192.png" />
+  <link rel="icon" type="image/png" sizes="512x512" href="./admin-icon-512.png" />
+  <link rel="apple-touch-icon" sizes="192x192" href="./admin-icon-192.png" />
+
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+          }
+        }
+      }
+    }
+  </script>
+
+  <style>
+    body {
+      font-family: 'Inter', sans-serif;
+      background-color: #f1f5f9;
+      color: #0f172a;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .rider-avatar-pin {
+      width: 28px;
+      height: 28px;
+      border-radius: 9999px;
+      border: 2px solid #10b981;
+      background: #ffffff;
+      box-shadow: 0 4px 10px rgba(15, 23, 42, 0.32);
+      overflow: hidden;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: transform 0.15s ease, border-color 0.15s ease;
+    }
+    .rider-avatar-pin:hover {
+      transform: scale(1.08);
+      border-color: #059669;
+    }
+    .rider-avatar-pin img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+    .rider-avatar-pin-active {
+      border-color: #f59e0b;
+      box-shadow: 0 0 0 4px rgba(245, 158, 11, 0.3), 0 10px 22px rgba(15, 23, 42, 0.4);
+    }
+  </style>
+</head>
+<body class="min-h-screen bg-slate-100 text-slate-900 flex flex-col items-center">
+
+  <div id="toast-container" class="fixed top-4 left-1/2 -translate-x-1/2 z-50 w-[92%] max-w-[460px] pointer-events-none flex flex-col gap-2"></div>
+
+  <!-- Desktop Document Preview Lightbox Modal -->
+  <div id="doc-lightbox-modal" onclick="closeDocLightbox(event)"
+    class="hidden fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-xs p-4 flex items-center justify-center">
+    <div onclick="event.stopPropagation()" class="bg-white rounded-2xl border border-slate-200 shadow-2xl max-w-2xl w-full overflow-hidden">
+      <div class="flex items-center justify-between px-4 py-3 bg-slate-900 text-white">
+        <div class="flex items-center gap-2">
+          <i class="fa-solid fa-id-card text-emerald-400"></i>
+          <span id="doc-lightbox-title" class="text-xs font-extrabold uppercase tracking-wider">Document Preview</span>
+        </div>
+        <button type="button" onclick="closeDocLightbox()"
+          class="w-8 h-8 rounded-lg bg-slate-800 hover:bg-red-600 text-slate-200 hover:text-white flex items-center justify-center transition">
+          <i class="fa-solid fa-xmark text-sm"></i>
+        </button>
+      </div>
+      <div class="p-4 bg-slate-100 flex items-center justify-center max-h-[75vh] overflow-auto">
+        <img id="doc-lightbox-img" src="" alt="Rider Document Preview" class="max-h-[68vh] w-auto rounded-xl shadow-md border border-slate-200 bg-white" />
+      </div>
+    </div>
+  </div>
+
+  <!-- Delete Account Confirmation Modal -->
+  <div id="delete-confirm-modal" onclick="closeDeleteConfirmModal(event)"
+    class="hidden fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-xs p-4 flex items-center justify-center">
+    <div onclick="event.stopPropagation()" class="bg-white rounded-2xl border border-slate-200 shadow-2xl max-w-md w-full overflow-hidden">
+      <div class="flex items-center justify-between px-4 py-3 bg-slate-900 text-white">
+        <div class="flex items-center gap-2">
+          <i class="fa-solid fa-triangle-exclamation text-red-400"></i>
+          <span class="text-xs font-extrabold uppercase tracking-wider">Confirm Account Deletion</span>
+        </div>
+        <button type="button" onclick="closeDeleteConfirmModal()"
+          class="w-8 h-8 rounded-lg bg-slate-800 hover:bg-red-600 text-slate-200 hover:text-white flex items-center justify-center transition">
+          <i class="fa-solid fa-xmark text-sm"></i>
+        </button>
+      </div>
+      <div class="p-4 space-y-3 text-xs">
+        <p class="text-slate-700 leading-relaxed">
+          Sigurado ka nga gusto nimo i-delete permanently kining account? Dili na ni ma-undo.
+        </p>
+        <div class="rounded-xl bg-red-50 border border-red-200 p-3 space-y-1">
+          <p class="font-extrabold text-red-900" id="delete-confirm-role-badge">ACCOUNT</p>
+          <p class="font-bold text-slate-900 text-sm" id="delete-confirm-name">---</p>
+          <p class="text-[11px] text-slate-600" id="delete-confirm-meta">---</p>
+        </div>
+        <div class="flex items-center justify-end gap-2 pt-1">
+          <button type="button" onclick="closeDeleteConfirmModal()"
+            class="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs border border-slate-200 transition">
+            Cancel
+          </button>
+          <button type="button" id="btn-confirm-delete-account"
+            class="px-4 py-2 rounded-xl bg-red-600 hover:bg-red-700 text-white font-extrabold text-xs shadow-sm flex items-center gap-1.5 transition">
+            <i class="fa-solid fa-trash-can"></i>
+            <span>Yes, Delete Account</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Weekly Sunday History Reset Confirmation Modal -->
+  <div id="sunday-reset-modal" onclick="closeSundayResetModal(event)"
+    class="hidden fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-xs p-4 flex items-center justify-center">
+    <div onclick="event.stopPropagation()" class="bg-white rounded-2xl border border-slate-200 shadow-2xl max-w-md w-full overflow-hidden">
+      <div class="flex items-center justify-between px-4 py-3 bg-slate-900 text-white">
+        <div class="flex items-center gap-2">
+          <i class="fa-solid fa-calendar-xmark text-amber-400"></i>
+          <span class="text-xs font-extrabold uppercase tracking-wider">Delete All History Now</span>
+        </div>
+        <button type="button" onclick="closeSundayResetModal()"
+          class="w-8 h-8 rounded-lg bg-slate-800 hover:bg-red-600 text-slate-200 hover:text-white flex items-center justify-center transition">
+          <i class="fa-solid fa-xmark text-sm"></i>
+        </button>
+      </div>
+      <div class="p-4 space-y-3 text-xs">
+        <p class="text-slate-700 leading-relaxed">
+          I-delete tanan history (Bookings, Sugo, ug Reports/Feedbacks)? Ang <strong>Accounts</strong> (Passengers ug Riders) ug <strong>Fare Setup</strong> magpabilin nga dili ma-delete.
+        </p>
+        <div class="flex items-center justify-end gap-2 pt-1">
+          <button type="button" onclick="closeSundayResetModal()"
+            class="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs border border-slate-200 transition">
+            Cancel
+          </button>
+          <button type="button" onclick="runSundayHistoryCleanup(true)"
+            class="px-4 py-2 rounded-xl bg-red-600 hover:bg-red-700 text-white font-extrabold text-xs shadow-sm flex items-center gap-1.5 transition">
+            <i class="fa-solid fa-broom"></i>
+            <span>Yes, Delete History</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="w-full max-w-[520px] lg:max-w-none min-h-screen bg-slate-50 lg:shadow-none lg:border-0 border-x border-slate-200/80 flex flex-col">
+
+    <!-- Header -->
+    <header class="sticky top-0 z-30 bg-slate-900 text-white px-4 lg:px-6 py-3.5 border-b border-slate-800">
+      <div class="flex items-center justify-between gap-2">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <div class="w-10 h-10 rounded-xl bg-emerald-500 text-slate-950 flex items-center justify-center font-extrabold shrink-0">
+            <i class="fa-solid fa-shield-halved text-lg"></i>
+          </div>
+          <div class="min-w-0">
+            <div class="flex items-center gap-1.5">
+              <h1 class="font-extrabold text-base lg:text-lg tracking-tight truncate">E-Hatud Admin</h1>
+              <span class="text-[10px] font-extrabold px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 shrink-0">ADMIN</span>
+              <span id="admin-live-badge" class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-slate-800 text-slate-300 border border-slate-700 shrink-0">Connecting...</span>
+            </div>
+            <p class="text-[11px] text-slate-400 truncate">Alubijid • Laguindingan • El Salvador • Opol</p>
+          </div>
+        </div>
+
+        <button type="button" id="btn-admin-logout" onclick="logoutAdmin()"
+          class="hidden min-h-[34px] px-3 rounded-full bg-slate-800 hover:bg-red-600 text-slate-200 hover:text-white text-[11px] font-bold flex items-center gap-1.5 transition shrink-0">
+          <i class="fa-solid fa-right-from-bracket"></i>
+          <span>Log Out</span>
+        </button>
+      </div>
+    </header>
+
+    <main class="flex-1 w-full p-4 lg:px-8 lg:py-6 space-y-5">
+
+      <!-- Admin Login Gate -->
+      <section id="admin-login-card" class="bg-white rounded-2xl border-2 border-slate-800 p-5 lg:p-6 max-w-md mx-auto w-full shadow-md space-y-4">
+        <div>
+          <span class="text-[10px] font-extrabold uppercase tracking-wider px-2 py-0.5 rounded bg-slate-100 text-slate-800">Restricted Access</span>
+          <h2 class="text-lg font-extrabold text-slate-900 mt-1">Admin Log In</h2>
+          <p class="text-xs text-slate-500">Enter admin passcode to manage bookings, reports, accounts, and fare rates.</p>
+        </div>
+
+        <form id="admin-login-form" onsubmit="handleAdminLogin(event)" class="space-y-3">
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">Admin Passcode *</label>
+            <input type="password" id="admin-passcode-input" required placeholder="Enter admin passcode"
+              class="w-full min-h-[44px] px-3.5 py-2 rounded-xl bg-white border border-slate-200 focus:border-emerald-600 text-sm text-slate-900 outline-none" />
+          </div>
+          <button type="submit"
+            class="w-full min-h-[48px] px-4 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-extrabold text-sm shadow-sm flex items-center justify-center gap-2 transition">
+            <i class="fa-solid fa-lock-open"></i>
+            <span>Unlock Admin Console</span>
+          </button>
+        </form>
+      </section>
+
+      <!-- Protected Admin Content -->
+      <div id="admin-app-content" class="hidden space-y-4">
+
+        <!-- KPI Summary Grid -->
+        <section class="grid grid-cols-2 lg:grid-cols-5 gap-2.5 lg:gap-3.5">
+          <div class="bg-white rounded-2xl border border-slate-200/90 p-3.5 shadow-xs">
+            <span class="text-[10px] font-bold uppercase text-slate-400 block">Online Riders</span>
+            <span id="kpi-online-riders" class="text-lg lg:text-xl font-extrabold text-emerald-600 mt-0.5 block">0</span>
+          </div>
+          <div class="bg-white rounded-2xl border border-slate-200/90 p-3.5 shadow-xs">
+            <span class="text-[10px] font-bold uppercase text-slate-400 block">Total Fare</span>
+            <span id="kpi-revenue" class="text-lg lg:text-xl font-extrabold text-emerald-700 mt-0.5 block">₱0</span>
+          </div>
+          <div class="bg-white rounded-2xl border border-slate-200/90 p-3.5 shadow-xs">
+            <span class="text-[10px] font-bold uppercase text-slate-400 block">Active / Pend</span>
+            <span id="kpi-active" class="text-lg lg:text-xl font-extrabold text-amber-600 mt-0.5 block">0</span>
+          </div>
+          <div class="bg-white rounded-2xl border border-slate-200/90 p-3.5 shadow-xs">
+            <span class="text-[10px] font-bold uppercase text-slate-400 block">Completed</span>
+            <span id="kpi-completed" class="text-lg lg:text-xl font-extrabold text-slate-900 mt-0.5 block">0</span>
+          </div>
+          <div class="col-span-2 lg:col-span-1 bg-white rounded-2xl border border-slate-200/90 p-3.5 shadow-xs">
+            <span class="text-[10px] font-bold uppercase text-slate-400 block">Pending Riders</span>
+            <span id="kpi-pending-riders" class="text-lg lg:text-xl font-extrabold text-red-600 mt-0.5 block">0</span>
+          </div>
+        </section>
+
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+          <!-- Left Desktop Sidebar Navigation -->
+          <aside class="lg:col-span-3 bg-white p-2 lg:p-3 rounded-2xl border border-slate-200 shadow-xs grid grid-cols-6 lg:grid-cols-1 gap-1.5 lg:sticky lg:top-20">
+            <button type="button" onclick="setAdminTab('livemap')" data-admin-tab="livemap"
+              class="admin-tab-btn py-2.5 px-3 rounded-xl text-xs font-bold text-slate-600 hover:bg-slate-100 transition flex items-center justify-center lg:justify-start gap-2">
+              <i class="fa-solid fa-map-location-dot w-4 text-center"></i>
+              <span>Live Riders</span>
+            </button>
+            <button type="button" onclick="setAdminTab('bookings')" data-admin-tab="bookings"
+              class="admin-tab-btn py-2.5 px-3 rounded-xl text-xs font-extrabold bg-emerald-600 text-white transition flex items-center justify-center lg:justify-start gap-2">
+              <i class="fa-solid fa-motorcycle w-4 text-center"></i>
+              <span>Bookings</span>
+            </button>
+            <button type="button" onclick="setAdminTab('feedbacks')" data-admin-tab="feedbacks"
+              class="admin-tab-btn py-2.5 px-3 rounded-xl text-xs font-bold text-slate-600 hover:bg-slate-100 transition flex items-center justify-center lg:justify-start gap-2">
+              <i class="fa-solid fa-flag w-4 text-center"></i>
+              <span>Reports</span>
+            </button>
+            <button type="button" onclick="setAdminTab('accounts')" data-admin-tab="accounts"
+              class="admin-tab-btn py-2.5 px-3 rounded-xl text-xs font-bold text-slate-600 hover:bg-slate-100 transition flex items-center justify-center lg:justify-start gap-2">
+              <i class="fa-solid fa-users w-4 text-center"></i>
+              <span>Accounts</span>
+            </button>
+            <button type="button" onclick="setAdminTab('fares')" data-admin-tab="fares"
+              class="admin-tab-btn py-2.5 px-3 rounded-xl text-xs font-bold text-slate-600 hover:bg-slate-100 transition flex items-center justify-center lg:justify-start gap-2">
+              <i class="fa-solid fa-peso-sign w-4 text-center"></i>
+              <span>Fare Setup</span>
+            </button>
+            <button type="button" onclick="setAdminTab('maintenance')" data-admin-tab="maintenance"
+              class="admin-tab-btn py-2.5 px-3 rounded-xl text-xs font-bold text-slate-600 hover:bg-slate-100 transition flex items-center justify-center lg:justify-start gap-2">
+              <i class="fa-solid fa-wrench w-4 text-center"></i>
+              <span>Maintenance</span>
+            </button>
+          </aside>
+
+          <!-- Main Desktop Workspace -->
+          <div class="lg:col-span-9 space-y-4">
+
+        <!-- TAB 0: LIVE ONLINE RIDERS GPS MAP -->
+        <section id="admin-tab-livemap" class="hidden bg-white rounded-2xl border border-slate-200/90 p-4 lg:p-5 shadow-xs space-y-4">
+          <div class="flex items-center justify-between gap-2 flex-wrap">
+            <div>
+              <h2 class="text-sm font-extrabold text-slate-900">Online Riders Live GPS Map</h2>
+              <p class="text-[11px] text-slate-500">Filter online riders by area or All, and click any rider's profile icon to see who they are.</p>
+            </div>
+            <div class="flex items-center gap-2">
+              <span id="livemap-online-pill" class="text-[11px] font-extrabold px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
+                0 Online Riders
+              </span>
+              <button type="button" onclick="centerMapOnOnlineRiders()"
+                class="px-3 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-[11px] font-bold transition">
+                <i class="fa-solid fa-crosshairs mr-1"></i>Fit All Riders
+              </button>
+            </div>
+          </div>
+
+          <!-- Area Breakdown & Filter Bar (All + By Area) -->
+          <div id="livemap-area-breakdown" class="flex items-center gap-1.5 flex-wrap bg-slate-50 border border-slate-200/90 rounded-2xl p-2.5"></div>
+
+          <div class="grid grid-cols-1 xl:grid-cols-12 gap-4 items-start">
+            <div class="xl:col-span-8 rounded-2xl border border-slate-200 overflow-hidden bg-slate-100">
+              <div id="admin-riders-map" class="w-full h-[440px] lg:h-[calc(100vh-290px)] lg:min-h-[540px] z-10"></div>
+            </div>
+
+            <div class="xl:col-span-4 space-y-3">
+              <!-- Selected Rider Details Card -->
+              <div id="selected-rider-card" class="rounded-2xl border border-emerald-200 bg-emerald-50/50 p-3.5 space-y-2.5 text-xs">
+                <div class="flex items-center justify-between">
+                  <span class="text-[10px] font-extrabold uppercase tracking-wider text-emerald-800">Selected Rider</span>
+                  <span class="text-[10px] font-bold text-slate-500">Click a rider pin</span>
+                </div>
+                <p class="text-[11px] text-slate-500">No rider selected yet. Tap or click any rider profile pin on the map.</p>
+              </div>
+
+              <!-- Online Riders Quick Selector -->
+              <div class="rounded-2xl border border-slate-200 bg-slate-50/70 p-3 space-y-2">
+                <h3 class="text-[11px] font-extrabold uppercase tracking-wider text-slate-700">
+                  Online Riders List (<span id="online-riders-list-count">0</span>)
+                </h3>
+                <div id="online-riders-list" class="space-y-2 max-h-[260px] lg:max-h-[380px] overflow-y-auto pr-0.5"></div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- TAB 1: BOOKINGS -->
+        <section id="admin-tab-bookings" class="bg-white rounded-2xl border border-slate-200/90 p-4 lg:p-5 shadow-xs space-y-3">
+          <div class="flex items-center justify-between gap-2 flex-wrap">
+            <div>
+              <h2 class="text-sm font-extrabold text-slate-900">All Bookings & Sugo</h2>
+              <p class="text-[11px] text-slate-500">Live status synced across Passenger, Rider, and Admin.</p>
+            </div>
+            <div class="flex items-center gap-2 flex-wrap">
+              <div class="relative">
+                <i class="fa-solid fa-magnifying-glass text-[11px] text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2"></i>
+                <input type="text" id="booking-search-input" oninput="renderBookingsTab()" placeholder="Search passenger, rider, area..."
+                  class="pl-7 pr-2.5 py-1.5 rounded-lg bg-slate-50 border border-slate-200 focus:border-emerald-600 text-[11px] text-slate-800 outline-none w-44 sm:w-52" />
+              </div>
+              <div class="flex gap-1 flex-wrap">
+                <button type="button" onclick="setBookingFilter('ALL')" data-b-filter="ALL" class="b-filter-btn px-2.5 py-1 rounded-lg text-[10px] font-bold bg-slate-900 text-white">All</button>
+                <button type="button" onclick="setBookingFilter('pending')" data-b-filter="pending" class="b-filter-btn px-2.5 py-1 rounded-lg text-[10px] font-semibold bg-slate-100 text-slate-600">Pending</button>
+                <button type="button" onclick="setBookingFilter('accepted')" data-b-filter="accepted" class="b-filter-btn px-2.5 py-1 rounded-lg text-[10px] font-semibold bg-slate-100 text-slate-600">Accepted</button>
+                <button type="button" onclick="setBookingFilter('completed')" data-b-filter="completed" class="b-filter-btn px-2.5 py-1 rounded-lg text-[10px] font-semibold bg-slate-100 text-slate-600">Done</button>
+                <button type="button" onclick="setBookingFilter('cancelled')" data-b-filter="cancelled" class="b-filter-btn px-2.5 py-1 rounded-lg text-[10px] font-semibold bg-slate-100 text-slate-600">Cancel</button>
+              </div>
+            </div>
+          </div>
+
+          <div id="admin-bookings-list" class="grid grid-cols-1 lg:grid-cols-2 gap-2.5 lg:gap-3"></div>
+        </section>
+
+        <!-- TAB 2: REPORTS, COMMENTS, SUGGESTIONS -->
+        <section id="admin-tab-feedbacks" class="hidden bg-white rounded-2xl border border-slate-200/90 p-4 lg:p-5 shadow-xs space-y-3">
+          <div class="flex items-center justify-between">
+            <div>
+              <h2 class="text-sm font-extrabold text-slate-900">Passenger Suggestions, Comments & Reports</h2>
+              <p class="text-[11px] text-slate-500">Submitted by logged-in passenger accounts.</p>
+            </div>
+          </div>
+
+          <div id="admin-feedbacks-list" class="grid grid-cols-1 lg:grid-cols-2 gap-2.5 lg:gap-3"></div>
+        </section>
+
+        <!-- TAB 3: REGISTERED ACCOUNTS -->
+        <section id="admin-tab-accounts" class="hidden bg-white rounded-2xl border border-slate-200/90 p-4 lg:p-5 shadow-xs space-y-4">
+          <div class="flex items-center justify-between gap-2 flex-wrap">
+            <div>
+              <h2 class="text-sm font-extrabold text-slate-900">Registered Accounts</h2>
+              <p class="text-[11px] text-slate-500">Approve new riders and view separate rider/passenger counts.</p>
+            </div>
+            <div class="flex gap-1">
+              <button type="button" onclick="setAccountFilter('ALL')" data-acc-filter="ALL"
+                class="acc-filter-btn px-2.5 py-1 rounded-lg text-[10px] font-bold bg-slate-900 text-white">Both</button>
+              <button type="button" onclick="setAccountFilter('rider')" data-acc-filter="rider"
+                class="acc-filter-btn px-2.5 py-1 rounded-lg text-[10px] font-semibold bg-slate-100 text-slate-600">Riders</button>
+              <button type="button" onclick="setAccountFilter('passenger')" data-acc-filter="passenger"
+                class="acc-filter-btn px-2.5 py-1 rounded-lg text-[10px] font-semibold bg-slate-100 text-slate-600">Passengers</button>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 gap-2.5 lg:gap-4">
+            <div class="rounded-xl border border-emerald-200 bg-emerald-50/80 p-3">
+              <span class="text-[10px] font-extrabold uppercase tracking-wider text-emerald-800 block">Riders</span>
+              <span id="acc-count-riders" class="text-xl font-extrabold text-emerald-900 mt-0.5 block">0</span>
+            </div>
+            <div class="rounded-xl border border-sky-200 bg-sky-50/80 p-3">
+              <span class="text-[10px] font-extrabold uppercase tracking-wider text-sky-800 block">Passengers</span>
+              <span id="acc-count-passengers" class="text-xl font-extrabold text-sky-900 mt-0.5 block">0</span>
+            </div>
+          </div>
+
+          <!-- RIDERS SECTION -->
+          <div id="admin-riders-block" class="space-y-2">
+            <div class="flex items-center justify-between">
+              <h3 class="text-xs font-extrabold uppercase tracking-wider text-emerald-800">
+                <i class="fa-solid fa-helmet-safety mr-1"></i> Riders (<span id="riders-section-count">0</span>)
+              </h3>
+            </div>
+            <div id="admin-riders-list" class="grid grid-cols-1 lg:grid-cols-2 gap-2.5"></div>
+          </div>
+
+          <!-- PASSENGERS SECTION (Strictly below Riders) -->
+          <div id="admin-passengers-block" class="space-y-2 pt-2 border-t border-slate-100">
+            <div class="flex items-center justify-between">
+              <h3 class="text-xs font-extrabold uppercase tracking-wider text-sky-800">
+                <i class="fa-solid fa-user mr-1"></i> Passengers (<span id="passengers-section-count">0</span>)
+              </h3>
+            </div>
+            <div id="admin-passengers-list" class="grid grid-cols-1 lg:grid-cols-2 gap-2.5"></div>
+          </div>
+        </section>
+
+        <!-- TAB 4: FARE & METER SETUP -->
+        <section id="admin-tab-fares" class="hidden bg-white rounded-2xl border border-slate-200/90 p-4 lg:p-5 shadow-xs space-y-4">
+          <div class="flex items-center justify-between gap-2">
+            <div>
+              <h2 class="text-sm font-extrabold text-slate-900">Base Fare, Distance & Running Time Setup</h2>
+              <p class="text-[11px] text-slate-500">Applies live across Passenger estimate/meter and Rider meter.</p>
+            </div>
+            <span class="text-[10px] font-extrabold px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
+              LIVE SYNC
+            </span>
+          </div>
+
+          <form id="fare-setup-form" onsubmit="saveFareConfig(event)" class="space-y-4 max-w-3xl">
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div class="rounded-xl border border-slate-200 bg-slate-50/70 p-3 space-y-1.5">
+                <label for="cfg-base-fare" class="block text-[11px] font-extrabold uppercase tracking-wider text-slate-700">
+                  Base Fare (₱) *
+                </label>
+                <input type="number" id="cfg-base-fare" min="0" step="1" required
+                  class="w-full min-h-[44px] px-3 py-2 rounded-xl bg-white border border-slate-200 focus:border-emerald-600 text-sm font-extrabold text-slate-900 outline-none" />
+                <span class="text-[10px] text-slate-500 block">Starting fare on pick up</span>
+              </div>
+
+              <div class="rounded-xl border border-slate-200 bg-slate-50/70 p-3 space-y-1.5">
+                <label for="cfg-distance-rate" class="block text-[11px] font-extrabold uppercase tracking-wider text-slate-700">
+                  Distance (₱ / km) *
+                </label>
+                <input type="number" id="cfg-distance-rate" min="0" step="0.5" required
+                  class="w-full min-h-[44px] px-3 py-2 rounded-xl bg-white border border-slate-200 focus:border-emerald-600 text-sm font-extrabold text-slate-900 outline-none" />
+                <span class="text-[10px] text-slate-500 block">Charge per kilometer</span>
+              </div>
+
+              <div class="rounded-xl border border-slate-200 bg-slate-50/70 p-3 space-y-1.5">
+                <label for="cfg-time-rate" class="block text-[11px] font-extrabold uppercase tracking-wider text-slate-700">
+                  Running Time (₱ / min) *
+                </label>
+                <input type="number" id="cfg-time-rate" min="0" step="0.5" required
+                  class="w-full min-h-[44px] px-3 py-2 rounded-xl bg-white border border-slate-200 focus:border-emerald-600 text-sm font-extrabold text-slate-900 outline-none" />
+                <span class="text-[10px] text-slate-500 block">Charge per running minute</span>
+              </div>
+            </div>
+
+            <div class="rounded-xl bg-emerald-50/70 border border-emerald-200 p-3 text-xs space-y-1">
+              <span class="font-extrabold text-emerald-900 block">Active Meter Formula Preview:</span>
+              <p id="fare-formula-preview" class="font-bold text-slate-800">
+                Base ₱20 + (km × ₱10) + (running mins × ₱1)
+              </p>
+            </div>
+
+            <div class="flex items-center gap-2.5">
+              <button type="submit"
+                class="min-h-[46px] px-5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-xs shadow-sm flex items-center gap-2 transition">
+                <i class="fa-solid fa-floppy-disk"></i>
+                <span>Save Fare & Meter Rates</span>
+              </button>
+            </div>
+          </form>
+        </section>
+
+        <!-- TAB 4B: SEPARATE MAINTENANCE MODE & ANNOUNCEMENT -->
+        <section id="admin-tab-maintenance" class="hidden bg-white rounded-2xl border border-slate-200/90 p-4 lg:p-5 shadow-xs space-y-4">
+          <div>
+            <h2 class="text-sm font-extrabold text-slate-900">Maintenance Mode & Announcement (1-Hour Notice)</h2>
+            <p class="text-[11px] text-slate-500">
+              Separate from Fare Setup. Shows 1-hour maintenance notice to Passenger & Rider and disables booking/online actions during maintenance.
+            </p>
+          </div>
+
+          <div class="rounded-xl bg-amber-50/50 border border-amber-200/90 p-3.5 space-y-3 text-xs max-w-3xl">
+            <div>
+              <label for="cfg-maintenance-title" class="block text-[11px] font-extrabold uppercase tracking-wider text-slate-700 mb-1">
+                Announcement Title
+              </label>
+              <input type="text" id="cfg-maintenance-title" placeholder="System Maintenance (1-Hour Notice)"
+                class="w-full min-h-[40px] px-3 py-1.5 rounded-xl bg-white border border-slate-200 focus:border-amber-600 text-xs font-bold text-slate-900 outline-none" />
+            </div>
+
+            <div>
+              <label for="cfg-maintenance-message" class="block text-[11px] font-extrabold uppercase tracking-wider text-slate-700 mb-1">
+                Announcement Message (Shown to Passenger & Rider)
+              </label>
+              <textarea id="cfg-maintenance-message" rows="2" placeholder="1-Hour Notice: Adunay system maintenance karon sulod sa 1 ka oras. Temporarily naka-disable ang passenger ug rider operations."
+                class="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 focus:border-amber-600 text-xs text-slate-900 outline-none"></textarea>
+            </div>
+
+            <div class="rounded-xl bg-white border border-amber-200/80 px-3 py-2 flex items-center justify-between gap-2 flex-wrap">
+              <span id="maintenance-countdown-badge" class="text-[11px] font-extrabold text-slate-700">
+                Schedule: Ready (1-Hour Notice / Countdown inactive)
+              </span>
+              <span id="maintenance-schedule-window" class="text-[10px] font-mono text-slate-500">
+                ---
+              </span>
+            </div>
+
+            <div class="flex items-center justify-between gap-2 flex-wrap pt-0.5">
+              <span id="maintenance-status-text" class="text-[11px] font-bold text-slate-600">
+                Status: <span class="text-emerald-700 font-extrabold">NORMAL (Passenger & Rider Enabled)</span>
+              </span>
+              <button type="button" id="btn-one-hour-maintenance" onclick="toggleOneHourNoticeMaintenance()"
+                class="px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-[11px] font-extrabold transition flex items-center gap-1.5 shadow-xs">
+                <i id="btn-one-hour-maintenance-icon" class="fa-solid fa-clock"></i>
+                <span id="btn-one-hour-maintenance-label">1-Hour Notice for Maintenance</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Every Sunday Auto History Cleanup (Keeps Accounts [Passenger & Rider] + Fare Setup) -->
+          <div class="pt-4 border-t border-slate-200 max-w-3xl space-y-3">
+            <div class="flex items-center justify-between gap-2 flex-wrap">
+              <div>
+                <h3 class="text-xs font-extrabold uppercase tracking-wider text-slate-800">
+                  Every Sunday History Auto-Delete
+                </h3>
+                <p class="text-[11px] text-slate-500">
+                  Automatically deletes Bookings, Sugo & Reports every Sunday (keeps Passenger & Rider accounts intact).
+                </p>
+              </div>
+              <label class="inline-flex items-center gap-2 cursor-pointer select-none bg-slate-50 border border-slate-200 px-3 py-1.5 rounded-xl">
+                <input type="checkbox" id="cfg-sunday-auto-delete" onchange="toggleSundayAutoDelete(this.checked)" checked
+                  class="w-4 h-4 accent-emerald-600 rounded cursor-pointer" />
+                <span class="text-[11px] font-extrabold text-slate-800">Auto Every Sunday</span>
+              </label>
+            </div>
+
+            <div class="rounded-xl bg-slate-50 border border-slate-200 p-3 flex items-center justify-between gap-3 flex-wrap text-xs">
+              <div class="space-y-0.5">
+                <p class="font-bold text-slate-800">
+                  Schedule: <span class="text-emerald-700 font-extrabold">Every Sunday</span> • Preserves: <span class="font-extrabold text-slate-900">Accounts (Passengers & Riders)</span>
+                </p>
+                <p id="sunday-cleanup-status-text" class="text-[11px] text-slate-500">
+                  Last Sunday cleanup: Never run yet
+                </p>
+              </div>
+
+              <button type="button" onclick="openSundayResetModal()"
+                class="px-3.5 py-2 rounded-xl bg-red-50 hover:bg-red-100 border border-red-200 text-red-700 font-extrabold text-[11px] transition flex items-center gap-1.5">
+                <i class="fa-solid fa-broom"></i>
+                <span>Delete History Now</span>
+              </button>
+            </div>
+          </div>
+        </section>
+
+          </div>
+        </div>
+      </div>
+
+    </main>
+
+    <footer class="mt-auto border-t border-slate-200 bg-white px-4 py-3 text-center text-[11px] text-slate-500">
+      E-Hatud Admin • Alubijid • Laguindingan • El Salvador • Opol
+    </footer>
+  </div>
+
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+    import { getAnalytics } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-analytics.js";
+    import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+    import { getFirestore, collection, doc, setDoc, updateDoc, deleteDoc, getDocs, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+    import { getDatabase, ref, set, remove, onValue } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-database.js";
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyBNg991PhH-IugnTPbTUS6aBX2az60bLuE",
+      authDomain: "e-hatud-8e84a.firebaseapp.com",
+      databaseURL: "https://e-hatud-8e84a-default-rtdb.asia-southeast1.firebasedatabase.app",
+      projectId: "e-hatud-8e84a",
+      storageBucket: "e-hatud-8e84a.firebasestorage.app",
+      messagingSenderId: "193164524379",
+      appId: "1:193164524379:web:eb6e5f18f9cd710ba3787e",
+      measurementId: "G-1KQ7KLPF6F"
+    };
+
+    const LOCATIONS = [
+      { id: "els_sinaloc", city: "El Salvador City", name: "Brgy. Sinaloc", lat: 8.5615, lng: 124.5085 },
+      { id: "alu_poblacion", city: "Alubijid", name: "Brgy. Poblacion", lat: 8.5675, lng: 124.4750 },
+      { id: "alu_baybay", city: "Alubijid", name: "Brgy. Baybay", lat: 8.5740, lng: 124.4760 },
+      { id: "alu_benigwayan", city: "Alubijid", name: "Brgy. Benigwayan", lat: 8.5230, lng: 124.4620 },
+      { id: "alu_calatcat", city: "Alubijid", name: "Brgy. Calatcat", lat: 8.5140, lng: 124.4510 },
+      { id: "alu_lagtang", city: "Alubijid", name: "Brgy. Lagtang", lat: 8.5450, lng: 124.4580 },
+      { id: "alu_lanao", city: "Alubijid", name: "Brgy. Lanao", lat: 8.5580, lng: 124.4640 },
+      { id: "alu_loguilo", city: "Alubijid", name: "Brgy. Loguilo", lat: 8.5620, lng: 124.4880 },
+      { id: "alu_lourdes", city: "Alubijid", name: "Brgy. Lourdes", lat: 8.5480, lng: 124.4750 },
+      { id: "alu_lumbo", city: "Alubijid", name: "Brgy. Lumbo", lat: 8.5320, lng: 124.4780 },
+      { id: "alu_molocboloc", city: "Alubijid", name: "Brgy. Molocboloc", lat: 8.5690, lng: 124.4630 },
+      { id: "alu_sampatulog", city: "Alubijid", name: "Brgy. Sampatulog", lat: 8.5180, lng: 124.4720 },
+      { id: "alu_sungay", city: "Alubijid", name: "Brgy. Sungay", lat: 8.5350, lng: 124.4860 },
+      { id: "alu_talaba", city: "Alubijid", name: "Brgy. Talaba", lat: 8.5520, lng: 124.4920 },
+      { id: "alu_taparak", city: "Alubijid", name: "Brgy. Taparak", lat: 8.5050, lng: 124.4650 },
+      { id: "alu_tugasnon", city: "Alubijid", name: "Brgy. Tugasnon", lat: 8.5260, lng: 124.4910 },
+      { id: "alu_tula", city: "Alubijid", name: "Brgy. Tula", lat: 8.4980, lng: 124.4580 },
+      { id: "lag_poblacion", city: "Laguindingan", name: "Brgy. Poblacion", lat: 8.5835, lng: 124.4675 },
+      { id: "lag_moog", city: "Laguindingan", name: "Brgy. Moog", lat: 8.6040, lng: 124.4610 },
+      { id: "lag_kibaghot", city: "Laguindingan", name: "Brgy. Kibaghot", lat: 8.5950, lng: 124.4540 },
+      { id: "lag_aromahon", city: "Laguindingan", name: "Brgy. Aromahon", lat: 8.5890, lng: 124.4510 },
+      { id: "lag_gasi", city: "Laguindingan", name: "Brgy. Gasi", lat: 8.5760, lng: 124.4560 },
+      { id: "lag_lapad", city: "Laguindingan", name: "Brgy. Lapad", lat: 8.5880, lng: 124.4740 },
+      { id: "lag_liberty", city: "Laguindingan", name: "Brgy. Liberty", lat: 8.5680, lng: 124.4520 },
+      { id: "lag_mauswagon", city: "Laguindingan", name: "Brgy. Mauswagon", lat: 8.5785, lng: 124.4720 },
+      { id: "lag_sambulawan", city: "Laguindingan", name: "Brgy. Sambulawan", lat: 8.5610, lng: 124.4450 },
+      { id: "lag_sinai", city: "Laguindingan", name: "Brgy. Sinai", lat: 8.5980, lng: 124.4780 },
+      { id: "lag_tubajon", city: "Laguindingan", name: "Brgy. Tubajon", lat: 8.6150, lng: 124.4680 },
+      { id: "els_poblacion", city: "El Salvador City", name: "Brgy. Poblacion", lat: 8.5565, lng: 124.5235 },
+      { id: "els_molugan", city: "El Salvador City", name: "Brgy. Molugan", lat: 8.5380, lng: 124.5520 },
+      { id: "els_amoros", city: "El Salvador City", name: "Brgy. Amoros", lat: 8.5465, lng: 124.5390 },
+      { id: "els_taytay", city: "El Salvador City", name: "Brgy. Taytay", lat: 8.5635, lng: 124.5210 },
+      { id: "els_cogon", city: "El Salvador City", name: "Brgy. Cogon", lat: 8.5495, lng: 124.5160 },
+      { id: "els_kibonbon", city: "El Salvador City", name: "Brgy. Kibonbon", lat: 8.5280, lng: 124.5150 },
+      { id: "els_hinigdaan", city: "El Salvador City", name: "Brgy. Hinigdaan", lat: 8.5150, lng: 124.5380 },
+      { id: "els_bolisong", city: "El Salvador City", name: "Brgy. Bolisong", lat: 8.5340, lng: 124.5260 },
+      { id: "els_kalabaylabay", city: "El Salvador City", name: "Brgy. Kalabaylabay", lat: 8.5190, lng: 124.5240 },
+      { id: "els_himaya", city: "El Salvador City", name: "Brgy. Himaya", lat: 8.5260, lng: 124.5480 },
+      { id: "els_sambulawan", city: "El Salvador City", name: "Brgy. Sambulawan", lat: 8.5040, lng: 124.5290 },
+      { id: "els_ulaliman", city: "El Salvador City", name: "Brgy. Ulaliman", lat: 8.5605, lng: 124.5330 },
+      { id: "els_quibonbon", city: "El Salvador City", name: "Brgy. Quibonbon", lat: 8.5390, lng: 124.5040 },
+      { id: "els_san_francisco", city: "El Salvador City", name: "Brgy. San Francisco de Asis", lat: 8.5080, lng: 124.5140 },
+      { id: "opol_poblacion", city: "Opol", name: "Brgy. Poblacion", lat: 8.5165, lng: 124.5735 },
+      { id: "opol_barra", city: "Opol", name: "Brgy. Barra", lat: 8.5075, lng: 124.5985 },
+      { id: "opol_igpit", city: "Opol", name: "Brgy. Igpit", lat: 8.5068, lng: 124.5860 },
+      { id: "opol_taboc", city: "Opol", name: "Brgy. Taboc", lat: 8.5125, lng: 124.5842 },
+      { id: "opol_bonbon", city: "Opol", name: "Brgy. Bonbon", lat: 8.5192, lng: 124.5665 },
+      { id: "opol_luyong_bonbon", city: "Opol", name: "Brgy. Luyong Bonbon", lat: 8.5025, lng: 124.5765 },
+      { id: "opol_malanang", city: "Opol", name: "Brgy. Malanang", lat: 8.4885, lng: 124.5645 },
+      { id: "opol_patag", city: "Opol", name: "Brgy. Patag", lat: 8.5245, lng: 124.5585 },
+      { id: "opol_awang", city: "Opol", name: "Brgy. Awang", lat: 8.4725, lng: 124.5520 },
+      { id: "opol_bagocboc", city: "Opol", name: "Brgy. Bagocboc", lat: 8.4250, lng: 124.5310 },
+      { id: "opol_cauyunan", city: "Opol", name: "Brgy. Cauyunan", lat: 8.4480, lng: 124.5420 },
+      { id: "opol_limonda", city: "Opol", name: "Brgy. Limonda", lat: 8.3950, lng: 124.5150 },
+      { id: "opol_nangcaon", city: "Opol", name: "Brgy. Nangcaon", lat: 8.4120, lng: 124.5250 },
+      { id: "opol_tingalan", city: "Opol", name: "Brgy. Tingalan", lat: 8.3820, lng: 124.5080 }
+    ];
+
+    const ADMIN_PASSCODE = "admin123";
+    const DEFAULT_FARE_CONFIG = {
+      baseFare: 20,
+      ratePerKm: 10,
+      timeRatePerMin: 1
+    };
+
+    const STORAGE_KEY_ADMIN_AUTH = "habal_misor_admin_auth_v1";
+    const STORAGE_KEY_BOOKINGS = "habal_misor_bookings_v6";
+    const STORAGE_KEY_FEEDBACKS = "habal_misor_feedbacks_v1";
+    const STORAGE_KEY_ACCOUNTS = "habal_misor_accounts_v1";
+    const STORAGE_KEY_FARE_CONFIG = "habal_misor_fare_config_v1";
+    const STORAGE_KEY_SUNDAY_CLEANUP = "habal_misor_sunday_cleanup_v1";
+    const STORAGE_KEY_MAINTENANCE = "habal_misor_maintenance_v1";
+    const ONE_HOUR_MS = 60 * 60 * 1000;
+    const DEFAULT_MAINTENANCE_CONFIG = {
+      enabled: false,
+      noticeActive: false,
+      noticeEndsAtMs: 0,
+      passengerDisabled: false,
+      riderDisabled: false,
+      noticeDuration: "1-hour",
+      noticeMinutes: 60,
+      title: "System Maintenance (1-Hour Notice)",
+      message: "1-Hour Notice: Adunay system maintenance inig human sa 1 ka oras. Magpadayon pa ang operations hangtod matapos ang notice o ma-ON ang maintenance.",
+      startAtMs: 0,
+      endsAtMs: 0,
+      updatedAtMs: 0
+    };
+
+    function toDatetimeLocalValue(ms) {
+      const n = Number(ms || 0);
+      if (!Number.isFinite(n) || n <= 0) return "";
+      const d = new Date(n);
+      const offsetMs = d.getTimezoneOffset() * 60 * 1000;
+      return new Date(n - offsetMs).toISOString().slice(0, 16);
+    }
+
+    function parseDatetimeLocalValue(val) {
+      if (!val) return 0;
+      const ms = new Date(val).getTime();
+      return Number.isFinite(ms) ? ms : 0;
+    }
+
+    function formatRemainingCountdown(msDiff) {
+      const clamped = Math.max(0, Math.floor(msDiff / 1000));
+      const hrs = Math.floor(clamped / 3600);
+      const mins = Math.floor((clamped % 3600) / 60);
+      const secs = clamped % 60;
+      if (hrs > 0) {
+        return `${String(hrs).padStart(2, "0")}:${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}`;
+      }
+      return `${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}`;
+    }
+
+    function updateMaintenanceCountdownUI() {
+      const badgeEl = document.getElementById("maintenance-countdown-badge");
+      const windowEl = document.getElementById("maintenance-schedule-window");
+      if (!badgeEl || !windowEl) return;
+
+      const now = Date.now();
+      const startMs = Number(maintenanceConfig.startAtMs || 0);
+      const endMs = Number(maintenanceConfig.endsAtMs || 0);
+      const noticeEndMs = Number(maintenanceConfig.noticeEndsAtMs || 0);
+
+      if (maintenanceConfig.enabled && endMs > 0) {
+        const remMs = endMs - now;
+        if (remMs > 0) {
+          const countdownStr = formatRemainingCountdown(remMs);
+          badgeEl.innerHTML = `Maintenance Active (Disabled): Ends in <span class="text-red-700 font-mono">${countdownStr}</span>`;
+        } else {
+          badgeEl.innerHTML = `Maintenance Finished (00:00)`;
+        }
+      } else if (maintenanceConfig.noticeActive && noticeEndMs > now) {
+        const remNotice = formatRemainingCountdown(noticeEndMs - now);
+        badgeEl.innerHTML = `1-Hour Notice Active (Still Online): Maintenance starts in <span class="text-amber-700 font-mono">${remNotice}</span>`;
+      } else {
+        badgeEl.innerHTML = `Schedule: <span class="text-slate-600">Ready — Click "1-Hour Notice for Maintenance"</span>`;
+      }
+
+      const activeStart = maintenanceConfig.enabled ? startMs : (maintenanceConfig.noticeActive ? startMs : 0);
+      const activeEnd = maintenanceConfig.enabled ? endMs : (maintenanceConfig.noticeActive ? noticeEndMs : 0);
+      if (activeStart > 0 && activeEnd > 0) {
+        const sTxt = new Date(activeStart).toLocaleTimeString("en-PH", { hour: "2-digit", minute: "2-digit" });
+        const eTxt = new Date(activeEnd).toLocaleTimeString("en-PH", { hour: "2-digit", minute: "2-digit" });
+        windowEl.textContent = `${sTxt} → ${eTxt}`;
+      } else {
+        windowEl.textContent = "Not scheduled";
+      }
+    }
+
+    async function enforceMaintenanceExpiryIfDue() {
+      const now = Date.now();
+      let changed = false;
+
+      if (!maintenanceConfig.enabled && maintenanceConfig.noticeActive && Number(maintenanceConfig.noticeEndsAtMs || 0) > 0 && now >= Number(maintenanceConfig.noticeEndsAtMs)) {
+        const maintEndMs = now + ONE_HOUR_MS;
+        maintenanceConfig = {
+          ...maintenanceConfig,
+          noticeActive: false,
+          noticeEndsAtMs: 0,
+          enabled: true,
+          passengerDisabled: true,
+          riderDisabled: true,
+          title: maintenanceConfig.title || "System Maintenance",
+          message: "Adunay system maintenance karon. Temporarily naka-disable ang passenger ug rider operations.",
+          startAtMs: now,
+          endsAtMs: maintEndMs,
+          updatedAtMs: now
+        };
+        changed = true;
+        showToast("1-Hour Notice finished — Maintenance Mode is now ON (Passenger & Rider disabled).", "warning");
+      }
+
+      if (maintenanceConfig.enabled) {
+        const endMs = Number(maintenanceConfig.endsAtMs || 0);
+        if (endMs > 0 && now >= endMs) {
+          maintenanceConfig = {
+            ...maintenanceConfig,
+            enabled: false,
+            noticeActive: false,
+            noticeEndsAtMs: 0,
+            passengerDisabled: false,
+            riderDisabled: false,
+            endsAtMs: 0,
+            updatedAtMs: now
+          };
+          changed = true;
+          showToast("1-Hour Maintenance time finished — Maintenance auto-disabled.", "success");
+        }
+      }
+
+      if (changed) {
+        try {
+          localStorage.setItem(STORAGE_KEY_MAINTENANCE, JSON.stringify(maintenanceConfig));
+        } catch (e) {}
+        if (realtimeChannel) {
+          realtimeChannel.postMessage({
+            type: "MAINTENANCE_UPDATED",
+            maintenance: maintenanceConfig,
+            at: now
+          });
+        }
+        await syncMaintenanceConfigCloud(maintenanceConfig);
+        populateMaintenanceForm();
+        updateMaintenanceCountdownUI();
+      }
+      return changed;
+    }
+    const CHANNEL_NAME = "habal_misor_realtime_channel_v6";
+
+    const appId = typeof __app_id !== 'undefined' ? __app_id : firebaseConfig.projectId;
+    let firebaseApp = null;
+    let analytics = null;
+    let db = null;
+    let rtdb = null;
+    let auth = null;
+    let currentUser = null;
+    let isFirebaseLive = false;
+    let realtimeChannel = null;
+
+    let isAdminLoggedIn = sessionStorage.getItem(STORAGE_KEY_ADMIN_AUTH) === "1";
+    let currentTab = "bookings";
+    let bookingFilter = "ALL";
+    let accountFilter = "ALL";
+
+    let allBookings = [];
+    let allFeedbacks = [];
+    let allAccounts = [];
+    let onlineRidersMap = new Map();
+    let riderMapInstance = null;
+    let riderMarkersLayer = null;
+    let selectedRiderKey = null;
+    let selectedRiderArea = "ALL";
+    let fareConfig = loadFareConfig();
+    let sundayCleanupState = loadSundayCleanupState();
+    let maintenanceConfig = loadMaintenanceConfig();
+    let isSundayCleanupRunning = false;
+
+    function loadSundayCleanupState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY_SUNDAY_CLEANUP);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          return {
+            enabled: parsed.enabled !== false,
+            lastRunSundayKey: parsed.lastRunSundayKey || "",
+            lastRunAtMs: Number(parsed.lastRunAtMs || 0)
+          };
+        }
+      } catch (e) {}
+      return {
+        enabled: true,
+        lastRunSundayKey: "",
+        lastRunAtMs: 0
+      };
+    }
+
+    function saveSundayCleanupState() {
+      try {
+        localStorage.setItem(STORAGE_KEY_SUNDAY_CLEANUP, JSON.stringify(sundayCleanupState));
+      } catch (e) {}
+      updateSundayCleanupUI();
+      populateMaintenanceForm();
+    }
+
+    function getCurrentSundayKey(dateObj = new Date()) {
+      const d = new Date(dateObj);
+      if (d.getDay() !== 0) return null;
+      const yyyy = d.getFullYear();
+      const mm = String(d.getMonth() + 1).padStart(2, "0");
+      const dd = String(d.getDate()).padStart(2, "0");
+      return `${yyyy}-${mm}-${dd}`;
+    }
+
+    function updateSundayCleanupUI() {
+      const cb = document.getElementById("cfg-sunday-auto-delete");
+      const statusEl = document.getElementById("sunday-cleanup-status-text");
+      if (cb) cb.checked = Boolean(sundayCleanupState.enabled);
+      if (statusEl) {
+        if (sundayCleanupState.lastRunAtMs > 0) {
+          const dt = new Date(sundayCleanupState.lastRunAtMs);
+          statusEl.textContent = `Last history cleanup: ${dt.toLocaleString("en-PH")} (${sundayCleanupState.lastRunSundayKey || "Manual"})`;
+        } else {
+          statusEl.textContent = "Last history cleanup: Never run yet";
+        }
+      }
+    }
+
+    window.toggleSundayAutoDelete = function (checked) {
+      sundayCleanupState.enabled = Boolean(checked);
+      saveSundayCleanupState();
+      showToast(
+        sundayCleanupState.enabled
+          ? "Every Sunday auto-delete history ENABLED."
+          : "Every Sunday auto-delete history PAUSED.",
+        "info"
+      );
+      if (sundayCleanupState.enabled) {
+        checkAndRunSundayAutoCleanup();
+      }
+    };
+
+    window.openSundayResetModal = function () {
+      const modal = document.getElementById("sunday-reset-modal");
+      if (modal) modal.classList.remove("hidden");
+    };
+
+    window.closeSundayResetModal = function (e) {
+      if (e && e.target && e.target.id !== "sunday-reset-modal") return;
+      const modal = document.getElementById("sunday-reset-modal");
+      if (modal) modal.classList.add("hidden");
+    };
+
+    async function deleteFirestoreCollectionDocs(colName) {
+      if (!isFirebaseLive || !currentUser || !db) return;
+      try {
+        const snap = await getDocs(collection(db, "artifacts", appId, "public", "data", colName));
+        const deletions = [];
+        snap.forEach((docSnap) => {
+          deletions.push(deleteDoc(doc(db, "artifacts", appId, "public", "data", colName, docSnap.id)));
+        });
+        await Promise.allSettled(deletions);
+      } catch (e) {}
+    }
+
+    window.runSundayHistoryCleanup = async function (isManual = false) {
+      if (isSundayCleanupRunning) return;
+      isSundayCleanupRunning = true;
+      closeSundayResetModal();
+
+      try {
+        allBookings = [];
+        allFeedbacks = [];
+
+        try {
+          localStorage.setItem(STORAGE_KEY_BOOKINGS, JSON.stringify([]));
+          localStorage.setItem(STORAGE_KEY_FEEDBACKS, JSON.stringify([]));
+        } catch (e) {}
+
+        if (isFirebaseLive && currentUser) {
+          await Promise.allSettled([
+            deleteFirestoreCollectionDocs("habal_bookings"),
+            deleteFirestoreCollectionDocs("habal_feedbacks"),
+            rtdb ? remove(ref(rtdb, "e_hatud/bookings")) : Promise.resolve()
+          ]);
+        }
+
+        const todaySundayKey = getCurrentSundayKey(new Date());
+        if (todaySundayKey) {
+          sundayCleanupState.lastRunSundayKey = todaySundayKey;
+        } else if (isManual) {
+          sundayCleanupState.lastRunSundayKey = `MANUAL-${new Date().toISOString().slice(0, 10)}`;
+        }
+        sundayCleanupState.lastRunAtMs = Date.now();
+        saveSundayCleanupState();
+
+        if (realtimeChannel) {
+          realtimeChannel.postMessage({
+            type: "HISTORY_CLEARED",
+            kept: ["accounts", "passenger", "rider", "fareConfig"],
+            at: Date.now()
+          });
+        }
+
+        renderAdminView();
+        showToast(
+          isManual
+            ? "History deleted (Bookings & Reports). Passenger & Rider accounts kept."
+            : "Sunday auto-cleanup done: History deleted, Passenger & Rider accounts kept.",
+          "success"
+        );
+      } finally {
+        isSundayCleanupRunning = false;
+      }
+    };
+
+    function checkAndRunSundayAutoCleanup() {
+      if (!sundayCleanupState.enabled) return;
+      const sundayKey = getCurrentSundayKey(new Date());
+      if (!sundayKey) return;
+      if (sundayCleanupState.lastRunSundayKey === sundayKey) return;
+      runSundayHistoryCleanup(false);
+    }
+
+    function setAdminSyncBadge(text, state = "connecting") {
+      const el = document.getElementById("admin-live-badge");
+      if (!el) return;
+      el.textContent = text;
+      if (state === "live") {
+        el.className = "text-[10px] font-bold px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 shrink-0";
+      } else if (state === "local") {
+        el.className = "text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-500/40 shrink-0";
+      } else {
+        el.className = "text-[10px] font-bold px-1.5 py-0.5 rounded bg-slate-800 text-slate-300 border border-slate-700 shrink-0";
+      }
+    }
+
+    function loadMaintenanceConfig() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY_MAINTENANCE);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          const enabled = Boolean(parsed.enabled);
+          const endsAtMs = Number(parsed.endsAtMs || 0);
+          if (enabled && endsAtMs > 0 && Date.now() >= endsAtMs) {
+            return {
+              ...DEFAULT_MAINTENANCE_CONFIG,
+              title: String(parsed.title || DEFAULT_MAINTENANCE_CONFIG.title),
+              message: String(parsed.message || DEFAULT_MAINTENANCE_CONFIG.message),
+              noticeMinutes: Number(parsed.noticeMinutes || DEFAULT_MAINTENANCE_CONFIG.noticeMinutes),
+              updatedAtMs: Date.now()
+            };
+          }
+          const noticeEndsAtMs = Number(parsed.noticeEndsAtMs || 0);
+          const noticeActive = !enabled && Boolean(parsed.noticeActive) && noticeEndsAtMs > Date.now();
+          return {
+            enabled,
+            noticeActive,
+            noticeEndsAtMs: noticeActive ? noticeEndsAtMs : 0,
+            passengerDisabled: enabled ? true : false,
+            riderDisabled: enabled ? true : false,
+            noticeDuration: parsed.noticeDuration || DEFAULT_MAINTENANCE_CONFIG.noticeDuration,
+            noticeMinutes: Number(parsed.noticeMinutes || DEFAULT_MAINTENANCE_CONFIG.noticeMinutes),
+            title: String(parsed.title || DEFAULT_MAINTENANCE_CONFIG.title),
+            message: String(parsed.message || DEFAULT_MAINTENANCE_CONFIG.message),
+            startAtMs: Number(parsed.startAtMs || 0),
+            endsAtMs,
+            updatedAtMs: Number(parsed.updatedAtMs || 0)
+          };
+        }
+      } catch (e) {}
+      return { ...DEFAULT_MAINTENANCE_CONFIG };
+    }
+
+    function populateMaintenanceForm() {
+      const btn = document.getElementById("btn-one-hour-maintenance");
+      const btnIcon = document.getElementById("btn-one-hour-maintenance-icon");
+      const btnLabel = document.getElementById("btn-one-hour-maintenance-label");
+      const titleEl = document.getElementById("cfg-maintenance-title");
+      const msgEl = document.getElementById("cfg-maintenance-message");
+      const statusEl = document.getElementById("maintenance-status-text");
+
+      const isActive = Boolean(maintenanceConfig.enabled || maintenanceConfig.noticeActive);
+      if (btn && btnIcon && btnLabel) {
+        if (maintenanceConfig.enabled) {
+          btn.className = "px-3.5 py-2 rounded-xl bg-red-600 hover:bg-red-700 text-white text-[11px] font-extrabold transition flex items-center gap-1.5 shadow-xs";
+          btnIcon.className = "fa-solid fa-power-off";
+          btnLabel.textContent = "Turn Off Maintenance";
+        } else if (maintenanceConfig.noticeActive) {
+          btn.className = "px-3.5 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-[11px] font-extrabold transition flex items-center gap-1.5 shadow-xs";
+          btnIcon.className = "fa-solid fa-xmark";
+          btnLabel.textContent = "Cancel 1-Hour Notice";
+        } else {
+          btn.className = "px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-[11px] font-extrabold transition flex items-center gap-1.5 shadow-xs";
+          btnIcon.className = "fa-solid fa-clock";
+          btnLabel.textContent = "1-Hour Notice for Maintenance";
+        }
+      }
+
+      if (titleEl) titleEl.value = maintenanceConfig.title || DEFAULT_MAINTENANCE_CONFIG.title;
+      if (msgEl) msgEl.value = maintenanceConfig.message || DEFAULT_MAINTENANCE_CONFIG.message;
+
+      if (statusEl) {
+        if (maintenanceConfig.enabled) {
+          statusEl.innerHTML = `Status: <span class="text-red-700 font-extrabold">MAINTENANCE ON (Passenger & Rider Disabled)</span>`;
+        } else if (maintenanceConfig.noticeActive) {
+          statusEl.innerHTML = `Status: <span class="text-amber-700 font-extrabold">1-HOUR NOTICE ACTIVE (Passenger & Rider Still Online)</span>`;
+        } else {
+          statusEl.innerHTML = `Status: <span class="text-emerald-700 font-extrabold">NORMAL (Passenger & Rider Enabled)</span>`;
+        }
+      }
+      updateMaintenanceCountdownUI();
+    }
+
+    async function syncMaintenanceConfigCloud(cfg) {
+      if (isFirebaseLive && currentUser) {
+        try {
+          if (db) {
+            await setDoc(doc(db, "artifacts", appId, "public", "data", "habal_config", "maintenance"), cfg, { merge: true });
+          }
+          if (rtdb) {
+            await set(ref(rtdb, "e_hatud/maintenance"), cfg);
+          }
+        } catch (e) {}
+      }
+    }
+
+    window.toggleOneHourNoticeMaintenance = async function () {
+      const titleEl = document.getElementById("cfg-maintenance-title");
+      const msgEl = document.getElementById("cfg-maintenance-message");
+      const now = Date.now();
+      const isCurrentlyActive = Boolean(maintenanceConfig.enabled || maintenanceConfig.noticeActive);
+
+      if (isCurrentlyActive) {
+        maintenanceConfig = {
+          ...maintenanceConfig,
+          enabled: false,
+          noticeActive: false,
+          noticeEndsAtMs: 0,
+          passengerDisabled: false,
+          riderDisabled: false,
+          startAtMs: 0,
+          endsAtMs: 0,
+          updatedAtMs: now
+        };
+        try { localStorage.setItem(STORAGE_KEY_MAINTENANCE, JSON.stringify(maintenanceConfig)); } catch (e) {}
+        if (realtimeChannel) {
+          realtimeChannel.postMessage({ type: "MAINTENANCE_UPDATED", maintenance: maintenanceConfig, at: now });
+        }
+        await syncMaintenanceConfigCloud(maintenanceConfig);
+        populateMaintenanceForm();
+        showToast("Maintenance / 1-Hour Notice cancelled. Passenger & Rider are normal.", "success");
+        return;
+      }
+
+      const noticeEndsAtMs = now + ONE_HOUR_MS;
+      const noticeEndsLabel = new Date(noticeEndsAtMs).toLocaleTimeString("en-PH", { hour: "2-digit", minute: "2-digit" });
+      const customTitle = String(titleEl?.value || DEFAULT_MAINTENANCE_CONFIG.title).trim() || DEFAULT_MAINTENANCE_CONFIG.title;
+      const customMsg = String(msgEl?.value || "").trim() ||
+        `1-Hour Notice: Scheduled maintenance at ${noticeEndsLabel} (1 hour). Riders & passengers remain online until the 1-hour notice ends.`;
+
+      maintenanceConfig = {
+        ...maintenanceConfig,
+        enabled: false,
+        noticeActive: true,
+        noticeEndsAtMs,
+        passengerDisabled: false,
+        riderDisabled: false,
+        noticeDuration: "1-hour",
+        noticeMinutes: 60,
+        title: customTitle,
+        message: customMsg,
+        startAtMs: now,
+        endsAtMs: 0,
+        updatedAtMs: now
+      };
+
+      try { localStorage.setItem(STORAGE_KEY_MAINTENANCE, JSON.stringify(maintenanceConfig)); } catch (e) {}
+      if (realtimeChannel) {
+        realtimeChannel.postMessage({ type: "MAINTENANCE_UPDATED", maintenance: maintenanceConfig, at: now });
+      }
+      await syncMaintenanceConfigCloud(maintenanceConfig);
+      populateMaintenanceForm();
+      showToast("1-Hour Notice for Maintenance started! Will auto-disable after 1 hour.", "info");
+    };
+
+    window.saveMaintenanceConfig = async function (showNotice = true) {
+      const titleEl = document.getElementById("cfg-maintenance-title");
+      const msgEl = document.getElementById("cfg-maintenance-message");
+      const now = Date.now();
+
+      maintenanceConfig = {
+        ...maintenanceConfig,
+        title: String(titleEl?.value || DEFAULT_MAINTENANCE_CONFIG.title).trim() || DEFAULT_MAINTENANCE_CONFIG.title,
+        message: String(msgEl?.value || DEFAULT_MAINTENANCE_CONFIG.message).trim() || DEFAULT_MAINTENANCE_CONFIG.message,
+        updatedAtMs: now
+      };
+
+      try { localStorage.setItem(STORAGE_KEY_MAINTENANCE, JSON.stringify(maintenanceConfig)); } catch (e) {}
+      if (realtimeChannel) {
+        realtimeChannel.postMessage({ type: "MAINTENANCE_UPDATED", maintenance: maintenanceConfig, at: now });
+      }
+      await syncMaintenanceConfigCloud(maintenanceConfig);
+      populateMaintenanceForm();
+
+      if (showNotice) {
+        showToast("Maintenance announcement text updated.", "success");
+      }
+    };
+
+    function loadFareConfig() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY_FARE_CONFIG);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          return {
+            baseFare: Math.max(0, Number(parsed.baseFare ?? DEFAULT_FARE_CONFIG.baseFare)),
+            ratePerKm: Math.max(0, Number(parsed.ratePerKm ?? DEFAULT_FARE_CONFIG.ratePerKm)),
+            timeRatePerMin: Math.max(0, Number(parsed.timeRatePerMin ?? DEFAULT_FARE_CONFIG.timeRatePerMin))
+          };
+        }
+      } catch (e) {}
+      return { ...DEFAULT_FARE_CONFIG };
+    }
+
+    function populateFareForm() {
+      const baseEl = document.getElementById("cfg-base-fare");
+      const distEl = document.getElementById("cfg-distance-rate");
+      const timeEl = document.getElementById("cfg-time-rate");
+      if (!baseEl || !distEl || !timeEl) return;
+      baseEl.value = String(fareConfig.baseFare);
+      distEl.value = String(fareConfig.ratePerKm);
+      timeEl.value = String(fareConfig.timeRatePerMin);
+      updateFareFormulaPreview();
+      updateSundayCleanupUI();
+    }
+
+    function updateFareFormulaPreview() {
+      const baseVal = Math.max(0, Number(document.getElementById("cfg-base-fare")?.value ?? fareConfig.baseFare));
+      const distVal = Math.max(0, Number(document.getElementById("cfg-distance-rate")?.value ?? fareConfig.ratePerKm));
+      const timeVal = Math.max(0, Number(document.getElementById("cfg-time-rate")?.value ?? fareConfig.timeRatePerMin));
+      const el = document.getElementById("fare-formula-preview");
+      if (el) {
+        el.textContent = `Base ₱${baseVal} + (km × ₱${distVal}) + (running mins × ₱${timeVal})`;
+      }
+    }
+
+    ["cfg-base-fare", "cfg-distance-rate", "cfg-time-rate"].forEach((id) => {
+      document.addEventListener("input", (e) => {
+        if (e.target && e.target.id === id) updateFareFormulaPreview();
+      });
+    });
+
+    async function syncFareConfigCloud(cfg) {
+      if (isFirebaseLive && currentUser) {
+        try {
+          if (db) {
+            await setDoc(doc(db, "artifacts", appId, "public", "data", "habal_config", "fare_rates"), cfg, { merge: true });
+          }
+          if (rtdb) {
+            await set(ref(rtdb, "e_hatud/fareConfig"), cfg);
+          }
+        } catch (e) {}
+      }
+    }
+
+    window.saveFareConfig = async function (e) {
+      e.preventDefault();
+      const baseFare = Math.max(0, Number(document.getElementById("cfg-base-fare").value));
+      const ratePerKm = Math.max(0, Number(document.getElementById("cfg-distance-rate").value));
+      const timeRatePerMin = Math.max(0, Number(document.getElementById("cfg-time-rate").value));
+
+      fareConfig = { baseFare, ratePerKm, timeRatePerMin };
+      try {
+        localStorage.setItem(STORAGE_KEY_FARE_CONFIG, JSON.stringify(fareConfig));
+      } catch (err) {}
+      if (realtimeChannel) {
+        realtimeChannel.postMessage({ type: "FARE_CONFIG_UPDATED", config: fareConfig, at: Date.now() });
+      }
+      await syncFareConfigCloud(fareConfig);
+      updateFareFormulaPreview();
+      showToast(`Saved: Base ₱${baseFare}, ₱${ratePerKm}/km, ₱${timeRatePerMin}/min`, "success");
+    };
+
+    window.handleAdminLogin = function (e) {
+      e.preventDefault();
+      const code = document.getElementById("admin-passcode-input").value;
+      if (code !== ADMIN_PASSCODE) {
+        showToast("Incorrect admin passcode.", "error");
+        return;
+      }
+      isAdminLoggedIn = true;
+      sessionStorage.setItem(STORAGE_KEY_ADMIN_AUTH, "1");
+      syncAdminAuthUI();
+      populateFareForm();
+      checkAndRunSundayAutoCleanup();
+      refreshAllData();
+      showToast("Admin unlocked!", "success");
+    };
+
+    window.logoutAdmin = function () {
+      isAdminLoggedIn = false;
+      sessionStorage.removeItem(STORAGE_KEY_ADMIN_AUTH);
+      syncAdminAuthUI();
+      showToast("Logged out of Admin.", "info");
+    };
+
+    function syncAdminAuthUI() {
+      const loginCard = document.getElementById("admin-login-card");
+      const appContent = document.getElementById("admin-app-content");
+      const logoutBtn = document.getElementById("btn-admin-logout");
+
+      if (isAdminLoggedIn) {
+        loginCard.classList.add("hidden");
+        appContent.classList.remove("hidden");
+        logoutBtn.classList.remove("hidden");
+      } else {
+        loginCard.classList.remove("hidden");
+        appContent.classList.add("hidden");
+        logoutBtn.classList.add("hidden");
+      }
+    }
+
+    window.setAdminTab = function (tab) {
+      currentTab = tab;
+      document.querySelectorAll(".admin-tab-btn").forEach((btn) => {
+        const active = btn.getAttribute("data-admin-tab") === tab;
+        btn.className = active
+          ? "admin-tab-btn py-2.5 px-3 rounded-xl text-xs font-extrabold bg-emerald-600 text-white transition flex items-center justify-center lg:justify-start gap-2"
+          : "admin-tab-btn py-2.5 px-3 rounded-xl text-xs font-bold text-slate-600 hover:bg-slate-100 transition flex items-center justify-center lg:justify-start gap-2";
+      });
+
+      document.getElementById("admin-tab-livemap").classList.toggle("hidden", tab !== "livemap");
+      document.getElementById("admin-tab-bookings").classList.toggle("hidden", tab !== "bookings");
+      document.getElementById("admin-tab-feedbacks").classList.toggle("hidden", tab !== "feedbacks");
+      document.getElementById("admin-tab-accounts").classList.toggle("hidden", tab !== "accounts");
+      document.getElementById("admin-tab-fares").classList.toggle("hidden", tab !== "fares");
+      document.getElementById("admin-tab-maintenance").classList.toggle("hidden", tab !== "maintenance");
+      if (tab === "fares") populateFareForm();
+      if (tab === "maintenance") populateMaintenanceForm();
+      if (tab === "livemap") {
+        setTimeout(() => {
+          ensureRiderMap();
+          renderOnlineRidersMap();
+        }, 60);
+      }
+      renderAdminView();
+    };
+
+    window.setBookingFilter = function (filter) {
+      bookingFilter = filter;
+      document.querySelectorAll(".b-filter-btn").forEach((btn) => {
+        const active = btn.getAttribute("data-b-filter") === filter;
+        btn.className = active
+          ? "b-filter-btn px-2 py-1 rounded-lg text-[10px] font-bold bg-slate-900 text-white"
+          : "b-filter-btn px-2 py-1 rounded-lg text-[10px] font-semibold bg-slate-100 text-slate-600";
+      });
+      renderBookingsTab();
+    };
+
+    window.setAccountFilter = function (filter) {
+      accountFilter = filter;
+      document.querySelectorAll(".acc-filter-btn").forEach((btn) => {
+        const active = btn.getAttribute("data-acc-filter") === filter;
+        btn.className = active
+          ? "acc-filter-btn px-2.5 py-1 rounded-lg text-[10px] font-bold bg-slate-900 text-white"
+          : "acc-filter-btn px-2.5 py-1 rounded-lg text-[10px] font-semibold bg-slate-100 text-slate-600";
+      });
+      renderAccountsTab();
+    };
+
+    function loadArrayFromStorage(key) {
+      try {
+        const raw = localStorage.getItem(key);
+        const parsed = raw ? JSON.parse(raw) : [];
+        return Array.isArray(parsed) ? parsed : [];
+      } catch (e) {
+        return [];
+      }
+    }
+
+    function refreshAllData() {
+      if (!isFirebaseLive) {
+        allBookings = loadArrayFromStorage(STORAGE_KEY_BOOKINGS);
+      }
+      allFeedbacks = loadArrayFromStorage(STORAGE_KEY_FEEDBACKS);
+      allAccounts = loadArrayFromStorage(STORAGE_KEY_ACCOUNTS);
+      fareConfig = loadFareConfig();
+      renderAdminView();
+    }
+
+    window.setRiderApprovalStatus = async function (riderId, newStatus) {
+      const accounts = loadArrayFromStorage(STORAGE_KEY_ACCOUNTS);
+      const target = accounts.find((a) => String(a.id) === String(riderId) && String(a.role || "").toLowerCase() === "rider");
+      if (!target) {
+        showToast("Rider account not found.", "error");
+        return;
+      }
+      target.approvalStatus = newStatus;
+      localStorage.setItem(STORAGE_KEY_ACCOUNTS, JSON.stringify(accounts));
+      if (realtimeChannel) {
+        realtimeChannel.postMessage({ type: "ACCOUNTS_UPDATED", riderId, status: newStatus, at: Date.now() });
+      }
+      if (isFirebaseLive && currentUser && db) {
+        try {
+          await setDoc(doc(db, "artifacts", appId, "public", "data", "habal_accounts", target.id), target, { merge: true });
+        } catch (e) {}
+      }
+      allAccounts = accounts;
+      renderAdminView();
+      showToast(
+        newStatus === "approved"
+          ? `${target.name} is now APPROVED!`
+          : `${target.name} marked as ${newStatus.toUpperCase()}.`,
+        newStatus === "approved" ? "success" : "info"
+      );
+    };
+
+    window.setPassengerStatus = async function (passengerId, nextSuspended) {
+      const accounts = loadArrayFromStorage(STORAGE_KEY_ACCOUNTS);
+      const target = accounts.find((a) => String(a.id) === String(passengerId) && String(a.role || "passenger").toLowerCase() !== "rider");
+      if (!target) {
+        showToast("Passenger account not found.", "error");
+        return;
+      }
+      const suspended = Boolean(nextSuspended);
+      target.suspended = suspended;
+      target.accountStatus = suspended ? "suspended" : "active";
+      if (suspended) {
+        target.suspendedAtMs = Date.now();
+      } else {
+        delete target.suspendedAtMs;
+      }
+      localStorage.setItem(STORAGE_KEY_ACCOUNTS, JSON.stringify(accounts));
+      if (realtimeChannel) {
+        realtimeChannel.postMessage({
+          type: "ACCOUNTS_UPDATED",
+          passengerId,
+          suspended,
+          status: target.accountStatus,
+          at: Date.now()
+        });
+      }
+      if (isFirebaseLive && currentUser && db) {
+        try {
+          await setDoc(doc(db, "artifacts", appId, "public", "data", "habal_accounts", target.id), target, { merge: true });
+        } catch (e) {}
+      }
+      allAccounts = accounts;
+      renderAdminView();
+      showToast(
+        suspended
+          ? `${target.name} is now SUSPENDED (blocked from booking).`
+          : `${target.name} is now ACTIVE again.`,
+        suspended ? "warning" : "success"
+      );
+    };
+
+    let pendingDeleteTarget = null;
+
+    window.promptDeleteAccount = function (accountId, expectedRole = "") {
+      const accounts = loadArrayFromStorage(STORAGE_KEY_ACCOUNTS);
+      const target = accounts.find((a) => {
+        if (String(a.id) !== String(accountId)) return false;
+        if (!expectedRole) return true;
+        const isRiderRole = String(a.role || "passenger").toLowerCase() === "rider";
+        return expectedRole === "rider" ? isRiderRole : !isRiderRole;
+      });
+      if (!target) {
+        showToast("Account not found.", "error");
+        return;
+      }
+
+      const isRiderRole = String(target.role || "passenger").toLowerCase() === "rider";
+      pendingDeleteTarget = {
+        id: String(target.id),
+        role: isRiderRole ? "rider" : "passenger",
+        name: target.name || (isRiderRole ? "Rider" : "Passenger"),
+        phone: target.phone || "",
+        plate: target.plate || ""
+      };
+
+      const modal = document.getElementById("delete-confirm-modal");
+      const badgeEl = document.getElementById("delete-confirm-role-badge");
+      const nameEl = document.getElementById("delete-confirm-name");
+      const metaEl = document.getElementById("delete-confirm-meta");
+      const confirmBtn = document.getElementById("btn-confirm-delete-account");
+
+      if (badgeEl) {
+        badgeEl.textContent = pendingDeleteTarget.role === "rider" ? "RIDER ACCOUNT" : "PASSENGER ACCOUNT";
+      }
+      if (nameEl) {
+        nameEl.textContent = pendingDeleteTarget.name;
+      }
+      if (metaEl) {
+        const parts = [];
+        if (pendingDeleteTarget.phone) parts.push(pendingDeleteTarget.phone);
+        if (pendingDeleteTarget.role === "rider" && pendingDeleteTarget.plate) parts.push(`Plate: ${pendingDeleteTarget.plate}`);
+        metaEl.textContent = parts.length > 0 ? parts.join(" • ") : `ID: ${pendingDeleteTarget.id}`;
+      }
+      if (confirmBtn) {
+        confirmBtn.onclick = executeConfirmedAccountDelete;
+      }
+      if (modal) {
+        modal.classList.remove("hidden");
+      }
+    };
+
+    window.closeDeleteConfirmModal = function (e) {
+      if (e && e.target && e.target.id !== "delete-confirm-modal") return;
+      pendingDeleteTarget = null;
+      const modal = document.getElementById("delete-confirm-modal");
+      if (modal) modal.classList.add("hidden");
+    };
+
+    async function executeConfirmedAccountDelete() {
+      if (!pendingDeleteTarget) return;
+      const { id: targetId, role: targetRole, name: targetName } = pendingDeleteTarget;
+      pendingDeleteTarget = null;
+      const modal = document.getElementById("delete-confirm-modal");
+      if (modal) modal.classList.add("hidden");
+
+      const accounts = loadArrayFromStorage(STORAGE_KEY_ACCOUNTS);
+      const removedAccs = accounts.filter((a) => String(a.id) === targetId);
+      const remainingAccs = accounts.filter((a) => String(a.id) !== targetId);
+
+      try {
+        localStorage.setItem(STORAGE_KEY_ACCOUNTS, JSON.stringify(remainingAccs));
+      } catch (e) {}
+
+      if (targetRole === "rider") {
+        onlineRidersMap.delete(targetId);
+        removedAccs.forEach((ra) => {
+          if (ra && ra.id) onlineRidersMap.delete(String(ra.id));
+        });
+        if (String(selectedRiderKey) === targetId) {
+          selectedRiderKey = null;
+          renderSelectedRiderCard(null);
+        }
+      }
+
+      if (realtimeChannel) {
+        realtimeChannel.postMessage({
+          type: "ACCOUNTS_DELETED",
+          accountId: targetId,
+          role: targetRole,
+          at: Date.now()
+        });
+      }
+
+      if (isFirebaseLive && currentUser) {
+        try {
+          if (db) {
+            await deleteDoc(doc(db, "artifacts", appId, "public", "data", "habal_accounts", targetId));
+          }
+          if (rtdb && targetRole === "rider") {
+            await remove(ref(rtdb, `e_hatud/riders/${targetId}`));
+          }
+        } catch (e) {}
+      }
+
+      allAccounts = remainingAccs;
+      renderAdminView();
+      showToast(
+        `${targetRole === "rider" ? "Rider" : "Passenger"} "${targetName}" deleted.`,
+        "info"
+      );
+    }
+
+    window.adminCancelBooking = async function (bookingId) {
+      const updates = {
+        status: "cancelled",
+        cancelledBy: "admin",
+        cancelledAtMs: Date.now()
+      };
+      if (isFirebaseLive && currentUser) {
+        try {
+          if (db) {
+            await updateDoc(doc(db, "artifacts", appId, "public", "data", "habal_bookings", bookingId), updates);
+          }
+          if (rtdb) {
+            for (const [k, v] of Object.entries(updates)) {
+              await set(ref(rtdb, `e_hatud/bookings/${bookingId}/${k}`), v);
+            }
+          }
+          showToast("Booking cancelled by Admin.", "info");
+          return;
+        } catch (e) {}
+      }
+      const item = allBookings.find((b) => b.id === bookingId);
+      if (item) {
+        Object.assign(item, updates);
+        localStorage.setItem(STORAGE_KEY_BOOKINGS, JSON.stringify(allBookings));
+        if (realtimeChannel) realtimeChannel.postMessage({ type: "BOOKINGS_UPDATED", at: Date.now() });
+        renderAdminView();
+        showToast("Booking cancelled by Admin.", "info");
+      }
+    };
+
+    window.adminMarkFeedbackReviewed = async function (feedbackId) {
+      if (isFirebaseLive && currentUser && db) {
+        try {
+          await updateDoc(doc(db, "artifacts", appId, "public", "data", "habal_feedbacks", feedbackId), {
+            status: "reviewed"
+          });
+          showToast("Marked as reviewed.", "success");
+          return;
+        } catch (e) {}
+      }
+      const fb = allFeedbacks.find((f) => f.id === feedbackId);
+      if (fb) {
+        fb.status = "reviewed";
+        localStorage.setItem(STORAGE_KEY_FEEDBACKS, JSON.stringify(allFeedbacks));
+        renderAdminView();
+        showToast("Marked as reviewed.", "success");
+      }
+    };
+
+    function renderAdminView() {
+      if (!isAdminLoggedIn) return;
+
+      const completed = allBookings.filter((b) => b.status === "completed");
+      const activeOrPending = allBookings.filter((b) => b.status === "pending" || b.status === "accepted");
+      const pendingRiders = allAccounts.filter((a) => String(a.role || "").toLowerCase() === "rider" && (a.approvalStatus || "pending") === "pending");
+      const totalRevenue = completed.reduce((sum, r) => sum + Number(r.fare ?? r.meterFare ?? r.estimateFare ?? 0), 0);
+
+      const onlineList = getOnlineRidersList();
+      document.getElementById("kpi-online-riders").textContent = String(onlineList.length);
+      document.getElementById("kpi-revenue").textContent = `₱${totalRevenue.toLocaleString("en-PH")}`;
+      document.getElementById("kpi-active").textContent = String(activeOrPending.length);
+      document.getElementById("kpi-completed").textContent = String(completed.length);
+      document.getElementById("kpi-pending-riders").textContent = String(pendingRiders.length);
+
+      renderOnlineRidersMap();
+      renderBookingsTab();
+      renderFeedbacksTab();
+      renderAccountsTab();
+      updateSundayCleanupUI();
+    }
+
+    function renderBookingsTab() {
+      const listEl = document.getElementById("admin-bookings-list");
+      const searchQ = String(document.getElementById("booking-search-input")?.value || "").trim().toLowerCase();
+      const filtered = allBookings.filter((b) => {
+        const matchesStatus = bookingFilter === "ALL" || b.status === bookingFilter;
+        if (!matchesStatus) return false;
+        if (!searchQ) return true;
+        const haystack = [
+          b.id,
+          b.passengerName,
+          b.riderName,
+          b.riderPlate,
+          b.pickupName,
+          b.dropoffName,
+          b.sugoStore,
+          b.sugoMessage
+        ].join(" ").toLowerCase();
+        return haystack.includes(searchQ);
+      });
+
+      if (filtered.length === 0) {
+        listEl.innerHTML = `<div class="lg:col-span-2 p-6 text-center text-xs text-slate-400 bg-slate-50 rounded-xl border border-dashed border-slate-200">No bookings found.</div>`;
+        return;
+      }
+
+      listEl.innerHTML = filtered.map((b) => {
+        const amount = Number(b.fare ?? b.meterFare ?? b.estimateFare ?? 0);
+        const isSugo = b.serviceType === "sugo";
+        const badgeMap = {
+          pending: "bg-amber-100 text-amber-800",
+          accepted: "bg-emerald-100 text-emerald-800",
+          completed: "bg-slate-900 text-white",
+          cancelled: "bg-red-100 text-red-700"
+        };
+        const badgeClass = badgeMap[b.status] || "bg-slate-100 text-slate-700";
+        const canCancel = b.status === "pending" || b.status === "accepted";
+
+        return `
+          <div class="rounded-xl border border-slate-200 bg-slate-50/70 p-3 space-y-2 text-xs">
+            <div class="flex items-center justify-between gap-2">
+              <div class="flex items-center gap-1.5 min-w-0">
+                <span class="px-2 py-0.5 rounded text-[10px] font-extrabold uppercase ${badgeClass}">${escapeHTML(b.status || "pending")}</span>
+                <span class="px-1.5 py-0.5 rounded text-[10px] font-extrabold uppercase bg-emerald-100 text-emerald-800">${isSugo ? "SUGO" : "RIDE"}</span>
+                <span class="font-mono text-[10px] text-slate-400">#${escapeHTML(String(b.id).slice(-6).toUpperCase())}</span>
+                <span class="font-bold text-slate-900 truncate">${escapeHTML(b.passengerName || "Passenger")}</span>
+              </div>
+              <span class="font-extrabold text-emerald-700 whitespace-nowrap">₱${amount}</span>
+            </div>
+
+            ${isSugo ? `
+              ${b.sugoStore ? `<p class="text-[11px] text-emerald-900 font-semibold truncate"><strong>Store:</strong> ${escapeHTML(b.sugoStore)}</p>` : ""}
+              ${b.sugoMessage ? `<p class="text-[11px] text-slate-700 truncate"><strong>Sugo:</strong> ${escapeHTML(b.sugoMessage)}</p>` : ""}
+              <p class="text-[11px] text-slate-600 truncate"><strong>Drop-off Area:</strong> ${escapeHTML(sanitizeLocationText(b.dropoffName, b.dropoffCoords))}</p>
+            ` : `
+              <p class="text-[11px] text-slate-600 truncate"><strong>Pickup Area:</strong> ${escapeHTML(sanitizeLocationText(b.pickupName, b.pickupCoords))}</p>
+              <p class="text-[11px] text-slate-600 truncate"><strong>Drop-off Barangay:</strong> ${escapeHTML(sanitizeLocationText(b.dropoffName, b.dropoffCoords))}</p>
+            `}
+            <p class="text-[11px] text-slate-500 truncate">
+              <strong>Rider:</strong> ${b.riderName ? `${escapeHTML(b.riderName)} (${escapeHTML(b.riderPlate || "")})` : "None yet"}
+            </p>
+
+            ${canCancel ? `
+              <div class="pt-1 flex justify-end">
+                <button type="button" onclick="adminCancelBooking('${escapeHTML(String(b.id))}')"
+                  class="px-3 py-1 rounded-lg bg-red-50 hover:bg-red-100 border border-red-200 text-red-700 font-bold text-[11px] transition">
+                  Cancel Booking
+                </button>
+              </div>
+            ` : ""}
+          </div>
+        `;
+      }).join("");
+    }
+
+    function renderFeedbacksTab() {
+      const listEl = document.getElementById("admin-feedbacks-list");
+      if (allFeedbacks.length === 0) {
+        listEl.innerHTML = `<div class="lg:col-span-2 p-6 text-center text-xs text-slate-400 bg-slate-50 rounded-xl border border-dashed border-slate-200">No suggestions, comments, or reports yet.</div>`;
+        return;
+      }
+
+      listEl.innerHTML = allFeedbacks.map((f) => {
+        const isReviewed = f.status === "reviewed";
+        const typeColor =
+          f.type === "Report"
+            ? "bg-red-100 text-red-700"
+            : f.type === "Comment"
+            ? "bg-amber-100 text-amber-800"
+            : "bg-emerald-100 text-emerald-800";
+
+        return `
+          <div class="rounded-xl border border-slate-200 bg-slate-50/70 p-3 space-y-2 text-xs">
+            <div class="flex items-center justify-between gap-2">
+              <div class="flex items-center gap-1.5 flex-wrap">
+                <span class="px-2 py-0.5 rounded text-[10px] font-extrabold uppercase ${typeColor}">${escapeHTML(f.type || "Feedback")}</span>
+                <span class="font-bold text-slate-900">${escapeHTML(f.senderName || "Passenger")}</span>
+                ${f.contact ? `<span class="text-[11px] text-slate-500">• ${escapeHTML(f.contact)}</span>` : ""}
+              </div>
+              ${isReviewed
+                ? `<span class="text-[10px] font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200">Reviewed</span>`
+                : `<button type="button" onclick="adminMarkFeedbackReviewed('${escapeHTML(String(f.id))}')"
+                    class="px-2.5 py-1 rounded-lg bg-slate-900 hover:bg-slate-800 text-white font-bold text-[10px] transition">
+                    Mark Reviewed
+                  </button>`
+              }
+            </div>
+            <p class="text-slate-700 bg-white p-2.5 rounded-lg border border-slate-200/70 leading-relaxed">${escapeHTML(f.message || "")}</p>
+          </div>
+        `;
+      }).join("");
+    }
+
+    function deduplicateAccountsList(list) {
+      const seen = new Set();
+      const deduped = [];
+      (Array.isArray(list) ? list : []).forEach((acc, idx) => {
+        if (!acc || typeof acc !== "object") return;
+        const role = String(acc.role || "passenger").trim().toLowerCase();
+        const phone = String(acc.phone || "").replace(/\D+/g, "");
+        const name = String(acc.name || "").trim().toLowerCase();
+        const id = String(acc.id || "").trim();
+        const dedupeKey = phone
+          ? `${role}|phone:${phone}`
+          : (name ? `${role}|name:${name}` : (id ? `${role}|id:${id}` : `${role}|idx:${idx}`));
+        if (seen.has(dedupeKey)) return;
+        seen.add(dedupeKey);
+        deduped.push(acc);
+      });
+      return deduped;
+    }
+
+    function renderAccountsTab() {
+      const uniqueAccounts = deduplicateAccountsList(allAccounts);
+
+      // Passenger accounts belong strictly under PASSENGERS (never under RIDERS)
+      const passengers = uniqueAccounts.filter((acc) => {
+        const role = String(acc.role || "passenger").trim().toLowerCase();
+        return role === "passenger" || role !== "rider";
+      });
+      const riders = uniqueAccounts.filter((acc) => {
+        const role = String(acc.role || "").trim().toLowerCase();
+        return role === "rider";
+      });
+
+      document.getElementById("acc-count-riders").textContent = String(riders.length);
+      document.getElementById("acc-count-passengers").textContent = String(passengers.length);
+      document.getElementById("riders-section-count").textContent = String(riders.length);
+      document.getElementById("passengers-section-count").textContent = String(passengers.length);
+
+      const ridersBlock = document.getElementById("admin-riders-block");
+      const passengersBlock = document.getElementById("admin-passengers-block");
+
+      ridersBlock.classList.toggle("hidden", accountFilter === "passenger");
+      passengersBlock.classList.toggle("hidden", accountFilter === "rider");
+
+      const ridersListEl = document.getElementById("admin-riders-list");
+      if (riders.length === 0) {
+        ridersListEl.innerHTML = `<div class="lg:col-span-2 p-4 text-center text-xs text-slate-400 bg-slate-50 rounded-xl border border-dashed border-slate-200">No registered riders yet.</div>`;
+      } else {
+        ridersListEl.innerHTML = riders.map((acc) => {
+          const status = acc.approvalStatus || "pending";
+          const statusBadge =
+            status === "approved"
+              ? `<span class="px-2 py-0.5 rounded text-[10px] font-extrabold uppercase bg-emerald-100 text-emerald-800 border border-emerald-200">APPROVED</span>`
+              : status === "rejected"
+              ? `<span class="px-2 py-0.5 rounded text-[10px] font-extrabold uppercase bg-red-100 text-red-700 border border-red-200">REJECTED</span>`
+              : `<span class="px-2 py-0.5 rounded text-[10px] font-extrabold uppercase bg-amber-100 text-amber-800 border border-amber-300">PENDING APPROVAL</span>`;
+
+          return `
+            <div class="rounded-xl border border-emerald-200/80 bg-emerald-50/40 p-3 space-y-2.5 text-xs">
+              <div class="flex items-start justify-between gap-2">
+                <div class="flex items-center gap-2.5 min-w-0">
+                  <div class="w-11 h-11 rounded-full bg-emerald-100 border border-emerald-400 text-emerald-800 overflow-hidden flex items-center justify-center shrink-0">
+                    ${acc.avatar
+                      ? `<img src="${escapeHTML(acc.avatar)}" alt="${escapeHTML(acc.name || "Rider")}" class="w-full h-full object-cover" />`
+                      : `<i class="fa-solid fa-user text-sm"></i>`
+                    }
+                  </div>
+                  <div class="min-w-0">
+                    <div class="flex items-center gap-1.5 flex-wrap">
+                      <span class="px-2 py-0.5 rounded text-[10px] font-extrabold uppercase bg-emerald-600 text-white">RIDER</span>
+                      ${statusBadge}
+                      <span class="font-extrabold text-slate-900 truncate">${escapeHTML(acc.name || "")}</span>
+                    </div>
+                    <p class="text-[11px] text-slate-600 mt-0.5">${escapeHTML(acc.phone || "")}</p>
+                    <p class="text-[11px] text-emerald-900 font-semibold">${escapeHTML(acc.motor || "")} • ${escapeHTML(acc.plate || "")}</p>
+                  </div>
+                </div>
+              </div>
+
+              ${(acc.motorFront || acc.motorBack || acc.driversLicense || acc.orCr) ? `
+                <div class="grid grid-cols-4 gap-1.5 pt-1">
+                  ${[
+                    { label: "Front", src: acc.motorFront },
+                    { label: "Back", src: acc.motorBack },
+                    { label: "License", src: acc.driversLicense },
+                    { label: "OR/CR", src: acc.orCr }
+                  ].map((docItem) => docItem.src ? `
+                    <button type="button" onclick="openDocLightbox('${escapeHTML(docItem.label)} - ${escapeHTML(acc.name || "Rider")}', '${escapeHTML(docItem.src)}')"
+                      class="group relative h-14 rounded-lg bg-white border border-slate-200 hover:border-emerald-500 overflow-hidden block text-left">
+                      <img src="${escapeHTML(docItem.src)}" alt="${escapeHTML(docItem.label)}" class="w-full h-full object-cover group-hover:scale-105 transition" />
+                      <span class="text-[8px] font-extrabold uppercase px-1 py-0.5 rounded bg-slate-900/75 text-white absolute bottom-1 left-1">${escapeHTML(docItem.label)}</span>
+                    </button>
+                  ` : `
+                    <div class="h-14 rounded-lg bg-white/70 border border-dashed border-slate-200 flex items-center justify-center text-[9px] font-bold text-slate-400">
+                      No ${escapeHTML(docItem.label)}
+                    </div>
+                  `).join("")}
+                </div>
+              ` : ""}
+
+              <div class="flex items-center gap-2 pt-1 flex-wrap">
+                ${status !== "approved" ? `
+                  <button type="button" onclick="setRiderApprovalStatus('${escapeHTML(String(acc.id))}', 'approved')"
+                    class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-[11px] transition">
+                    <i class="fa-solid fa-check mr-1"></i>Approve Rider
+                  </button>
+                ` : ""}
+                ${status !== "rejected" ? `
+                  <button type="button" onclick="setRiderApprovalStatus('${escapeHTML(String(acc.id))}', 'rejected')"
+                    class="px-3 py-1.5 rounded-lg bg-amber-50 hover:bg-amber-100 border border-amber-200 text-amber-800 font-bold text-[11px] transition">
+                    ${status === "approved" ? "Revoke / Suspend" : "Reject"}
+                  </button>
+                ` : ""}
+                <button type="button" onclick="promptDeleteAccount('${escapeHTML(String(acc.id))}', 'rider')"
+                  class="ml-auto px-3 py-1.5 rounded-lg bg-red-600 hover:bg-red-700 text-white font-extrabold text-[11px] transition flex items-center gap-1">
+                  <i class="fa-solid fa-trash-can"></i>
+                  <span>Delete</span>
+                </button>
+              </div>
+            </div>
+          `;
+        }).join("");
+      }
+
+      const passengersListEl = document.getElementById("admin-passengers-list");
+      if (passengers.length === 0) {
+        passengersListEl.innerHTML = `<div class="lg:col-span-2 p-4 text-center text-xs text-slate-400 bg-slate-50 rounded-xl border border-dashed border-slate-200">No registered passengers yet.</div>`;
+      } else {
+        passengersListEl.innerHTML = passengers.map((acc) => {
+          const isSuspended = Boolean(acc.suspended || acc.accountStatus === "suspended");
+          const statusBadge = isSuspended
+            ? `<span class="px-2 py-0.5 rounded text-[10px] font-extrabold uppercase bg-red-100 text-red-700 border border-red-200">SUSPENDED</span>`
+            : `<span class="px-2 py-0.5 rounded text-[10px] font-extrabold uppercase bg-emerald-100 text-emerald-800 border border-emerald-200">ACTIVE</span>`;
+
+          return `
+            <div class="rounded-xl border ${isSuspended ? "border-red-200 bg-red-50/50" : "border-sky-200/80 bg-sky-50/40"} p-3 space-y-2.5 text-xs">
+              <div class="flex items-start justify-between gap-2">
+                <div class="min-w-0">
+                  <div class="flex items-center gap-1.5 flex-wrap">
+                    <span class="px-2 py-0.5 rounded text-[10px] font-extrabold uppercase bg-sky-600 text-white">PASSENGER</span>
+                    ${statusBadge}
+                    <span class="font-extrabold text-slate-900 truncate">${escapeHTML(acc.name || "Passenger")}</span>
+                  </div>
+                  <p class="text-[11px] text-slate-600 mt-0.5">${escapeHTML(acc.phone || "No phone")}</p>
+                </div>
+              </div>
+
+              <div class="flex items-center gap-2 pt-0.5 flex-wrap">
+                ${isSuspended ? `
+                  <button type="button" onclick="setPassengerStatus('${escapeHTML(String(acc.id))}', false)"
+                    class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-[11px] transition">
+                    <i class="fa-solid fa-rotate-left mr-1"></i>Unsuspend / Activate
+                  </button>
+                ` : `
+                  <button type="button" onclick="setPassengerStatus('${escapeHTML(String(acc.id))}', true)"
+                    class="px-3 py-1.5 rounded-lg bg-amber-50 hover:bg-amber-100 border border-amber-200 text-amber-800 font-bold text-[11px] transition">
+                    <i class="fa-solid fa-ban mr-1"></i>Suspend Passenger
+                  </button>
+                `}
+                <button type="button" onclick="promptDeleteAccount('${escapeHTML(String(acc.id))}', 'passenger')"
+                  class="ml-auto px-3 py-1.5 rounded-lg bg-red-600 hover:bg-red-700 text-white font-extrabold text-[11px] transition flex items-center gap-1">
+                  <i class="fa-solid fa-trash-can"></i>
+                  <span>Delete</span>
+                </button>
+              </div>
+            </div>
+          `;
+        }).join("");
+      }
+    }
+
+    function initBroadcastChannel() {
+      if ("BroadcastChannel" in window) {
+        realtimeChannel = new BroadcastChannel(CHANNEL_NAME);
+        realtimeChannel.onmessage = (event) => {
+          const data = event?.data;
+          if (data && data.type === "ACCOUNTS_DELETED" && data.accountId) {
+            onlineRidersMap.delete(String(data.accountId));
+            if (String(selectedRiderKey) === String(data.accountId)) {
+              selectedRiderKey = null;
+              renderSelectedRiderCard(null);
+            }
+          }
+          refreshAllData();
+        };
+      }
+    }
+
+    window.addEventListener("storage", () => {
+      refreshAllData();
+    });
+
+    function mergeBookingsList(firestoreItems, rtdbItems) {
+      const map = new Map();
+      (rtdbItems || []).forEach((b) => {
+        if (b && b.id) map.set(String(b.id), { ...b });
+      });
+      (firestoreItems || []).forEach((b) => {
+        if (b && b.id) {
+          const prev = map.get(String(b.id)) || {};
+          map.set(String(b.id), { ...prev, ...b });
+        }
+      });
+      const merged = Array.from(map.values());
+      merged.sort((a, b) => (b.createdAtMs || 0) - (a.createdAtMs || 0));
+      return merged;
+    }
+
+    async function initStorageEngine() {
+      let fsItems = [];
+      let rtItems = [];
+      setAdminSyncBadge("Connecting...", "connecting");
+
+      try {
+        const mergedConfig = (typeof __firebase_config !== "undefined" && __firebase_config)
+          ? { ...firebaseConfig, ...JSON.parse(__firebase_config) }
+          : firebaseConfig;
+
+        firebaseApp = initializeApp(mergedConfig);
+        try {
+          if (typeof window !== "undefined") analytics = getAnalytics(firebaseApp);
+        } catch (e) {}
+
+        auth = getAuth(firebaseApp);
+        db = getFirestore(firebaseApp);
+        rtdb = getDatabase(firebaseApp);
+
+        if (typeof __initial_auth_token !== "undefined" && __firebase_config) {
+          await signInWithCustomToken(auth, __initial_auth_token);
+        } else {
+          await signInAnonymously(auth);
+        }
+        currentUser = auth.currentUser;
+        if (!currentUser) throw new Error("No auth user");
+
+        isFirebaseLive = true;
+        setAdminSyncBadge("LIVE", "live");
+        checkAndRunSundayAutoCleanup();
+
+        onValue(ref(rtdb, "e_hatud/riders"), (snapshot) => {
+          const val = snapshot.val();
+          const nextMap = new Map();
+          if (val && typeof val === "object") {
+            Object.entries(val).forEach(([key, r]) => {
+              if (!r || typeof r !== "object") return;
+              const isOnline = r.online === true || r.status === "online" || r.isOnline === true;
+              const lat = Number(r.lat ?? r.latitude ?? r.coords?.lat);
+              const lng = Number(r.lng ?? r.longitude ?? r.coords?.lng);
+              if (isOnline && Number.isFinite(lat) && Number.isFinite(lng)) {
+                nextMap.set(String(r.id || r.riderId || key), {
+                  key: String(r.id || r.riderId || key),
+                  ...r,
+                  lat,
+                  lng
+                });
+              }
+            });
+          }
+          onlineRidersMap = nextMap;
+          renderAdminView();
+        }, () => {});
+
+        onValue(ref(rtdb, "e_hatud/bookings"), (snapshot) => {
+          const val = snapshot.val();
+          rtItems = val ? Object.entries(val).map(([key, item]) => ({ id: item.id || key, ...item })) : [];
+          allBookings = mergeBookingsList(fsItems, rtItems);
+          renderAdminView();
+        }, () => {});
+
+        onValue(ref(rtdb, "e_hatud/maintenance"), (snapshot) => {
+          const m = snapshot.val();
+          if (m && typeof m === "object") {
+            const isOn = Boolean(m.enabled);
+            maintenanceConfig = {
+              enabled: isOn,
+              noticeActive: !isOn && Boolean(m.noticeActive),
+              noticeEndsAtMs: !isOn ? Number(m.noticeEndsAtMs || 0) : 0,
+              passengerDisabled: isOn,
+              riderDisabled: isOn,
+              noticeDuration: m.noticeDuration || DEFAULT_MAINTENANCE_CONFIG.noticeDuration,
+              noticeMinutes: Number(m.noticeMinutes || DEFAULT_MAINTENANCE_CONFIG.noticeMinutes),
+              title: String(m.title || DEFAULT_MAINTENANCE_CONFIG.title),
+              message: String(m.message || DEFAULT_MAINTENANCE_CONFIG.message),
+              startAtMs: Number(m.startAtMs || 0),
+              updatedAtMs: Number(m.updatedAtMs || Date.now()),
+              endsAtMs: Number(m.endsAtMs || 0)
+            };
+            try { localStorage.setItem(STORAGE_KEY_MAINTENANCE, JSON.stringify(maintenanceConfig)); } catch (e) {}
+            populateMaintenanceForm();
+          }
+        }, () => {});
+
+        onValue(ref(rtdb, "e_hatud/fareConfig"), (snapshot) => {
+          const cfg = snapshot.val();
+          if (cfg && typeof cfg === "object") {
+            fareConfig = {
+              baseFare: Math.max(0, Number(cfg.baseFare ?? DEFAULT_FARE_CONFIG.baseFare)),
+              ratePerKm: Math.max(0, Number(cfg.ratePerKm ?? DEFAULT_FARE_CONFIG.ratePerKm)),
+              timeRatePerMin: Math.max(0, Number(cfg.timeRatePerMin ?? DEFAULT_FARE_CONFIG.timeRatePerMin))
+            };
+            try { localStorage.setItem(STORAGE_KEY_FARE_CONFIG, JSON.stringify(fareConfig)); } catch (e) {}
+            populateFareForm();
+            renderAdminView();
+          }
+        }, () => {});
+
+        onSnapshot(collection(db, "artifacts", appId, "public", "data", "habal_bookings"), (snap) => {
+          const items = [];
+          snap.forEach((d) => items.push({ id: d.id, ...d.data() }));
+          fsItems = items;
+          allBookings = mergeBookingsList(fsItems, rtItems);
+          renderAdminView();
+        }, () => {});
+
+        onSnapshot(collection(db, "artifacts", appId, "public", "data", "habal_feedbacks"), (snap) => {
+          const items = [];
+          snap.forEach((d) => items.push({ id: d.id, ...d.data() }));
+          items.sort((a, b) => (b.createdAtMs || 0) - (a.createdAtMs || 0));
+          allFeedbacks = items;
+          renderAdminView();
+        }, () => {});
+
+        onSnapshot(collection(db, "artifacts", appId, "public", "data", "habal_accounts"), (snap) => {
+          const cloudAccs = [];
+          snap.forEach((d) => cloudAccs.push({ id: d.id, ...d.data() }));
+          if (cloudAccs.length > 0) {
+            const localAccs = loadArrayFromStorage(STORAGE_KEY_ACCOUNTS);
+            const map = new Map();
+            localAccs.forEach((a) => map.set(a.id, a));
+            cloudAccs.forEach((a) => map.set(a.id, { ...(map.get(a.id) || {}), ...a }));
+            allAccounts = Array.from(map.values());
+            try { localStorage.setItem(STORAGE_KEY_ACCOUNTS, JSON.stringify(allAccounts)); } catch (e) {}
+            cloudAccs.forEach((acc) => {
+              if (String(acc.role || "").toLowerCase() === "rider" && (acc.online === true || acc.isOnline === true)) {
+                const lat = Number(acc.lat ?? acc.latitude ?? acc.coords?.lat);
+                const lng = Number(acc.lng ?? acc.longitude ?? acc.coords?.lng);
+                if (Number.isFinite(lat) && Number.isFinite(lng)) {
+                  const k = String(acc.id);
+                  const existing = onlineRidersMap.get(k) || {};
+                  onlineRidersMap.set(k, { key: k, ...existing, ...acc, lat, lng });
+                }
+              }
+            });
+            renderAdminView();
+          }
+        }, () => {});
+      } catch (e) {
+        isFirebaseLive = false;
+        setAdminSyncBadge("Local Sync", "local");
+        refreshAllData();
+      }
+    }
+
+    function showToast(message, type = "info") {
+      const container = document.getElementById("toast-container");
+      const el = document.createElement("div");
+      const styles = {
+        success: "bg-emerald-700 text-white border-emerald-600",
+        error: "bg-red-600 text-white border-red-500",
+        warning: "bg-amber-600 text-white border-amber-500",
+        info: "bg-slate-900 text-white border-slate-700"
+      };
+      el.className = `pointer-events-auto flex items-center gap-2.5 px-4 py-3 rounded-xl border shadow-lg text-xs font-bold ${styles[type] || styles.info}`;
+      el.textContent = message;
+      container.appendChild(el);
+      setTimeout(() => el.remove(), 3000);
+    }
+
+    function sanitizeLocationText(rawText, fallbackCoords) {
+      const cleaned = String(rawText || "").replace(/\s*\(-?\d+\.\d+,\s*-?\d+\.\d+\)/g, "").trim();
+      if (cleaned) {
+        if (!cleaned.includes(",")) {
+          const matchedLoc = LOCATIONS.find(
+            (loc) => loc.name.toLowerCase() === cleaned.toLowerCase()
+          );
+          if (matchedLoc) {
+            return `${matchedLoc.name}, ${matchedLoc.city}`;
+          }
+        }
+        return cleaned;
+      }
+      if (fallbackCoords && typeof fallbackCoords.lat === "number" && typeof fallbackCoords.lng === "number") {
+        let nearest = LOCATIONS[0];
+        let minDist = Infinity;
+        LOCATIONS.forEach((loc) => {
+          const dLat = ((loc.lat - fallbackCoords.lat) * Math.PI) / 180;
+          const dLng = ((loc.lng - fallbackCoords.lng) * Math.PI) / 180;
+          const a = Math.sin(dLat / 2) ** 2 + Math.cos((fallbackCoords.lat * Math.PI) / 180) * Math.cos((loc.lat * Math.PI) / 180) * Math.sin(dLng / 2) ** 2;
+          const dist = 6371 * (2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a)));
+          if (dist < minDist) {
+            minDist = dist;
+            nearest = loc;
+          }
+        });
+        return `${nearest.name}, ${nearest.city}`;
+      }
+      return "---";
+    }
+
+    function getOnlineRidersList() {
+      const merged = new Map();
+      onlineRidersMap.forEach((r, k) => {
+        const accMatch = allAccounts.find((a) => String(a.id) === String(k) || (r.phone && a.phone === r.phone));
+        merged.set(String(k), {
+          ...(accMatch || {}),
+          ...r,
+          key: String(k),
+          name: r.name || accMatch?.name || "Online Rider",
+          phone: r.phone || accMatch?.phone || "",
+          motor: r.motor || accMatch?.motor || "",
+          plate: r.plate || accMatch?.plate || "",
+          avatar: r.avatar || accMatch?.avatar || ""
+        });
+      });
+
+      allAccounts.forEach((acc) => {
+        if (String(acc.role || "").toLowerCase() === "rider" && (acc.online === true || acc.isOnline === true)) {
+          const k = String(acc.id);
+          if (!merged.has(k)) {
+            const lat = Number(acc.lat ?? acc.latitude ?? acc.coords?.lat);
+            const lng = Number(acc.lng ?? acc.longitude ?? acc.coords?.lng);
+            if (Number.isFinite(lat) && Number.isFinite(lng)) {
+              merged.set(k, { ...acc, key: k, lat, lng });
+            }
+          }
+        }
+      });
+
+      return Array.from(merged.values());
+    }
+
+    function detectRiderArea(rider) {
+      const explicitCity = String(rider.city || rider.municipality || rider.areaCity || "").trim();
+      const knownAreas = ["El Salvador City", "Alubijid", "Laguindingan", "Opol"];
+
+      if (explicitCity) {
+        const matchedExplicit = knownAreas.find(
+          (a) => a.toLowerCase() === explicitCity.toLowerCase() || explicitCity.toLowerCase().includes(a.toLowerCase().replace(" city", ""))
+        );
+        if (matchedExplicit) return matchedExplicit;
+      }
+
+      const areaLabel = sanitizeLocationText(rider.areaName || rider.locationName, { lat: rider.lat, lng: rider.lng });
+      for (const area of knownAreas) {
+        const shortName = area.replace(" City", "").toLowerCase();
+        if (areaLabel.toLowerCase().includes(area.toLowerCase()) || areaLabel.toLowerCase().includes(shortName)) {
+          return area;
+        }
+      }
+
+      if (typeof rider.lat === "number" && typeof rider.lng === "number") {
+        let nearest = LOCATIONS[0];
+        let minDist = Infinity;
+        LOCATIONS.forEach((loc) => {
+          const dLat = ((loc.lat - rider.lat) * Math.PI) / 180;
+          const dLng = ((loc.lng - rider.lng) * Math.PI) / 180;
+          const a =
+            Math.sin(dLat / 2) ** 2 +
+            Math.cos((rider.lat * Math.PI) / 180) *
+              Math.cos((loc.lat * Math.PI) / 180) *
+              Math.sin(dLng / 2) ** 2;
+          const dist = 6371 * (2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a)));
+          if (dist < minDist) {
+            minDist = dist;
+            nearest = loc;
+          }
+        });
+        if (nearest && nearest.city) return nearest.city;
+      }
+
+      return explicitCity || "Other Area";
+    }
+
+    function getFilteredOnlineRiders(allOnlineList = null) {
+      const list = Array.isArray(allOnlineList) ? allOnlineList : getOnlineRidersList();
+      const enriched = list.map((r) => ({
+        ...r,
+        detectedArea: detectRiderArea(r)
+      }));
+
+      if (selectedRiderArea === "ALL") return enriched;
+      return enriched.filter((r) => r.detectedArea === selectedRiderArea);
+    }
+
+    window.setRiderAreaFilter = function (areaName, shouldFit = true) {
+      selectedRiderArea = areaName || "ALL";
+      const filtered = getFilteredOnlineRiders();
+      if (selectedRiderKey && !filtered.some((r) => String(r.key) === String(selectedRiderKey))) {
+        selectedRiderKey = null;
+        renderSelectedRiderCard(null);
+      }
+      renderOnlineRidersMap(false);
+      if (shouldFit && currentTab === "livemap") {
+        centerMapOnOnlineRiders();
+      }
+    };
+
+    function addRiderEsriTileLayer(map) {
+      L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}", {
+        maxZoom: 19,
+        attribution: "Tiles &copy; Esri"
+      }).addTo(map);
+      L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}", {
+        maxZoom: 19,
+        opacity: 0.85
+      }).addTo(map);
+    }
+
+    function ensureRiderMap() {
+      const container = document.getElementById("admin-riders-map");
+      if (!container || typeof L === "undefined") return;
+      if (!riderMapInstance) {
+        riderMapInstance = L.map("admin-riders-map", { zoomControl: true }).setView([8.555, 124.515], 12);
+        addRiderEsriTileLayer(riderMapInstance);
+        riderMarkersLayer = L.layerGroup().addTo(riderMapInstance);
+      }
+      setTimeout(() => {
+        if (riderMapInstance) riderMapInstance.invalidateSize();
+      }, 80);
+    }
+
+    window.selectRiderOnMap = function (riderKey, panToMarker = true) {
+      selectedRiderKey = String(riderKey);
+      const list = getFilteredOnlineRiders();
+      const rider = list.find((r) => String(r.key) === selectedRiderKey);
+      renderSelectedRiderCard(rider || null);
+      renderOnlineRidersMap(panToMarker);
+    };
+
+    window.centerMapOnOnlineRiders = function () {
+      ensureRiderMap();
+      const list = getFilteredOnlineRiders();
+      if (!riderMapInstance || list.length === 0) return;
+      const bounds = L.latLngBounds(list.map((r) => [r.lat, r.lng]));
+      riderMapInstance.fitBounds(bounds.pad(0.25), { maxZoom: 15 });
+    };
+
+    function renderSelectedRiderCard(rider) {
+      const cardEl = document.getElementById("selected-rider-card");
+      if (!cardEl) return;
+
+      if (!rider) {
+        cardEl.innerHTML = `
+          <div class="flex items-center justify-between">
+            <span class="text-[10px] font-extrabold uppercase tracking-wider text-emerald-800">Selected Rider</span>
+            <span class="text-[10px] font-bold text-slate-500">Click a rider pin</span>
+          </div>
+          <p class="text-[11px] text-slate-500">No rider selected yet. Tap or click any rider profile pin on the map.</p>
+        `;
+        return;
+      }
+
+      const areaText = sanitizeLocationText(rider.areaName || rider.locationName, { lat: rider.lat, lng: rider.lng });
+      const areaTag = rider.detectedArea || detectRiderArea(rider);
+      cardEl.innerHTML = `
+        <div class="flex items-center justify-between">
+          <span class="text-[10px] font-extrabold uppercase tracking-wider text-emerald-800">Selected Rider</span>
+          <span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-emerald-600 text-white">ONLINE • ${escapeHTML(areaTag)}</span>
+        </div>
+        <div class="flex items-center gap-3 pt-0.5">
+          <div class="w-12 h-12 rounded-full bg-white border-2 border-emerald-500 overflow-hidden flex items-center justify-center shrink-0">
+            ${rider.avatar
+              ? `<img src="${escapeHTML(rider.avatar)}" alt="${escapeHTML(rider.name)}" class="w-full h-full object-cover" />`
+              : `<i class="fa-solid fa-user text-emerald-700 text-base"></i>`
+            }
+          </div>
+          <div class="min-w-0">
+            <p class="font-extrabold text-sm text-slate-900 truncate">${escapeHTML(rider.name || "Online Rider")}</p>
+            <p class="text-[11px] text-slate-600 truncate">${escapeHTML(rider.phone || "No phone")}</p>
+            <p class="text-[11px] font-semibold text-emerald-900 truncate">${escapeHTML(rider.motor || "Motorcycle")} • ${escapeHTML(rider.plate || "No plate")}</p>
+          </div>
+        </div>
+        <div class="rounded-xl bg-white border border-emerald-200/80 p-2.5 space-y-1 text-[11px]">
+          <p class="text-slate-700"><strong>Current Location:</strong> ${escapeHTML(areaText)}</p>
+          <p class="font-mono text-[10px] text-slate-500">GPS: ${rider.lat.toFixed(5)}, ${rider.lng.toFixed(5)}</p>
+        </div>
+      `;
+    }
+
+    function renderOnlineRidersMap(panToSelected = false) {
+      const allOnline = getOnlineRidersList().map((r) => ({
+        ...r,
+        detectedArea: detectRiderArea(r)
+      }));
+
+      const areaCounts = {
+        "El Salvador City": 0,
+        "Alubijid": 0,
+        "Laguindingan": 0,
+        "Opol": 0
+      };
+      allOnline.forEach((r) => {
+        if (Object.prototype.hasOwnProperty.call(areaCounts, r.detectedArea)) {
+          areaCounts[r.detectedArea] += 1;
+        }
+      });
+
+      const areaBreakdownEl = document.getElementById("livemap-area-breakdown");
+      if (areaBreakdownEl) {
+        const pills = [
+          { key: "ALL", label: "All", count: allOnline.length },
+          { key: "El Salvador City", label: "El Salvador", count: areaCounts["El Salvador City"] },
+          { key: "Alubijid", label: "Alubijid", count: areaCounts["Alubijid"] },
+          { key: "Laguindingan", label: "Laguindingan", count: areaCounts["Laguindingan"] },
+          { key: "Opol", label: "Opol", count: areaCounts["Opol"] }
+        ];
+
+        areaBreakdownEl.innerHTML = pills.map((p) => {
+          const isActive = selectedRiderArea === p.key;
+          return `
+            <button type="button" onclick="setRiderAreaFilter('${escapeHTML(p.key)}', true)"
+              class="px-3 py-1.5 rounded-xl text-[11px] font-extrabold border transition flex items-center gap-1.5 ${
+                isActive
+                  ? "bg-emerald-600 text-white border-emerald-600 shadow-xs"
+                  : "bg-white text-slate-700 border-slate-200 hover:border-emerald-400"
+              }">
+              <span>${escapeHTML(p.label)}</span>
+              <span class="px-1.5 py-0.5 rounded-full text-[10px] leading-none ${
+                isActive ? "bg-emerald-800/70 text-white" : "bg-slate-100 text-slate-800"
+              }">${p.count}</span>
+            </button>
+          `;
+        }).join("");
+      }
+
+      const list = getFilteredOnlineRiders(allOnline);
+      const pillEl = document.getElementById("livemap-online-pill");
+      const listCountEl = document.getElementById("online-riders-list-count");
+      const listEl = document.getElementById("online-riders-list");
+
+      const areaSuffix = selectedRiderArea === "ALL" ? "" : ` in ${selectedRiderArea}`;
+      if (pillEl) pillEl.textContent = `${list.length} Online ${list.length === 1 ? "Rider" : "Riders"}${areaSuffix}`;
+      if (listCountEl) listCountEl.textContent = String(list.length);
+
+      if (listEl) {
+        if (list.length === 0) {
+          listEl.innerHTML = `<div class="p-4 text-center text-[11px] text-slate-400 bg-white rounded-xl border border-dashed border-slate-200">No riders currently online${escapeHTML(areaSuffix)} with GPS coordinates.</div>`;
+        } else {
+          listEl.innerHTML = list.map((r) => {
+            const isSelected = String(r.key) === String(selectedRiderKey);
+            const areaLabel = sanitizeLocationText(r.areaName || r.locationName, { lat: r.lat, lng: r.lng });
+            return `
+              <button type="button" onclick="selectRiderOnMap('${escapeHTML(String(r.key))}', true)"
+                class="w-full text-left rounded-xl border p-2.5 transition flex items-center gap-2.5 ${
+                  isSelected
+                    ? "bg-emerald-50 border-emerald-500 ring-2 ring-emerald-200"
+                    : "bg-white border-slate-200 hover:border-emerald-400"
+                }">
+                <div class="w-9 h-9 rounded-full bg-emerald-100 border border-emerald-400 overflow-hidden flex items-center justify-center shrink-0">
+                  ${r.avatar
+                    ? `<img src="${escapeHTML(r.avatar)}" alt="${escapeHTML(r.name)}" class="w-full h-full object-cover" />`
+                    : `<i class="fa-solid fa-user text-emerald-700 text-xs"></i>`
+                  }
+                </div>
+                <div class="min-w-0 flex-1">
+                  <div class="flex items-center justify-between gap-1">
+                    <span class="font-extrabold text-xs text-slate-900 truncate">${escapeHTML(r.name)}</span>
+                    <span class="w-2 h-2 rounded-full bg-emerald-500 shrink-0"></span>
+                  </div>
+                  <p class="text-[10px] text-slate-500 truncate">${escapeHTML(areaLabel)} • <span class="font-bold text-emerald-700">${escapeHTML(r.detectedArea)}</span></p>
+                  <p class="text-[10px] font-semibold text-emerald-800 truncate">${escapeHTML(r.plate || r.motor || "")}</p>
+                </div>
+              </button>
+            `;
+          }).join("");
+        }
+      }
+
+      if (currentTab !== "livemap") return;
+      ensureRiderMap();
+      if (!riderMapInstance || !riderMarkersLayer || typeof L === "undefined") return;
+
+      riderMarkersLayer.clearLayers();
+
+      list.forEach((r) => {
+        const isSelected = String(r.key) === String(selectedRiderKey);
+        const iconHtml = `
+          <div class="rider-avatar-pin ${isSelected ? "rider-avatar-pin-active" : ""}">
+            ${r.avatar
+              ? `<img src="${escapeHTML(r.avatar)}" alt="${escapeHTML(r.name)}" />`
+              : `<i class="fa-solid fa-motorcycle text-emerald-700 text-base"></i>`
+            }
+          </div>
+        `;
+        const divIcon = L.divIcon({
+          html: iconHtml,
+          className: "",
+          iconSize: [28, 28],
+          iconAnchor: [14, 14]
+        });
+
+        const areaLabel = sanitizeLocationText(r.areaName || r.locationName, { lat: r.lat, lng: r.lng });
+        const marker = L.marker([r.lat, r.lng], { icon: divIcon });
+        marker.bindPopup(`
+          <div class="text-xs space-y-1 min-w-[160px]">
+            <p class="font-extrabold text-slate-900">${escapeHTML(r.name)}</p>
+            <p class="text-[11px] text-emerald-700 font-semibold">${escapeHTML(r.motor || "Rider")} • ${escapeHTML(r.plate || "")}</p>
+            <p class="text-[11px] text-slate-600">${escapeHTML(areaLabel)}</p>
+          </div>
+        `);
+        marker.on("click", () => {
+          selectedRiderKey = String(r.key);
+          renderSelectedRiderCard(r);
+          renderOnlineRidersMap(false);
+        });
+        marker.addTo(riderMarkersLayer);
+
+        if (isSelected && panToSelected) {
+          riderMapInstance.setView([r.lat, r.lng], Math.max(riderMapInstance.getZoom(), 14));
+          marker.openPopup();
+        }
+      });
+
+      const activeRider = list.find((r) => String(r.key) === String(selectedRiderKey));
+      if (activeRider) {
+        renderSelectedRiderCard(activeRider);
+      } else if (list.length === 0) {
+        renderSelectedRiderCard(null);
+      }
+    }
+
+    window.openDocLightbox = function (title, imgSrc) {
+      const modal = document.getElementById("doc-lightbox-modal");
+      const titleEl = document.getElementById("doc-lightbox-title");
+      const imgEl = document.getElementById("doc-lightbox-img");
+      if (!modal || !imgEl || !imgSrc) return;
+      if (titleEl) titleEl.textContent = title || "Document Preview";
+      imgEl.src = imgSrc;
+      modal.classList.remove("hidden");
+    };
+
+    window.closeDocLightbox = function (e) {
+      if (e && e.target && e.target.id !== "doc-lightbox-modal") return;
+      const modal = document.getElementById("doc-lightbox-modal");
+      const imgEl = document.getElementById("doc-lightbox-img");
+      if (modal) modal.classList.add("hidden");
+      if (imgEl) imgEl.src = "";
+    };
+
+    function escapeHTML(str) {
+      if (!str) return "";
+      return String(str)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    syncAdminAuthUI();
+    initBroadcastChannel();
+    initStorageEngine();
+    populateFareForm();
+    populateMaintenanceForm();
+    checkAndRunSundayAutoCleanup();
+    refreshAllData();
+    updateMaintenanceCountdownUI();
+    setInterval(() => {
+      checkAndRunSundayAutoCleanup();
+      updateMaintenanceCountdownUI();
+      enforceMaintenanceExpiryIfDue();
+    }, 1000);
+  </script>
+</body>
+</html>
