@@ -43,9 +43,13 @@
       background-color: #0b192c !important;
     }
     .leaflet-tile-container img.leaflet-tile {
-      width: 256.5px !important;
-      height: 256.5px !important;
-      outline: 1px solid transparent;
+      width: 257px !important;
+      height: 257px !important;
+      margin: 0 !important;
+      padding: 0 !important;
+      outline: none !important;
+      border: 0 !important;
+      box-shadow: none !important;
       backface-visibility: hidden;
       -webkit-backface-visibility: hidden;
     }
@@ -670,16 +674,30 @@
           </div>
         </section>
 
-        <!-- 2b. Rider Current Location Map (Always visible when no active ride map is shown, or synced) -->
-        <section id="rider-self-map-section" class="bg-white rounded-2xl border border-slate-200/90 p-4 shadow-xs space-y-2.5">
+        <!-- 2c. Online Riders Count & Live Map (Same visibility as Admin) -->
+        <section id="rider-online-fleet-section" class="bg-white rounded-2xl border border-slate-200/90 p-4 shadow-xs space-y-3">
           <div class="flex items-center justify-between gap-2">
             <div class="min-w-0">
-              <span class="text-[10px] font-extrabold uppercase tracking-wider text-emerald-700 block">My Live Position</span>
-              <h3 id="rider-map-area-heading" class="text-sm font-extrabold text-slate-900 truncate">GPS Required</h3>
+              <span class="text-[10px] font-extrabold uppercase tracking-wider text-emerald-700 block">Active Fleet</span>
+              <h3 class="text-sm font-extrabold text-slate-900 truncate">Online Riders & Locations</h3>
             </div>
-            <span id="rider-gps-watch-pill" class="text-[10px] font-extrabold uppercase px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 shrink-0">OFF</span>
+            <div class="flex items-center gap-1.5 shrink-0">
+              <button type="button" onclick="playTapSound(); centerFleetMapOnMe()" title="Center map on my location"
+                class="min-h-[28px] px-2.5 rounded-full bg-slate-100 hover:bg-slate-200 border border-slate-200 text-slate-700 text-[11px] font-bold inline-flex items-center gap-1 transition">
+                <i class="fa-solid fa-crosshairs text-[10px] text-emerald-600"></i>
+                <span>My Pin</span>
+              </button>
+              <span id="rider-online-count-badge" class="px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800 text-xs font-extrabold">0 Online</span>
+            </div>
           </div>
-          <div id="rider-self-map" class="w-full h-56 rounded-xl border border-slate-200 overflow-hidden z-10"></div>
+
+          <div id="rider-online-fleet-map" class="w-full h-56 rounded-xl border border-slate-200 overflow-hidden z-10"></div>
+
+          <div id="rider-online-fleet-list" class="space-y-1.5 max-h-40 overflow-y-auto pr-0.5">
+            <div class="p-3 text-center text-xs text-slate-400 bg-slate-50 rounded-xl border border-dashed border-slate-200">
+              No online riders right now.
+            </div>
+          </div>
         </section>
 
         <!-- 3. Pending Passenger Bookings List -->
@@ -800,6 +818,39 @@
       updatedAtMs: 0
     };
     const ROAD_FACTOR = 1.28;
+    const STORAGE_KEY_RIDER_GPS_ACTIVE = "habal_misor_rider_gps_active_v1";
+
+    function hasActiveRiderSession() {
+      return Boolean(currentRiderAccount && currentRiderAccount.id);
+    }
+
+    function isRiderGpsActiveForSession() {
+      if (!hasActiveRiderSession()) return false;
+      try {
+        return localStorage.getItem(STORAGE_KEY_RIDER_GPS_ACTIVE) === "1";
+      } catch (e) {
+        return false;
+      }
+    }
+
+    function setRiderGpsActiveForSession(active) {
+      try {
+        if (active && hasActiveRiderSession()) {
+          localStorage.setItem(STORAGE_KEY_RIDER_GPS_ACTIVE, "1");
+        } else {
+          localStorage.removeItem(STORAGE_KEY_RIDER_GPS_ACTIVE);
+        }
+      } catch (e) {}
+    }
+
+    function stopContinuousRiderGPSWatch() {
+      if (gpsWatchId !== null && "geolocation" in navigator) {
+        try {
+          navigator.geolocation.clearWatch(gpsWatchId);
+        } catch (e) {}
+        gpsWatchId = null;
+      }
+    }
 
     const STORAGE_KEY_ACCOUNTS = "habal_misor_accounts_v1";
     const STORAGE_KEY_RIDER_SESSION = "habal_misor_rider_session_v1";
@@ -831,7 +882,8 @@
     let lastMeterTickMs = 0;
     let lastPresencePushMs = 0;
     let riderMap = null;
-    let riderSelfMap = null;
+    let riderFleetMap = null;
+    let liveRidersMapData = new Map();
     const routeCache = new Map();
     let lastPendingCount = 0;
     let historyFilter = "ALL";
@@ -1057,21 +1109,51 @@
       }
     };
 
+    function getRiderFieldValue(acc, keys, fallback = "") {
+      if (!acc || typeof acc !== "object") return fallback;
+      for (const k of keys) {
+        const val = acc[k];
+        if (typeof val === "string" && val.trim() !== "") return val.trim();
+        if (typeof val === "number") return String(val);
+      }
+      return fallback;
+    }
+
     function renderSettingsMediaSlots() {
       if (!currentRiderAccount) return;
 
       const slots = [
-        { key: "avatar", imgId: "settings-rider-avatar-img", phId: "settings-rider-avatar-icon" },
-        { key: "motorFront", imgId: "settings-motor-front-img", phId: "settings-motor-front-placeholder" },
-        { key: "motorBack", imgId: "settings-motor-back-img", phId: "settings-motor-back-placeholder" },
-        { key: "driversLicense", imgId: "settings-license-img", phId: "settings-license-placeholder" },
-        { key: "orCr", imgId: "settings-orcr-img", phId: "settings-orcr-placeholder" }
+        {
+          keys: ["avatar", "avatarUrl", "photoUrl", "profilePic", "profilePhoto"],
+          imgId: "settings-rider-avatar-img",
+          phId: "settings-rider-avatar-icon"
+        },
+        {
+          keys: ["motorFront", "motorFrontUrl", "motor_front", "frontMotorPhoto"],
+          imgId: "settings-motor-front-img",
+          phId: "settings-motor-front-placeholder"
+        },
+        {
+          keys: ["motorBack", "motorBackUrl", "motor_back", "backMotorPhoto"],
+          imgId: "settings-motor-back-img",
+          phId: "settings-motor-back-placeholder"
+        },
+        {
+          keys: ["driversLicense", "licenseUrl", "drivers_license", "licensePhoto"],
+          imgId: "settings-license-img",
+          phId: "settings-license-placeholder"
+        },
+        {
+          keys: ["orCr", "orCrUrl", "or_cr", "orcrPhoto"],
+          imgId: "settings-orcr-img",
+          phId: "settings-orcr-placeholder"
+        }
       ];
 
       slots.forEach((s) => {
         const imgEl = document.getElementById(s.imgId);
         const phEl = document.getElementById(s.phId);
-        const src = currentRiderAccount[s.key] || "";
+        const src = getRiderFieldValue(currentRiderAccount, s.keys, "");
         if (!imgEl || !phEl) return;
         if (src) {
           imgEl.src = src;
@@ -1431,6 +1513,10 @@
     window.logoutRiderAccount = async function () {
       const prevRider = currentRiderAccount;
       riderOnline = false;
+      riderCoords = null;
+      gpsRequestedOnce = false;
+      stopContinuousRiderGPSWatch();
+      setRiderGpsActiveForSession(false);
       currentRiderAccount = null;
       localStorage.removeItem(STORAGE_KEY_RIDER_SESSION);
       if (prevRider && isFirebaseLive && currentUser) {
@@ -1477,12 +1563,17 @@
 
       if (!currentRiderAccount) return;
 
-      nameEl.textContent = currentRiderAccount.name || "Rider";
-      phoneEl.textContent = currentRiderAccount.phone || "---";
-      vehicleEl.textContent = `${currentRiderAccount.motor || "Motorcycle"} • ${currentRiderAccount.plate || "---"}`;
+      const rName = getRiderFieldValue(currentRiderAccount, ["name", "fullName", "riderName"], "Rider");
+      const rPhone = getRiderFieldValue(currentRiderAccount, ["phone", "mobile", "contactNumber"], "---");
+      const rMotor = getRiderFieldValue(currentRiderAccount, ["motor", "motorModel", "motorcycle", "vehicle"], "Motorcycle");
+      const rPlate = getRiderFieldValue(currentRiderAccount, ["plate", "plateNumber", "plateNo"], "---");
+
+      nameEl.textContent = rName;
+      phoneEl.textContent = rPhone;
+      vehicleEl.textContent = `${rMotor} • ${rPlate}`;
       renderSettingsMediaSlots();
 
-      const status = currentRiderAccount.approvalStatus || "pending";
+      const status = getRiderFieldValue(currentRiderAccount, ["approvalStatus", "status"], "pending");
       if (status === "approved") {
         banner.className = "rounded-xl border border-emerald-200 bg-emerald-50/90 p-3 space-y-0.5";
         pill.className = "text-[10px] font-extrabold uppercase px-2 py-0.5 rounded bg-emerald-600 text-white";
@@ -1711,13 +1802,149 @@
     function addEsriTileLayer(map) {
       L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}", {
         maxZoom: 19,
+        keepBuffer: 4,
+        updateWhenIdle: false,
         attribution: "Tiles &copy; Esri"
       }).addTo(map);
       L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}", {
         maxZoom: 19,
+        keepBuffer: 4,
+        updateWhenIdle: false,
         opacity: 0.85
       }).addTo(map);
     }
+
+    function getOnlineRidersSnapshot() {
+      const now = Date.now();
+      const mapById = new Map();
+
+      loadAccounts().forEach((acc) => {
+        if (!acc || acc.role !== "rider") return;
+        const isFresh = !acc.lastSeenMs || (now - Number(acc.lastSeenMs) < 120000);
+        const flagOnline = Boolean((acc.isOnline || acc.online || acc.status === "online") && isFresh);
+        if (flagOnline) {
+          mapById.set(String(acc.id), {
+            id: String(acc.id),
+            name: acc.name || "Rider",
+            phone: acc.phone || "",
+            motor: acc.motor || "Motorcycle",
+            plate: acc.plate || "",
+            coords: acc.coords || null,
+            lastSeenMs: Number(acc.lastSeenMs || now)
+          });
+        }
+      });
+
+      liveRidersMapData.forEach((r, key) => {
+        if (!r) return;
+        const isFresh = !r.lastSeenMs || (now - Number(r.lastSeenMs) < 120000);
+        const isOnline = Boolean((r.isOnline || r.online || r.status === "online") && isFresh);
+        if (isOnline) {
+          const prev = mapById.get(key) || {};
+          mapById.set(key, {
+            ...prev,
+            ...r,
+            id: key,
+            name: r.name || prev.name || "Rider",
+            motor: r.motor || prev.motor || "Motorcycle",
+            plate: r.plate || prev.plate || "",
+            coords: r.coords || prev.coords || null,
+            lastSeenMs: Number(r.lastSeenMs || prev.lastSeenMs || now)
+          });
+        } else {
+          mapById.delete(key);
+        }
+      });
+
+      if (currentRiderAccount && isRiderApproved() && riderOnline && !isMaintenanceActiveForRider()) {
+        const meId = String(currentRiderAccount.id);
+        const existingMe = mapById.get(meId) || {};
+        mapById.set(meId, {
+          ...existingMe,
+          id: meId,
+          name: currentRiderAccount.name || "Rider",
+          phone: currentRiderAccount.phone || "",
+          motor: currentRiderAccount.motor || "Motorcycle",
+          plate: currentRiderAccount.plate || "",
+          coords: riderCoords || existingMe.coords || null,
+          lastSeenMs: now
+        });
+      }
+
+      return Array.from(mapById.values());
+    }
+
+    function updateOnlineRidersUI() {
+      const badgeEl = document.getElementById("rider-online-count-badge");
+      const listEl = document.getElementById("rider-online-fleet-list");
+      const onlineRiders = getOnlineRidersSnapshot();
+
+      if (badgeEl) {
+        badgeEl.textContent = `${onlineRiders.length} Online`;
+        badgeEl.className = onlineRiders.length > 0
+          ? "px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800 text-xs font-extrabold"
+          : "px-2.5 py-1 rounded-full bg-slate-100 text-slate-600 text-xs font-extrabold";
+      }
+
+      if (listEl) {
+        listEl.classList.add("hidden");
+      }
+
+      if (typeof L !== "undefined") {
+        const fleetSection = document.getElementById("rider-online-fleet-section");
+        if (fleetSection && !fleetSection.classList.contains("hidden")) {
+          const fallbackCenter = riderCoords
+            ? [riderCoords.lat, riderCoords.lng]
+            : [8.5615, 124.5085];
+          if (!riderFleetMap) {
+            riderFleetMap = L.map("rider-online-fleet-map", { zoomControl: true }).setView(fallbackCenter, 13);
+            addEsriTileLayer(riderFleetMap);
+          }
+          riderFleetMap.invalidateSize();
+          if (riderFleetMap._layerGroup) {
+            riderFleetMap._layerGroup.clearLayers();
+          } else {
+            riderFleetMap._layerGroup = L.layerGroup().addTo(riderFleetMap);
+          }
+
+          const pts = [];
+          onlineRiders.forEach((r) => {
+            if (r.coords && typeof r.coords.lat === "number" && typeof r.coords.lng === "number") {
+              pts.push([r.coords.lat, r.coords.lng]);
+              L.marker([r.coords.lat, r.coords.lng], {
+                interactive: false,
+                icon: L.divIcon({
+                  className: "",
+                  html: `<div class="moto-map-marker"><i class="fa-solid fa-motorcycle"></i></div>`,
+                  iconSize: [38, 38],
+                  iconAnchor: [19, 19]
+                })
+              }).addTo(riderFleetMap._layerGroup);
+            }
+          });
+
+          if (pts.length >= 2) {
+            riderFleetMap.fitBounds(L.latLngBounds(pts), { padding: [24, 24], maxZoom: 15 });
+          } else if (pts.length === 1) {
+            riderFleetMap.setView(pts[0], 14);
+          } else {
+            riderFleetMap.setView(fallbackCenter, 13);
+          }
+        }
+      }
+    }
+
+    window.centerFleetMapOnMe = function () {
+      if (!riderCoords || typeof riderCoords.lat !== "number" || typeof riderCoords.lng !== "number") {
+        showToast("Turn on GPS first to center on your location.", "warning");
+        triggerRiderGPS(true, true);
+        return;
+      }
+      if (riderFleetMap && typeof L !== "undefined") {
+        riderFleetMap.invalidateSize();
+        riderFleetMap.setView([riderCoords.lat, riderCoords.lng], 15);
+      }
+    };
 
     function isRiderGpsReady() {
       return Boolean(riderCoords && typeof riderCoords.lat === "number" && typeof riderCoords.lng === "number" && gpsPermissionState !== "denied");
@@ -1731,8 +1958,6 @@
       const coordsText = document.getElementById("rider-current-coords-text");
       const enableBtn = document.getElementById("btn-enable-required-gps");
       const gpsBtnLabel = document.getElementById("btn-rider-gps-label");
-      const mapHeading = document.getElementById("rider-map-area-heading");
-      const watchPill = document.getElementById("rider-gps-watch-pill");
 
       if (!box || !locText || !coordsText) return;
 
@@ -1751,58 +1976,43 @@
           enableBtn.className = "min-h-[34px] px-2.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-extrabold shrink-0 transition";
         }
         if (gpsBtnLabel) gpsBtnLabel.textContent = "GPS On";
-        if (mapHeading) mapHeading.textContent = areaLabel;
-        if (watchPill) {
-          watchPill.className = "text-[10px] font-extrabold uppercase px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 shrink-0";
-          watchPill.textContent = "ACTIVE";
-        }
-        updateRiderSelfMap(riderCoords, areaLabel);
       } else {
+        const sessionGpsOn = isRiderGpsActiveForSession() && isRiderApproved();
         const blocked = gpsPermissionState === "denied";
-        box.className = "rounded-xl border border-amber-300 bg-amber-50/90 px-3 py-2.5 flex items-center justify-between gap-2.5";
-        if (icon) icon.className = "fa-solid fa-triangle-exclamation text-amber-600 text-sm mt-0.5 shrink-0";
+        box.className = sessionGpsOn && !blocked
+          ? "rounded-xl border border-emerald-200 bg-emerald-50/60 px-3 py-2.5 flex items-center justify-between gap-2.5"
+          : "rounded-xl border border-amber-300 bg-amber-50/90 px-3 py-2.5 flex items-center justify-between gap-2.5";
+        if (icon) {
+          icon.className = sessionGpsOn && !blocked
+            ? "fa-solid fa-location-dot text-emerald-600 text-sm mt-0.5 shrink-0"
+            : "fa-solid fa-triangle-exclamation text-amber-600 text-sm mt-0.5 shrink-0";
+        }
         if (badge) {
-          badge.className = "text-[10px] font-extrabold uppercase px-1.5 py-0.5 rounded bg-amber-200 text-amber-900";
-          badge.textContent = blocked ? "GPS BLOCKED" : "GPS REQUIRED";
+          if (blocked) {
+            badge.className = "text-[10px] font-extrabold uppercase px-1.5 py-0.5 rounded bg-amber-200 text-amber-900";
+            badge.textContent = "GPS BLOCKED";
+          } else if (sessionGpsOn) {
+            badge.className = "text-[10px] font-extrabold uppercase px-1.5 py-0.5 rounded bg-emerald-600 text-white";
+            badge.textContent = "GPS ON";
+          } else {
+            badge.className = "text-[10px] font-extrabold uppercase px-1.5 py-0.5 rounded bg-amber-200 text-amber-900";
+            badge.textContent = "GPS REQUIRED";
+          }
         }
-        locText.textContent = blocked ? "Location permission blocked in browser" : "Turn on GPS to view your location";
-        coordsText.textContent = blocked ? "Allow Location permission then tap Turn On" : "GPS is required before accepting rides";
+        locText.textContent = blocked
+          ? "Location permission blocked in browser"
+          : (sessionGpsOn ? "GPS is ON while ONLINE • Syncing live location..." : "Turn on GPS to view your location");
+        coordsText.textContent = blocked
+          ? "Allow Location permission then tap Turn On"
+          : (sessionGpsOn ? "Stays ON on refresh • Turns OFF on Log Out" : "GPS is required before accepting rides");
         if (enableBtn) {
-          enableBtn.textContent = "Turn On";
-          enableBtn.className = "min-h-[34px] px-2.5 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-[11px] font-extrabold shrink-0 transition";
+          enableBtn.textContent = sessionGpsOn && !blocked ? "Refresh" : "Turn On";
+          enableBtn.className = sessionGpsOn && !blocked
+            ? "min-h-[34px] px-2.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-extrabold shrink-0 transition"
+            : "min-h-[34px] px-2.5 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-[11px] font-extrabold shrink-0 transition";
         }
-        if (gpsBtnLabel) gpsBtnLabel.textContent = "On GPS";
-        if (mapHeading) mapHeading.textContent = "GPS Required";
-        if (watchPill) {
-          watchPill.className = "text-[10px] font-extrabold uppercase px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 shrink-0";
-          watchPill.textContent = "OFF";
-        }
+        if (gpsBtnLabel) gpsBtnLabel.textContent = sessionGpsOn && !blocked ? "GPS On" : "On GPS";
       }
-    }
-
-    function updateRiderSelfMap(coords, areaLabel) {
-      if (typeof L === "undefined" || !coords) return;
-      const section = document.getElementById("rider-self-map-section");
-      if (section && section.classList.contains("hidden")) return;
-      if (!riderSelfMap) {
-        riderSelfMap = L.map("rider-self-map", { zoomControl: true }).setView([coords.lat, coords.lng], 15);
-        addEsriTileLayer(riderSelfMap);
-      }
-      riderSelfMap.invalidateSize();
-      if (riderSelfMap._layerGroup) {
-        riderSelfMap._layerGroup.clearLayers();
-      } else {
-        riderSelfMap._layerGroup = L.layerGroup().addTo(riderSelfMap);
-      }
-      L.marker([coords.lat, coords.lng], {
-        icon: L.divIcon({
-          className: "",
-          html: `<div class="moto-map-marker"><i class="fa-solid fa-motorcycle"></i></div>`,
-          iconSize: [38, 38],
-          iconAnchor: [19, 19]
-        })
-      }).bindPopup(escapeHTML(areaLabel || "Your Location")).addTo(riderSelfMap._layerGroup);
-      riderSelfMap.setView([coords.lat, coords.lng], 15);
     }
 
     function startContinuousRiderGPSWatch() {
@@ -1811,8 +2021,10 @@
         gpsWatchId = navigator.geolocation.watchPosition(
           (pos) => {
             gpsPermissionState = "granted";
+            if (hasActiveRiderSession()) setRiderGpsActiveForSession(true);
             riderCoords = { lat: pos.coords.latitude, lng: pos.coords.longitude };
             updateRiderLocationUI();
+            updateOnlineRidersUI();
             syncRiderPresence(false);
             updateActiveRiderPosition(riderCoords, pos.coords.accuracy);
           },
@@ -1829,6 +2041,9 @@
 
     window.triggerRiderGPS = async function (showNotice = false, forcePrompt = false) {
       if (!currentRiderAccount || !("geolocation" in navigator) || isMaintenanceActiveForRider()) return;
+      if (showNotice || forcePrompt) {
+        setRiderGpsActiveForSession(true);
+      }
       await refreshGeolocationPermissionState();
 
       if (gpsPermissionState === "denied") {
@@ -1847,6 +2062,7 @@
       navigator.geolocation.getCurrentPosition(
         (pos) => {
           gpsPermissionState = "granted";
+          if (hasActiveRiderSession()) setRiderGpsActiveForSession(true);
           riderCoords = { lat: pos.coords.latitude, lng: pos.coords.longitude };
           const areaLabel = formatAreaDisplayFromCoords(riderCoords.lat, riderCoords.lng);
           updateRiderLocationUI();
@@ -2292,11 +2508,9 @@
       const pendingSection = document.getElementById("rider-pending-section");
 
       updateRiderLocationUI();
-      const selfMapSection = document.getElementById("rider-self-map-section");
 
       if (active) {
         activeCard.classList.remove("hidden");
-        if (selfMapSection) selfMapSection.classList.add("hidden");
         pendingSection.classList.add("hidden");
 
         const isSugo = active.serviceType === "sugo";
@@ -2413,11 +2627,7 @@
         updateRiderMap(active);
       } else {
         activeCard.classList.add("hidden");
-        if (selfMapSection) selfMapSection.classList.remove("hidden");
         pendingSection.classList.remove("hidden");
-        if (riderCoords) {
-          updateRiderSelfMap(riderCoords, formatAreaDisplayFromCoords(riderCoords.lat, riderCoords.lng));
-        }
 
         const pendingList = allBookings.filter((b) => b.status === "pending");
         const eligiblePendingList = isRiderGpsReady()
@@ -2691,6 +2901,23 @@
           }
         }, () => {});
 
+        const rtRidersRef = ref(rtdb, "e_hatud/riders");
+        onValue(rtRidersRef, (snapshot) => {
+          const val = snapshot.val();
+          liveRidersMapData.clear();
+          if (val && typeof val === "object") {
+            Object.entries(val).forEach(([key, rItem]) => {
+              if (rItem && typeof rItem === "object") {
+                liveRidersMapData.set(String(rItem.id || rItem.riderId || key), {
+                  id: String(rItem.id || rItem.riderId || key),
+                  ...rItem
+                });
+              }
+            });
+          }
+          renderRiderView();
+        }, () => {});
+
         const rtBookingsRef = ref(rtdb, "e_hatud/bookings");
         onValue(rtBookingsRef, (snapshot) => {
           const val = snapshot.val();
@@ -2719,6 +2946,17 @@
           snap.forEach((docSnap) => items.push({ id: docSnap.id, ...docSnap.data() }));
           fsItems = items;
           allBookings = mergeBookingsList(fsItems, rtItems);
+          renderRiderView();
+        }, () => {});
+
+        const ridersPresenceCol = collection(db, "artifacts", appId, "public", "data", "habal_riders");
+        onSnapshot(ridersPresenceCol, (snap) => {
+          snap.forEach((docSnap) => {
+            const d = docSnap.data() || {};
+            const rId = String(d.id || d.riderId || docSnap.id);
+            const prev = liveRidersMapData.get(rId) || {};
+            liveRidersMapData.set(rId, { ...prev, ...d, id: rId });
+          });
           renderRiderView();
         }, () => {});
 
@@ -2836,10 +3074,20 @@
         if (active && active.meterStartedAtMs && !active.meterPaused) renderRiderView();
       }
 
+      if (hasActiveRiderSession() && isRiderApproved() && isRiderGpsActiveForSession() && !isMaintenanceActiveForRider() && "geolocation" in navigator) {
+        if (gpsWatchId === null) {
+          startContinuousRiderGPSWatch();
+        }
+        if (!riderCoords && gpsPermissionState !== "denied") {
+          triggerRiderGPS(false, true);
+        }
+      }
+
       const active = getMyActiveBooking();
       const now = Date.now();
       if (
-        gpsPermissionState === "granted" &&
+        hasActiveRiderSession() &&
+        (gpsPermissionState === "granted" || isRiderGpsActiveForSession()) &&
         active &&
         active.meterStartedAtMs &&
         !active.meterPaused &&
@@ -2883,7 +3131,10 @@
       updateRiderLocationUI();
       if (currentRiderAccount) {
         syncRiderPresence(true);
-        triggerRiderGPS(false, true);
+        if (isRiderApproved() && isRiderGpsActiveForSession()) {
+          startContinuousRiderGPSWatch();
+          triggerRiderGPS(false, true);
+        }
       }
     });
     initStorageEngine();
