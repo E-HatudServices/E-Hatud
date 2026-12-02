@@ -1145,7 +1145,7 @@
       updatedAtMs: 0
     };
 
-    const appId = typeof __app_id !== 'undefined' ? __app_id : firebaseConfig.projectId;
+    const appId = firebaseConfig.projectId;
     let firebaseApp = null;
     let analytics = null;
     let db = null;
@@ -1403,7 +1403,10 @@
     let currentRiderPreviewData = { name: "Rider", phone: "", photo: "" };
 
     function isRecordSuspended(record) {
-      return false;
+      if (!record || typeof record !== "object") return false;
+      const explicitFlag = record.suspended === true || record.isSuspended === true || record.accountSuspended === true;
+      const explicitStatus = String(record.accountStatus || record.status || "").trim().toLowerCase();
+      return explicitFlag || explicitStatus === "suspended" || explicitStatus === "blocked";
     }
 
     function setAuthSuspendedBanner(visible, messageText = "") {
@@ -2934,8 +2937,14 @@
           (accRecord.id && a.id === accRecord.id) ||
           (accRecord.phone && normalizePhone(a.phone) === normalizePhone(accRecord.phone))
       );
+
+      // Import passenger accounts from Firestore so the same customer can log in
+      // on another device. Ignore rider/admin records in the passenger app cache.
       if (idx >= 0) {
         accounts[idx] = { ...accounts[idx], ...accRecord };
+        saveAccounts(accounts);
+      } else if (accRecord.role === "passenger" && accRecord.id) {
+        accounts.push({ ...accRecord });
         saveAccounts(accounts);
       }
 
@@ -2982,18 +2991,17 @@
     });
 
     function mergeBookingsList(firestoreItems, rtdbItems) {
+      // Firestore is the source of truth. RTDB-only legacy records remain visible,
+      // but a Firestore record always wins for the same booking ID.
       const map = new Map();
       (rtdbItems || []).forEach((b) => {
         if (b && b.id) map.set(String(b.id), { ...b });
       });
       (firestoreItems || []).forEach((b) => {
-        if (b && b.id) {
-          const prev = map.get(String(b.id)) || {};
-          map.set(String(b.id), { ...prev, ...b });
-        }
+        if (b && b.id) map.set(String(b.id), { ...(map.get(String(b.id)) || {}), ...b });
       });
       const merged = Array.from(map.values());
-      merged.sort((a, b) => (b.createdAtMs || 0) - (a.createdAtMs || 0));
+      merged.sort((a, b) => (Number(b.createdAtMs) || 0) - (Number(a.createdAtMs) || 0));
       return merged;
     }
 
@@ -3004,11 +3012,9 @@
       updateOnlineRidersUI();
 
       try {
-        const mergedConfig = (typeof __firebase_config !== "undefined" && __firebase_config)
-          ? { ...firebaseConfig, ...JSON.parse(__firebase_config) }
-          : firebaseConfig;
-
-        firebaseApp = initializeApp(mergedConfig);
+        // Both Passenger and Rider apps must use the exact same Firebase project.
+        // Do not allow runtime-injected app IDs/config to split their Firestore paths.
+        firebaseApp = initializeApp(firebaseConfig);
         try {
           if (typeof window !== "undefined") analytics = getAnalytics(firebaseApp);
         } catch (e) {}
@@ -3092,7 +3098,9 @@
           allBookings = mergeBookingsList(fsItems, rtItems);
           updateOnlineRidersUI();
           renderPassengerView();
-        }, () => {
+        }, (error) => {
+          console.error("Firestore bookings listener failed:", error);
+          setLiveSyncBadge("Cloud Sync Error", "connecting");
           if (!rtItems.length) fallbackToLocalSync();
         });
 
@@ -3427,12 +3435,15 @@
       if (isFirebaseLive && db) {
         try {
           const docRef = doc(db, "artifacts", appId, "public", "data", "habal_bookings", passengerActiveBookingId);
-          await updateDoc(docRef, patch);
+          await updateDoc(docRef, { ...patch, updatedAtMs: Date.now() });
           if (rtdb) {
-            await set(ref(rtdb, `e_hatud/bookings/${passengerActiveBookingId}/${isSugoBooking ? "dropoffCoords" : "pickupCoords"}`), { lat, lng });
-            await set(ref(rtdb, `e_hatud/bookings/${passengerActiveBookingId}/${isSugoBooking ? "dropoffName" : "pickupName"}`), areaLabel);
+            try {
+              await set(ref(rtdb, `e_hatud/bookings/${passengerActiveBookingId}`), {
+                ...(activeBooking || {}), ...patch, updatedAtMs: Date.now()
+              });
+            } catch (mirrorError) { console.warn("RTDB booking mirror failed:", mirrorError); }
           }
-        } catch (e) {}
+        } catch (e) { console.error("Could not update booking GPS in Firestore:", e); }
       } else if (activeBooking) {
         Object.assign(activeBooking, patch);
         broadcastLocalUpdate();
@@ -3637,13 +3648,15 @@
       };
 
       try {
-        if (isFirebaseLive && db) {
+        if (isFirebaseLive && db && currentUser) {
           const colRef = collection(db, "artifacts", appId, "public", "data", "habal_bookings");
-          const docRef = await addDoc(colRef, { ...payload, createdAt: serverTimestamp() });
+          const createdAtMs = Number(payload.createdAtMs) || Date.now();
+          const docRef = await addDoc(colRef, { ...payload, createdAtMs, updatedAtMs: createdAtMs, createdAt: serverTimestamp() });
           passengerActiveBookingId = docRef.id;
-          const fullRecord = { id: passengerActiveBookingId, ...payload };
+          const fullRecord = { id: passengerActiveBookingId, ...payload, createdAtMs, updatedAtMs: createdAtMs };
           if (rtdb) {
-            await set(ref(rtdb, `e_hatud/bookings/${passengerActiveBookingId}`), fullRecord);
+            try { await set(ref(rtdb, `e_hatud/bookings/${passengerActiveBookingId}`), fullRecord); }
+            catch (mirrorError) { console.warn("RTDB booking mirror failed:", mirrorError); }
           }
           allBookings = mergeBookingsList([{ ...fullRecord }, ...allBookings.filter((x) => x.id !== passengerActiveBookingId)], []);
         } else {
@@ -3691,9 +3704,10 @@
       try {
         if (isFirebaseLive && db) {
           const docRef = doc(db, "artifacts", appId, "public", "data", "habal_bookings", passengerActiveBookingId);
-          await updateDoc(docRef, { status: "cancelled" });
+          await updateDoc(docRef, { status: "cancelled", updatedAtMs: Date.now() });
           if (rtdb) {
-            await set(ref(rtdb, `e_hatud/bookings/${passengerActiveBookingId}/status`), "cancelled");
+            try { await set(ref(rtdb, `e_hatud/bookings/${passengerActiveBookingId}/status`), "cancelled"); }
+            catch (mirrorError) { console.warn("RTDB cancellation mirror failed:", mirrorError); }
           }
         } else {
           const item = allBookings.find((b) => b.id === passengerActiveBookingId);
