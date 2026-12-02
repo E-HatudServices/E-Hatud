@@ -1,9 +1,7 @@
-const CACHE_NAME = "e-hatud-admin-v1";
+const CACHE_NAME = "e-hatud-admin-v2";
+const CACHE_PREFIX = "e-hatud-admin-";
 const ASSETS_TO_CACHE = [
-  "./",
-  "./index.html",
   "./admin.html",
-  "./manifest.json",
   "./admin-manifest.json",
   "./admin-icon-192.png",
   "./admin-icon-512.png"
@@ -24,7 +22,7 @@ self.addEventListener("activate", (event) => {
       .then((keys) =>
         Promise.all(
           keys
-            .filter((key) => key !== CACHE_NAME)
+            .filter((key) => key.startsWith(CACHE_PREFIX) && key !== CACHE_NAME)
             .map((key) => caches.delete(key))
         )
       )
@@ -45,7 +43,6 @@ self.addEventListener("fetch", (event) => {
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
 
-  // Network-first para kanunay bag-o ang page/file inig refresh
   event.respondWith(
     fetch(req, { cache: "no-store" })
       .then((res) => {
@@ -60,9 +57,11 @@ self.addEventListener("fetch", (event) => {
         if (cached) return cached;
         if (req.mode === "navigate") {
           return (
-            (await caches.match("./index.html")) ||
             (await caches.match("./admin.html")) ||
-            (await caches.match("./"))
+            new Response("Offline and no cached admin page is available.", {
+              status: 503,
+              headers: { "Content-Type": "text/plain; charset=utf-8" }
+            })
           );
         }
         return Response.error();

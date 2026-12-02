@@ -1,9 +1,7 @@
-const CACHE_NAME = "e-hatud-costumer-v1";
+const CACHE_NAME = "e-hatud-costumer-v2";
+const CACHE_PREFIX = "e-hatud-costumer-";
 const ASSETS_TO_CACHE = [
-  "./",
-  "./index.html",
   "./costumer.html",
-  "./manifest.json",
   "./costumer-manifest.json",
   "./customer-icon-192.png",
   "./customer-icon-512.png"
@@ -24,7 +22,7 @@ self.addEventListener("activate", (event) => {
       .then((keys) =>
         Promise.all(
           keys
-            .filter((key) => key !== CACHE_NAME)
+            .filter((key) => key.startsWith(CACHE_PREFIX) && key !== CACHE_NAME)
             .map((key) => caches.delete(key))
         )
       )
@@ -45,7 +43,6 @@ self.addEventListener("fetch", (event) => {
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
 
-  // Network-first para kanunay bag-o ang page/file inig refresh
   event.respondWith(
     fetch(req, { cache: "no-store" })
       .then((res) => {
@@ -60,9 +57,11 @@ self.addEventListener("fetch", (event) => {
         if (cached) return cached;
         if (req.mode === "navigate") {
           return (
-            (await caches.match("./index.html")) ||
             (await caches.match("./costumer.html")) ||
-            (await caches.match("./"))
+            new Response("Offline and no cached customer page is available.", {
+              status: 503,
+              headers: { "Content-Type": "text/plain; charset=utf-8" }
+            })
           );
         }
         return Response.error();
