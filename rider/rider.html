@@ -730,7 +730,7 @@
     import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
     import { getAnalytics } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-analytics.js";
     import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
-    import { getFirestore, collection, doc, setDoc, updateDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+    import { getFirestore, collection, doc, setDoc, updateDoc, onSnapshot, runTransaction } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
     import { getDatabase, ref, set, onValue } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-database.js";
 
     const firebaseConfig = {
@@ -859,7 +859,7 @@
     const STORAGE_KEY_MAINTENANCE = "habal_misor_maintenance_v1";
     const CHANNEL_NAME = "habal_misor_realtime_channel_v6";
 
-    const appId = typeof __app_id !== 'undefined' ? __app_id : firebaseConfig.projectId;
+    const appId = firebaseConfig.projectId;
     let firebaseApp = null;
     let analytics = null;
     let db = null;
@@ -2195,7 +2195,7 @@
         return;
       }
 
-      await patchBooking(bookingId, {
+      const acceptanceUpdates = {
         status: "accepted",
         riderId: currentRiderAccount.id,
         riderName: currentRiderAccount.name,
@@ -2210,8 +2210,39 @@
         meterPauseReason: null,
         meterDistanceKm: 0,
         meterTimeCharge: 0,
-        meterFare: fareConfig.baseFare
-      });
+        meterFare: fareConfig.baseFare,
+        updatedAtMs: Date.now()
+      };
+
+      if (isFirebaseLive && currentUser && db) {
+        try {
+          const bookingRef = doc(db, "artifacts", appId, "public", "data", "habal_bookings", String(bookingId));
+          const claimed = await runTransaction(db, async (transaction) => {
+            const bookingSnap = await transaction.get(bookingRef);
+            if (!bookingSnap.exists() || bookingSnap.data().status !== "pending") return false;
+            transaction.update(bookingRef, acceptanceUpdates);
+            return true;
+          });
+          if (!claimed) {
+            showToast("This booking was already accepted or cancelled by another user.", "warning");
+            return;
+          }
+          Object.assign(target, acceptanceUpdates);
+          if (rtdb) {
+            try { await set(ref(rtdb, `e_hatud/bookings/${bookingId}`), { ...target }); }
+            catch (mirrorError) { console.warn("RTDB booking mirror failed:", mirrorError); }
+          }
+          try { localStorage.setItem(STORAGE_KEY_BOOKINGS, JSON.stringify(allBookings)); } catch (e) {}
+          renderRiderView();
+        } catch (error) {
+          console.error("Atomic booking acceptance failed:", error);
+          showToast("Could not accept booking. Check your connection and try again.", "error");
+          return;
+        }
+      } else {
+        const accepted = await patchBooking(bookingId, acceptanceUpdates);
+        if (!accepted) return;
+      }
 
       showToast(`Accepted ${target.passengerName}'s ${target.serviceType === "sugo" ? "sugo" : "booking"}!`, "success");
     };
@@ -2305,7 +2336,7 @@
       const ok = await askConfirm("Complete Trip?", `Confirm completion with fare of ₱${finalAmount}?`);
       if (!ok) return;
 
-      await patchBooking(active.id, {
+      const saved = await patchBooking(active.id, {
         status: "completed",
         meterPaused: false,
         meterSegmentStartedAtMs: null,
@@ -2316,41 +2347,39 @@
         fare: finalAmount,
         completedAtMs: Date.now()
       });
-      showToast(`Trip completed! Fare: ₱${finalAmount}`, "success");
+      if (saved) showToast(`Trip completed! Fare: ₱${finalAmount}`, "success");
     };
 
     async function patchBooking(bookingId, updates) {
-      const item = allBookings.find((b) => String(b.id) === String(bookingId));
-      if (item) {
-        Object.assign(item, updates);
-      }
+      const id = String(bookingId);
+      const item = allBookings.find((b) => String(b.id) === id);
+      const cloudUpdates = { ...updates, updatedAtMs: Date.now() };
 
-      if (isFirebaseLive && currentUser) {
-        let cloudOk = false;
+      if (isFirebaseLive && currentUser && db) {
         try {
-          if (db) {
-            const docRef = doc(db, "artifacts", appId, "public", "data", "habal_bookings", String(bookingId));
-            await updateDoc(docRef, updates);
-            cloudOk = true;
-          }
+          const docRef = doc(db, "artifacts", appId, "public", "data", "habal_bookings", id);
+          // Firestore is authoritative; a failed RTDB mirror must never undo a cloud write.
+          await updateDoc(docRef, cloudUpdates);
+          const nextRecord = { ...(item || { id }), ...cloudUpdates, id };
+          if (item) Object.assign(item, cloudUpdates);
           if (rtdb) {
-            for (const [k, v] of Object.entries(updates)) {
-              await set(ref(rtdb, `e_hatud/bookings/${bookingId}/${k}`), v);
-            }
-            cloudOk = true;
+            try { await set(ref(rtdb, `e_hatud/bookings/${id}`), nextRecord); }
+            catch (mirrorError) { console.warn("RTDB booking mirror failed:", mirrorError); }
           }
-        } catch (e) {
-          cloudOk = false;
-        }
-        if (cloudOk) {
           try { localStorage.setItem(STORAGE_KEY_BOOKINGS, JSON.stringify(allBookings)); } catch (e) {}
           renderRiderView();
-          return;
+          return true;
+        } catch (error) {
+          console.error("Firestore booking update failed:", error);
+          showToast("Update not synced. Check your internet connection and try again.", "error");
+          return false;
         }
       }
 
+      if (item) Object.assign(item, cloudUpdates);
       broadcastLocalUpdate();
       renderRiderView();
+      return true;
     }
 
     async function updateRiderMap(booking) {
@@ -2833,18 +2862,17 @@
     });
 
     function mergeBookingsList(firestoreItems, rtdbItems) {
+      // Firestore is the source of truth. Keep RTDB-only legacy records visible,
+      // but Firestore always wins for duplicate booking IDs.
       const map = new Map();
       (rtdbItems || []).forEach((b) => {
         if (b && b.id) map.set(String(b.id), { ...b });
       });
       (firestoreItems || []).forEach((b) => {
-        if (b && b.id) {
-          const prev = map.get(String(b.id)) || {};
-          map.set(String(b.id), { ...prev, ...b });
-        }
+        if (b && b.id) map.set(String(b.id), { ...(map.get(String(b.id)) || {}), ...b });
       });
       const merged = Array.from(map.values());
-      merged.sort((a, b) => (b.createdAtMs || 0) - (a.createdAtMs || 0));
+      merged.sort((a, b) => (Number(b.createdAtMs) || 0) - (Number(a.createdAtMs) || 0));
       return merged;
     }
 
@@ -2854,11 +2882,9 @@
       setRiderSyncBadge("Connecting...", "connecting");
 
       try {
-        const mergedConfig = (typeof __firebase_config !== "undefined" && __firebase_config)
-          ? { ...firebaseConfig, ...JSON.parse(__firebase_config) }
-          : firebaseConfig;
-
-        firebaseApp = initializeApp(mergedConfig);
+        // Both Passenger and Rider apps must use the exact same Firebase project.
+        // Do not allow runtime-injected app IDs/config to split their Firestore paths.
+        firebaseApp = initializeApp(firebaseConfig);
         try {
           if (typeof window !== "undefined") analytics = getAnalytics(firebaseApp);
         } catch (e) {}
@@ -2947,7 +2973,11 @@
           fsItems = items;
           allBookings = mergeBookingsList(fsItems, rtItems);
           renderRiderView();
-        }, () => {});
+        }, (error) => {
+          console.error("Firestore bookings listener failed:", error);
+          setRiderSyncBadge("Cloud Sync Error", "connecting");
+          if (!rtItems.length) fallbackToLocalSync();
+        });
 
         const ridersPresenceCol = collection(db, "artifacts", appId, "public", "data", "habal_riders");
         onSnapshot(ridersPresenceCol, (snap) => {
