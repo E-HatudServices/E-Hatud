@@ -47,10 +47,9 @@
       width: 256px !important;
       height: 256px !important;
       margin: 0 !important;
-      outline: none !important;
+      padding: 0 !important;
       border: 0 !important;
-      backface-visibility: hidden;
-      -webkit-backface-visibility: hidden;
+      box-sizing: border-box !important;
     }
 
     @keyframes soft-pulse {
@@ -181,7 +180,7 @@
     </div>
   </div>
 
-  <!-- Maintenance Mode Overlay -->
+  <!-- Maintenance Mode Overlay (Active when enabled or after 1-hour notice finishes) -->
   <div id="maintenance-overlay" class="fixed inset-0 z-[70] hidden bg-slate-950/90 backdrop-blur-md flex items-center justify-center p-4">
     <div class="bg-white border-2 border-amber-500 rounded-3xl w-full max-w-sm p-6 shadow-2xl text-center space-y-4">
       <div class="w-16 h-16 rounded-2xl bg-amber-100 text-amber-600 border border-amber-200 flex items-center justify-center mx-auto shadow-sm">
@@ -464,7 +463,7 @@
       </div>
     </header>
 
-    <!-- 1-Hour Maintenance Notice Banner -->
+    <!-- 1-Hour Maintenance Notice Banner (Synced with Admin 1-Hour Notice / Maintenance Mode) -->
     <div id="maintenance-warning-banner" class="hidden px-3.5 pt-3 pb-1">
       <div class="rounded-2xl bg-[#fffdf5] text-slate-900 border-[1.5px] border-[#fde047] shadow-[0_2px_8px_rgba(234,179,8,0.08)] overflow-hidden">
         <div class="p-4 flex items-start justify-between gap-3">
@@ -1112,15 +1111,6 @@
       { id: "opol_tingalan", city: "Opol", name: "Brgy. Tingalan", lat: 8.3820, lng: 124.5080 }
     ];
 
-    function escapeHTML(str) {
-      if (!str) return "";
-      return String(str)
-        .replace(/&/g, "&amp;")
-        .replace(/</g, "&lt;")
-        .replace(/>/g, "&gt;")
-        .replace(/"/g, "&quot;");
-    }
-
     const DEFAULT_FARE_CONFIG = {
       baseFare: 20,
       ratePerKm: 10,
@@ -1162,7 +1152,6 @@
     let auth = null;
     let currentUser = null;
     let isFirebaseLive = false;
-    let hasReceivedRemoteBookings = false;
     let realtimeChannel = null;
 
     let maintenanceState = { ...DEFAULT_MAINTENANCE_STATE };
@@ -1226,6 +1215,7 @@
       const noticeEndsAtMs = Number(maintenanceState.noticeEndsAtMs || 0);
       const startAtMs = Number(maintenanceState.startAtMs || 0);
 
+      // Check if 1-hour notice elapsed -> automatically transition into maintenance window
       let enabledNow = Boolean(maintenanceState.enabled || maintenanceState.passengerDisabled);
       if (!enabledNow && maintenanceState.noticeActive && noticeEndsAtMs > 0 && now >= noticeEndsAtMs) {
         enabledNow = true;
@@ -1237,6 +1227,7 @@
         }
       }
 
+      // Check if scheduled maintenance window has expired
       if (enabledNow && endsAtMs > 0 && now >= endsAtMs) {
         enabledNow = false;
         maintenanceState = { ...DEFAULT_MAINTENANCE_STATE, title: effectiveTitle, message: effectiveMsg };
@@ -1273,6 +1264,7 @@
       const noticeHeadingEl = document.getElementById("maintenance-notice-heading");
 
       if (noticeRemMs > 0) {
+        // 1-Hour Notice Banner visible (Passenger & Rider still online/usable)
         if (warningBanner) warningBanner.classList.remove("hidden");
         if (bannerTitleEl) bannerTitleEl.textContent = "1-HOUR NOTICE • STILL ONLINE";
         if (bannerTagEl) bannerTagEl.textContent = "";
@@ -1326,6 +1318,7 @@
       let startAtMs = Number(m.startAtMs || 0);
       let endsAtMs = Number(m.endsAtMs || 0);
 
+      // If admin activated 1-hour notice without noticeEndsAtMs, compute 1 hour from startAtMs or now
       if (!enabled && (noticeActive || m.noticeDuration === "1-hour" || Number(m.noticeMinutes) === 60)) {
         if (!noticeEndsAtMs || noticeEndsAtMs <= 0) {
           const baseStart = startAtMs > 0 ? startAtMs : (incomingUpdatedAt > 0 ? incomingUpdatedAt : now);
@@ -1738,7 +1731,7 @@
       } catch (err) {
         showToast(err?.message || "Could not upload image.", "error");
       } finally {
-        if (event?.target) event.target.value = "";
+        event.target.value = "";
       }
     };
 
@@ -2376,11 +2369,8 @@
       const key = `${fromCoords.lat.toFixed(5)},${fromCoords.lng.toFixed(5)}->${toCoords.lat.toFixed(5)},${toCoords.lng.toFixed(5)}`;
       if (routeCache.has(key)) return routeCache.get(key);
       try {
-        const controller = typeof AbortController !== "undefined" ? new AbortController() : null;
-        const timer = controller ? setTimeout(() => controller.abort(), 3500) : null;
         const url = `https://router.project-osrm.org/route/v1/driving/${fromCoords.lng},${fromCoords.lat};${toCoords.lng},${toCoords.lat}?overview=full&geometries=geojson`;
-        const resp = await fetch(url, controller ? { signal: controller.signal } : {});
-        if (timer) clearTimeout(timer);
+        const resp = await fetch(url, { signal: AbortSignal.timeout(3500) });
         if (!resp.ok) throw new Error("OSRM failed");
         const data = await resp.json();
         const route = data && data.routes && data.routes[0];
@@ -2494,42 +2484,6 @@
         let isPointerDragging = false;
         let hasMovedSignificantly = false;
 
-        const onPointerMove = (e) => {
-          if (!isPointerDragging || !bookingPreviewMap) return;
-          e.preventDefault();
-          e.stopPropagation();
-          hasMovedSignificantly = true;
-          const rect = bookingPreviewMap.getContainer().getBoundingClientRect();
-          const pt = L.point(e.clientX - rect.left, e.clientY - rect.top);
-          const nextLatLng = bookingPreviewMap.containerPointToLatLng(pt);
-          marker.setLatLng(nextLatLng);
-        };
-
-        const cleanupPointerDrag = async (e) => {
-          if (!isPointerDragging) return;
-          isPointerDragging = false;
-          window.removeEventListener("pointermove", onPointerMove);
-          window.removeEventListener("pointerup", cleanupPointerDrag);
-          window.removeEventListener("pointercancel", cleanupPointerDrag);
-          if (bookingPreviewMap && bookingPreviewMap.dragging) {
-            bookingPreviewMap.dragging.enable();
-          }
-          const el = marker.getElement();
-          if (el) {
-            el.style.cursor = "grab";
-            try {
-              if (e && el.releasePointerCapture && e.pointerId !== undefined) {
-                el.releasePointerCapture(e.pointerId);
-              }
-            } catch (err) {}
-          }
-          if (!hasMovedSignificantly) return;
-          if (e) e.stopPropagation();
-          const finalLatLng = marker.getLatLng();
-          if (!finalLatLng) return;
-          await onMoved(finalLatLng);
-        };
-
         const setupElementDrag = () => {
           if (marker.dragging && !marker.dragging.enabled()) {
             marker.dragging.enable();
@@ -2542,33 +2496,67 @@
           el.style.cursor = "grab";
           el.style.zIndex = "2000";
 
-          el.addEventListener("pointerdown", (e) => {
-            e.stopPropagation();
-            isPointerDragging = true;
-            hasMovedSignificantly = false;
+          const stopMapPan = () => {
             previewUserInteracted = true;
             if (bookingPreviewMap && bookingPreviewMap.dragging) {
               bookingPreviewMap.dragging.disable();
             }
+          };
+
+          const restoreMapPan = () => {
+            if (bookingPreviewMap && bookingPreviewMap.dragging) {
+              bookingPreviewMap.dragging.enable();
+            }
+          };
+
+          const onPointerDown = (e) => {
+            e.stopPropagation();
+            isPointerDragging = true;
+            hasMovedSignificantly = false;
+            stopMapPan();
             el.style.cursor = "grabbing";
             try {
               if (el.setPointerCapture && e.pointerId !== undefined) {
                 el.setPointerCapture(e.pointerId);
               }
             } catch (err) {}
-            window.addEventListener("pointermove", onPointerMove, { passive: false });
-            window.addEventListener("pointerup", cleanupPointerDrag, { passive: false });
-            window.addEventListener("pointercancel", cleanupPointerDrag, { passive: false });
-          }, { passive: false });
+          };
+
+          const onPointerMove = (e) => {
+            if (!isPointerDragging || !bookingPreviewMap) return;
+            e.preventDefault();
+            e.stopPropagation();
+            hasMovedSignificantly = true;
+            const rect = bookingPreviewMap.getContainer().getBoundingClientRect();
+            const pt = L.point(e.clientX - rect.left, e.clientY - rect.top);
+            const nextLatLng = bookingPreviewMap.containerPointToLatLng(pt);
+            marker.setLatLng(nextLatLng);
+          };
+
+          const onPointerUp = async (e) => {
+            if (!isPointerDragging) return;
+            isPointerDragging = false;
+            el.style.cursor = "grab";
+            restoreMapPan();
+            try {
+              if (el.releasePointerCapture && e.pointerId !== undefined) {
+                el.releasePointerCapture(e.pointerId);
+              }
+            } catch (err) {}
+            if (!hasMovedSignificantly) return;
+            e.stopPropagation();
+            const finalLatLng = marker.getLatLng();
+            if (!finalLatLng) return;
+            await onMoved(finalLatLng);
+          };
+
+          el.addEventListener("pointerdown", onPointerDown, { passive: false });
+          window.addEventListener("pointermove", onPointerMove, { passive: false });
+          window.addEventListener("pointerup", onPointerUp, { passive: false });
+          window.addEventListener("pointercancel", onPointerUp, { passive: false });
         };
 
         marker.on("add", setupElementDrag);
-        marker.on("remove", () => {
-          isPointerDragging = false;
-          window.removeEventListener("pointermove", onPointerMove);
-          window.removeEventListener("pointerup", cleanupPointerDrag);
-          window.removeEventListener("pointercancel", cleanupPointerDrag);
-        });
         setTimeout(setupElementDrag, 0);
 
         marker.on("dragstart", () => {
@@ -2819,11 +2807,15 @@
         points.push([riderCoords.lat, riderCoords.lng]);
         L.marker([riderCoords.lat, riderCoords.lng], { icon: createMotoDivIcon(booking.riderName || "Rider") }).addTo(group);
 
-        if (etaEl) etaEl.textContent = hasPickedUp ? "In Progress" : "Rider Assigned";
+        if (hasPickedUp) {
+          etaEl.textContent = "In Progress";
+        } else {
+          etaEl.textContent = "Rider Assigned";
+        }
       } else if (booking.status === "accepted") {
-        if (etaEl) etaEl.textContent = "Rider Assigned";
+        etaEl.textContent = "Rider Assigned";
       } else {
-        if (etaEl) etaEl.textContent = "Searching nearby riders";
+        etaEl.textContent = "Searching nearby riders";
       }
 
       const stageKey = `${booking.id}:${booking.status}:${hasPickedUp ? "picked" : "waiting"}`;
@@ -2945,6 +2937,8 @@
           (accRecord.phone && normalizePhone(a.phone) === normalizePhone(accRecord.phone))
       );
 
+      // Import passenger accounts from Firestore so the same customer can log in
+      // on another device. Ignore rider/admin records in the passenger app cache.
       if (idx >= 0) {
         accounts[idx] = { ...accounts[idx], ...accRecord };
         saveAccounts(accounts);
@@ -2996,6 +2990,8 @@
     });
 
     function mergeBookingsList(firestoreItems, rtdbItems) {
+      // Firestore is the source of truth. RTDB-only legacy records remain visible,
+      // but a Firestore record always wins for the same booking ID.
       const map = new Map();
       (rtdbItems || []).forEach((b) => {
         if (b && b.id) map.set(String(b.id), { ...b });
@@ -3015,6 +3011,8 @@
       updateOnlineRidersUI();
 
       try {
+        // Both Passenger and Rider apps must use the exact same Firebase project.
+        // Do not allow runtime-injected app IDs/config to split their Firestore paths.
         firebaseApp = initializeApp(firebaseConfig);
         try {
           if (typeof window !== "undefined") analytics = getAnalytics(firebaseApp);
@@ -3035,6 +3033,7 @@
         isFirebaseLive = true;
         setLiveSyncBadge("LIVE", "live");
 
+        // Sync Maintenance Config from RTDB & Firestore
         onValue(ref(rtdb, "e_hatud/maintenance"), (snapshot) => {
           const val = snapshot.val();
           if (val && typeof val === "object") {
@@ -3050,7 +3049,6 @@
 
         const rtBookingsRef = ref(rtdb, "e_hatud/bookings");
         onValue(rtBookingsRef, (snapshot) => {
-          hasReceivedRemoteBookings = true;
           const val = snapshot.val();
           rtItems = val ? Object.entries(val).map(([key, item]) => ({ id: item.id || key, ...item })) : [];
           allBookings = mergeBookingsList(fsItems, rtItems);
@@ -3093,7 +3091,6 @@
 
         const bookingsCol = collection(db, "artifacts", appId, "public", "data", "habal_bookings");
         onSnapshot(bookingsCol, (snap) => {
-          hasReceivedRemoteBookings = true;
           const items = [];
           snap.forEach((docSnap) => items.push({ id: docSnap.id, ...docSnap.data() }));
           fsItems = items;
@@ -3129,7 +3126,6 @@
 
     function fallbackToLocalSync() {
       isFirebaseLive = false;
-      hasReceivedRemoteBookings = true;
       setLiveSyncBadge("Local Sync", "local");
       allBookings = loadLocalBookings();
       updateOnlineRidersUI();
@@ -3138,7 +3134,6 @@
 
     function showToast(message, type = "info") {
       const container = document.getElementById("toast-container");
-      if (!container) return;
       const el = document.createElement("div");
       const styles = {
         success: "bg-emerald-700 text-white border-emerald-600",
@@ -3748,31 +3743,18 @@
       }
 
       const booking = allBookings.find((b) => b.id === passengerActiveBookingId);
-      if (!booking) {
-        if (isFirebaseLive && !hasReceivedRemoteBookings) {
-          return;
+      if (!booking || booking.status === "cancelled") {
+        stopLiveGpsWatcher();
+        passengerActiveBookingId = null;
+        lastKnownStatus = null;
+        lastKnownMeterStarted = false;
+        localStorage.removeItem(STORAGE_KEY_ACTIVE_PASSENGER_ID);
+        trackerCard.classList.add("hidden");
+        bookingCard.classList.toggle("hidden", suspended);
+        if (!suspended) updateBookingPreviewMap();
+        if (booking && booking.status === "cancelled") {
+          showToast("Request was cancelled by rider.", "info");
         }
-        stopLiveGpsWatcher();
-        passengerActiveBookingId = null;
-        lastKnownStatus = null;
-        lastKnownMeterStarted = false;
-        localStorage.removeItem(STORAGE_KEY_ACTIVE_PASSENGER_ID);
-        trackerCard.classList.add("hidden");
-        bookingCard.classList.toggle("hidden", suspended);
-        if (!suspended) updateBookingPreviewMap();
-        return;
-      }
-
-      if (booking.status === "cancelled") {
-        stopLiveGpsWatcher();
-        passengerActiveBookingId = null;
-        lastKnownStatus = null;
-        lastKnownMeterStarted = false;
-        localStorage.removeItem(STORAGE_KEY_ACTIVE_PASSENGER_ID);
-        trackerCard.classList.add("hidden");
-        bookingCard.classList.toggle("hidden", suspended);
-        if (!suspended) updateBookingPreviewMap();
-        showToast("Request was cancelled.", "info");
         return;
       }
 
@@ -3991,6 +3973,15 @@
       const prefix = item.serviceType === "sugo" ? "SG" : "BK";
       const digits = rawId.replace(/[^a-zA-Z0-9]/g, "").slice(-6).toUpperCase() || "000000";
       return `${prefix}-${digits}`;
+    }
+
+    function escapeHTML(str) {
+      if (!str) return "";
+      return String(str)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
     }
 
     try {
