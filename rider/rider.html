@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>E-Hatud | Rider Console v1.0.1</title>
+  <title>E-Hatud | Rider Console</title>
   <link rel="manifest" href="./rider-manifest.json" />
   <meta name="theme-color" content="#059669" />
   <link rel="icon" type="image/png" sizes="192x192" href="./rider-icon-192.png" />
@@ -150,7 +150,7 @@
             <i class="fa-solid fa-gear"></i>
           </div>
           <div>
-            <span class="text-[10px] font-extrabold uppercase tracking-wider text-emerald-700 block">Rider Details & Activity • v1.0.1</span>
+            <span class="text-[10px] font-extrabold uppercase tracking-wider text-emerald-700 block">Rider Details & Activity</span>
             <h3 class="text-base font-extrabold text-slate-900">Settings</h3>
           </div>
         </div>
@@ -320,7 +320,6 @@
           <div class="flex items-center gap-1.5 min-w-0">
             <h1 class="font-extrabold text-base tracking-tight text-slate-900 truncate">E-Hatud</h1>
             <span class="text-[10px] font-bold px-1.5 py-0.5 rounded-md bg-emerald-600 text-white shrink-0">RIDER</span>
-            <span class="text-[10px] font-bold px-1.5 py-0.5 rounded-md bg-emerald-50 text-emerald-800 border border-emerald-200 shrink-0">v1.0.1</span>
             <span id="rider-live-badge" class="text-[10px] font-bold px-1.5 py-0.5 rounded-md bg-slate-100 text-slate-500 border border-slate-200 shrink-0">Connecting...</span>
           </div>
         </div>
@@ -697,7 +696,7 @@
     </main>
 
     <footer class="mt-auto border-t border-slate-200 bg-white px-4 py-3 text-center text-[11px] text-slate-500">
-      God Protect Every Ride • <span class="font-semibold text-slate-600">v1.0.1</span>
+      God Protect Every Ride
     </footer>
   </div>
 
@@ -2942,6 +2941,22 @@
       setRiderSyncBadge("Local Sync", "local");
       allBookings = loadLocalBookings();
       renderRiderView();
+    }
+
+
+    // Auto-update & throttled GPS/meter sync helper
+    let lastCloudMeterSyncMs = 0;
+    async function syncMeterAutoUpdate(bookingId, payload, force = false) {
+      const now = Date.now();
+      if (!force && now - lastCloudMeterSyncMs < 4000) return false;
+      lastCloudMeterSyncMs = now;
+      return await patchBooking(bookingId, payload);
+    }
+
+    if ("serviceWorker" in navigator) {
+      navigator.serviceWorker.getRegistrations().then((regs) => {
+        regs.forEach((reg) => reg.update().catch(() => {}));
+      }).catch(() => {});
     }
 
     function showToast(message, type = "info") {
