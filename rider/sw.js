@@ -1,4 +1,4 @@
-const CACHE_NAME = "e-hatud-rider-v1.0.1";
+const CACHE_NAME = "e-hatud-rider-v1.0.2";
 const CACHE_PREFIX = "e-hatud-rider-";
 const ASSETS_TO_CACHE = [
   "./rider.html",
