@@ -443,7 +443,6 @@
                 <span id="online-riders-count">0</span> online
               </span>
               <span id="live-sync-badge" class="text-[10px] font-bold px-1.5 py-0.5 rounded-md bg-slate-100 text-slate-500 border border-slate-200 shrink-0">Connecting...</span>
-              <span id="app-version" title="App Version" style="font-size: 10px; font-weight: 800; padding: 2px 7px; border-radius: 9999px; background: #d1fae5; color: #065f46; border: 1px solid #a7f3d0; white-space: nowrap;" class="shrink-0">v1.0.1</span>
             </div>
             <span id="passenger-account-subtitle" class="hidden"></span>
           </div>
@@ -1120,14 +1119,107 @@
     const ROAD_FACTOR = 1.28;
     const MAX_VALID_ELAPSED_MS = 6 * 60 * 60 * 1000;
 
-    const STORAGE_KEY_ACCOUNTS = "habal_misor_accounts_v1";
-    const STORAGE_KEY_PASSENGER_SESSION = "habal_misor_passenger_session_v1";
-    const STORAGE_KEY_BOOKINGS = "habal_misor_bookings_v6";
-    const STORAGE_KEY_FEEDBACKS = "habal_misor_feedbacks_v1";
-    const STORAGE_KEY_ACTIVE_PASSENGER_ID = "habal_misor_passenger_active_id_v6";
-    const STORAGE_KEY_FARE_CONFIG = "habal_misor_fare_config_v1";
-    const STORAGE_KEY_MAINTENANCE = "habal_misor_maintenance_v1";
-    const CHANNEL_NAME = "habal_misor_realtime_channel_v6";
+    const STORAGE_KEY_ACCOUNTS = "e_hatud_accounts_v1";
+    const STORAGE_KEY_PASSENGER_SESSION = "e_hatud_passenger_session_v1";
+    const STORAGE_KEY_BOOKINGS = "e_hatud_bookings_v6";
+    const STORAGE_KEY_FEEDBACKS = "e_hatud_feedbacks_v1";
+    const STORAGE_KEY_ACTIVE_PASSENGER_ID = "e_hatud_passenger_active_id_v6";
+    const STORAGE_KEY_FARE_CONFIG = "e_hatud_fare_config_v1";
+    const STORAGE_KEY_MAINTENANCE = "e_hatud_maintenance_v1";
+    const STORAGE_KEY_APP_RELEASE = "e_hatud_app_release_v1";
+
+    let isApplyingAutoReleaseUpdate = false;
+
+    function normalizeReleasePayload(rawVal) {
+      if (!rawVal) return null;
+      const rel = (typeof rawVal === "object" && rawVal.release && typeof rawVal.release === "object")
+        ? rawVal.release
+        : rawVal;
+      if (!rel || typeof rel !== "object") return null;
+      const version = String(rel.version || "").trim();
+      const resetId = String(rel.resetId || "").trim();
+      const updatedAtMs = Number(rel.updatedAtMs || rawVal.at || 0);
+      if (!version && !resetId && !updatedAtMs) return null;
+      return {
+        version: version || "v1.0.1",
+        resetId: resetId || `${version || "v1.0.1"}-${updatedAtMs || 0}`,
+        updatedAtMs,
+        clearCaches: rel.clearCaches !== false
+      };
+    }
+
+    function readStoredAppRelease() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY_APP_RELEASE);
+        if (raw) return normalizeReleasePayload(JSON.parse(raw));
+      } catch (e) {}
+      return null;
+    }
+
+    async function executeCustomerAutoUpdate(nextRelease, prevRelease) {
+      if (isApplyingAutoReleaseUpdate || !nextRelease) return;
+      isApplyingAutoReleaseUpdate = true;
+
+      try {
+        localStorage.setItem(STORAGE_KEY_APP_RELEASE, JSON.stringify(nextRelease));
+      } catch (e) {}
+
+      if (nextRelease.clearCaches !== false) {
+        try {
+          if ("caches" in window && typeof caches.keys === "function") {
+            const cacheKeys = await caches.keys();
+            await Promise.all(cacheKeys.map((k) => caches.delete(k)));
+          }
+        } catch (e) {}
+
+        try {
+          if ("serviceWorker" in navigator && navigator.serviceWorker.getRegistrations) {
+            const regs = await navigator.serviceWorker.getRegistrations();
+            await Promise.all(regs.map((r) => r.update().catch(() => {})));
+          }
+        } catch (e) {}
+      }
+
+      const verLabel = nextRelease.version || "latest";
+      const prevVerLabel = prevRelease?.version ? ` (${prevRelease.version} → ${verLabel})` : "";
+      showToast(`Updating to ${verLabel}${prevVerLabel} & clearing cache...`, "info");
+
+      setTimeout(() => {
+        try {
+          const url = new URL(window.location.href);
+          url.searchParams.set("_rel", String(nextRelease.resetId || nextRelease.updatedAtMs || Date.now()));
+          window.location.replace(url.toString());
+        } catch (e) {
+          window.location.reload();
+        }
+      }, 650);
+    }
+
+    function applyIncomingAppRelease(rawVal, isInitialLoad = false) {
+      const incoming = normalizeReleasePayload(rawVal);
+      if (!incoming) return;
+
+      const stored = readStoredAppRelease();
+      if (!stored) {
+        try {
+          localStorage.setItem(STORAGE_KEY_APP_RELEASE, JSON.stringify(incoming));
+        } catch (e) {}
+        return;
+      }
+
+      const changedByResetId = Boolean(incoming.resetId && stored.resetId && incoming.resetId !== stored.resetId);
+      const changedByVersion = Boolean(incoming.version && stored.version && incoming.version !== stored.version);
+      const changedByTimestamp = Boolean(incoming.updatedAtMs > 0 && stored.updatedAtMs > 0 && incoming.updatedAtMs > stored.updatedAtMs);
+
+      if (changedByResetId || changedByVersion || changedByTimestamp) {
+        executeCustomerAutoUpdate(incoming, stored);
+      } else if (!isInitialLoad) {
+        try {
+          localStorage.setItem(STORAGE_KEY_APP_RELEASE, JSON.stringify({ ...stored, ...incoming }));
+        } catch (e) {}
+      }
+    }
+    const CHANNEL_NAME = "e_hatud_realtime_channel_v6";
     const ONE_HOUR_MS = 60 * 60 * 1000;
 
     const DEFAULT_MAINTENANCE_STATE = {
@@ -1356,7 +1448,8 @@
         localStorage.setItem(STORAGE_KEY_MAINTENANCE, JSON.stringify(maintenanceState));
       } catch (e) {}
 
-      syncMaintenanceUI();
+      applyIncomingAppRelease(readStoredAppRelease(), true);
+    syncMaintenanceUI();
 
       if (nextIsActive && !prevWasActive) {
         playChimeSound();
@@ -1718,7 +1811,7 @@
         if (isFirebaseLive && db && currentPassengerAccount.id) {
           try {
             await setDoc(
-              doc(db, "artifacts", appId, "public", "data", "habal_accounts", currentPassengerAccount.id),
+              doc(db, "artifacts", appId, "public", "data", "e_hatud_accounts", currentPassengerAccount.id),
               { photo: dataUrl, photoUrl: dataUrl },
               { merge: true }
             );
@@ -2001,7 +2094,7 @@
 
       if (isFirebaseLive && db) {
         try {
-          await setDoc(doc(db, "artifacts", appId, "public", "data", "habal_accounts", newAcc.id), newAcc);
+          await setDoc(doc(db, "artifacts", appId, "public", "data", "e_hatud_accounts", newAcc.id), newAcc);
         } catch (err) {}
       }
 
@@ -2250,7 +2343,7 @@
 
       try {
         if (isFirebaseLive && db) {
-          const fbCol = collection(db, "artifacts", appId, "public", "data", "habal_feedbacks");
+          const fbCol = collection(db, "artifacts", appId, "public", "data", "e_hatud_feedbacks");
           await addDoc(fbCol, { ...feedbackPayload, createdAt: serverTimestamp() });
           if (rtdb) {
             await set(ref(rtdb, `e_hatud/feedbacks/${fbId}`), feedbackPayload);
@@ -2888,7 +2981,9 @@
         realtimeChannel.onmessage = (event) => {
           const data = event?.data;
           if (!data) return;
-          if (data.type === "MAINTENANCE_UPDATED") {
+          if (data.type === "APP_RELEASE_UPDATED") {
+            applyIncomingAppRelease(data.release || data, false);
+          } else if (data.type === "MAINTENANCE_UPDATED") {
             applyMaintenancePayload(data.maintenance || data);
           } else if (data.type === "HISTORY_CLEARED") {
             allBookings = [];
@@ -2963,7 +3058,11 @@
     }
 
     window.addEventListener("storage", (event) => {
-      if (event.key === STORAGE_KEY_MAINTENANCE) {
+      if (event.key === STORAGE_KEY_APP_RELEASE) {
+        try {
+          applyIncomingAppRelease(JSON.parse(event.newValue || "null"), false);
+        } catch (e) {}
+      } else if (event.key === STORAGE_KEY_MAINTENANCE) {
         try {
           applyMaintenancePayload(JSON.parse(event.newValue || "null"));
         } catch (e) {}
@@ -3034,6 +3133,14 @@
         isFirebaseLive = true;
         setLiveSyncBadge("LIVE", "live");
 
+        // Sync App Release & Auto-Update signal from RTDB
+        onValue(ref(rtdb, "e_hatud/appRelease"), (snapshot) => {
+          const relVal = snapshot.val();
+          if (relVal && typeof relVal === "object") {
+            applyIncomingAppRelease(relVal, false);
+          }
+        }, () => {});
+
         // Sync Maintenance Config from RTDB & Firestore
         onValue(ref(rtdb, "e_hatud/maintenance"), (snapshot) => {
           const val = snapshot.val();
@@ -3042,7 +3149,7 @@
           }
         }, () => {});
 
-        onSnapshot(doc(db, "artifacts", appId, "public", "data", "habal_config", "maintenance"), (docSnap) => {
+        onSnapshot(doc(db, "artifacts", appId, "public", "data", "e_hatud_config", "maintenance"), (docSnap) => {
           if (docSnap.exists()) {
             applyMaintenancePayload(docSnap.data());
           }
@@ -3090,7 +3197,7 @@
           }
         }, () => {});
 
-        const bookingsCol = collection(db, "artifacts", appId, "public", "data", "habal_bookings");
+        const bookingsCol = collection(db, "artifacts", appId, "public", "data", "e_hatud_bookings");
         onSnapshot(bookingsCol, (snap) => {
           const items = [];
           snap.forEach((docSnap) => items.push({ id: docSnap.id, ...docSnap.data() }));
@@ -3104,7 +3211,7 @@
           if (!rtItems.length) fallbackToLocalSync();
         });
 
-        const ridersCol = collection(db, "artifacts", appId, "public", "data", "habal_riders");
+        const ridersCol = collection(db, "artifacts", appId, "public", "data", "e_hatud_riders");
         onSnapshot(ridersCol, (snap) => {
           const nextMap = {};
           snap.forEach((docSnap) => {
@@ -3114,7 +3221,7 @@
           updateOnlineRidersUI();
         }, () => {});
 
-        const accountsCol = collection(db, "artifacts", appId, "public", "data", "habal_accounts");
+        const accountsCol = collection(db, "artifacts", appId, "public", "data", "e_hatud_accounts");
         onSnapshot(accountsCol, (snap) => {
           snap.forEach((docSnap) => {
             syncAccountSuspensionFromRecord({ id: docSnap.id, ...docSnap.data() });
@@ -3434,7 +3541,7 @@
 
       if (isFirebaseLive && db) {
         try {
-          const docRef = doc(db, "artifacts", appId, "public", "data", "habal_bookings", passengerActiveBookingId);
+          const docRef = doc(db, "artifacts", appId, "public", "data", "e_hatud_bookings", passengerActiveBookingId);
           await updateDoc(docRef, { ...patch, updatedAtMs: Date.now() });
           if (rtdb) {
             try {
@@ -3649,7 +3756,7 @@
 
       try {
         if (isFirebaseLive && db && currentUser) {
-          const colRef = collection(db, "artifacts", appId, "public", "data", "habal_bookings");
+          const colRef = collection(db, "artifacts", appId, "public", "data", "e_hatud_bookings");
           const createdAtMs = Number(payload.createdAtMs) || Date.now();
           const docRef = await addDoc(colRef, { ...payload, createdAtMs, updatedAtMs: createdAtMs, createdAt: serverTimestamp() });
           passengerActiveBookingId = docRef.id;
@@ -3703,7 +3810,7 @@
 
       try {
         if (isFirebaseLive && db) {
-          const docRef = doc(db, "artifacts", appId, "public", "data", "habal_bookings", passengerActiveBookingId);
+          const docRef = doc(db, "artifacts", appId, "public", "data", "e_hatud_bookings", passengerActiveBookingId);
           await updateDoc(docRef, { status: "cancelled", updatedAtMs: Date.now() });
           if (rtdb) {
             try { await set(ref(rtdb, `e_hatud/bookings/${passengerActiveBookingId}/status`), "cancelled"); }
@@ -4008,14 +4115,6 @@
     }
     syncRegisterPhotoUI();
     initStorageEngine();
-  </script>
-
-  <script>
-    const APP_VERSION = "v1.0.1"; // Usba ni kada bag-ong update
-    (function applyAppVersion() {
-      const el = document.getElementById("app-version");
-      if (el) el.textContent = APP_VERSION;
-    })();
   </script>
 </body>
 </html>
