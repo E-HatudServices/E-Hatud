@@ -443,6 +443,7 @@
                 <span id="online-riders-count">0</span> online
               </span>
               <span id="live-sync-badge" class="text-[10px] font-bold px-1.5 py-0.5 rounded-md bg-slate-100 text-slate-500 border border-slate-200 shrink-0">Connecting...</span>
+              <span id="app-version" title="App Version" style="font-size: 10px; font-weight: 800; padding: 2px 7px; border-radius: 9999px; background: #eef2f7; color: #334155; border: 1px solid #cbd5e1; white-space: nowrap;" class="shrink-0">v1.0.1</span>
             </div>
             <span id="passenger-account-subtitle" class="hidden"></span>
           </div>
@@ -4007,6 +4008,14 @@
     }
     syncRegisterPhotoUI();
     initStorageEngine();
+  </script>
+
+  <script>
+    const APP_VERSION = "v1.0.1"; // Usba ni kada bag-ong update
+    (function applyAppVersion() {
+      const el = document.getElementById("app-version");
+      if (el) el.textContent = APP_VERSION;
+    })();
   </script>
 </body>
 </html>
