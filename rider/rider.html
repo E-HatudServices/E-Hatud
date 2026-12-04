@@ -43,11 +43,11 @@
       background-color: #0b192c !important;
     }
     .leaflet-tile-container img.leaflet-tile {
-      width: 257px !important;
-      height: 257px !important;
+      width: 256.6px !important;
+      height: 256.6px !important;
       margin: 0 !important;
       padding: 0 !important;
-      outline: none !important;
+      outline: 1px solid transparent !important;
       border: 0 !important;
       box-shadow: none !important;
       backface-visibility: hidden;
@@ -674,32 +674,6 @@
           </div>
         </section>
 
-        <!-- 2c. Online Riders Count & Live Map (Same visibility as Admin) -->
-        <section id="rider-online-fleet-section" class="bg-white rounded-2xl border border-slate-200/90 p-4 shadow-xs space-y-3">
-          <div class="flex items-center justify-between gap-2">
-            <div class="min-w-0">
-              <span class="text-[10px] font-extrabold uppercase tracking-wider text-emerald-700 block">Active Fleet</span>
-              <h3 class="text-sm font-extrabold text-slate-900 truncate">Online Riders & Locations</h3>
-            </div>
-            <div class="flex items-center gap-1.5 shrink-0">
-              <button type="button" onclick="playTapSound(); centerFleetMapOnMe()" title="Center map on my location"
-                class="min-h-[28px] px-2.5 rounded-full bg-slate-100 hover:bg-slate-200 border border-slate-200 text-slate-700 text-[11px] font-bold inline-flex items-center gap-1 transition">
-                <i class="fa-solid fa-crosshairs text-[10px] text-emerald-600"></i>
-                <span>My Pin</span>
-              </button>
-              <span id="rider-online-count-badge" class="px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800 text-xs font-extrabold">0 Online</span>
-            </div>
-          </div>
-
-          <div id="rider-online-fleet-map" class="w-full h-56 rounded-xl border border-slate-200 overflow-hidden z-10"></div>
-
-          <div id="rider-online-fleet-list" class="space-y-1.5 max-h-40 overflow-y-auto pr-0.5">
-            <div class="p-3 text-center text-xs text-slate-400 bg-slate-50 rounded-xl border border-dashed border-slate-200">
-              No online riders right now.
-            </div>
-          </div>
-        </section>
-
         <!-- 3. Pending Passenger Bookings List -->
         <section id="rider-pending-section" class="bg-white rounded-2xl border border-slate-200/90 p-4 shadow-xs space-y-3">
           <div class="flex items-center justify-between">
@@ -882,7 +856,6 @@
     let lastMeterTickMs = 0;
     let lastPresencePushMs = 0;
     let riderMap = null;
-    let riderFleetMap = null;
     let liveRidersMapData = new Map();
     const routeCache = new Map();
     let lastPendingCount = 0;
@@ -1874,78 +1847,6 @@
       return Array.from(mapById.values());
     }
 
-    function updateOnlineRidersUI() {
-      const badgeEl = document.getElementById("rider-online-count-badge");
-      const listEl = document.getElementById("rider-online-fleet-list");
-      const onlineRiders = getOnlineRidersSnapshot();
-
-      if (badgeEl) {
-        badgeEl.textContent = `${onlineRiders.length} Online`;
-        badgeEl.className = onlineRiders.length > 0
-          ? "px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800 text-xs font-extrabold"
-          : "px-2.5 py-1 rounded-full bg-slate-100 text-slate-600 text-xs font-extrabold";
-      }
-
-      if (listEl) {
-        listEl.classList.add("hidden");
-      }
-
-      if (typeof L !== "undefined") {
-        const fleetSection = document.getElementById("rider-online-fleet-section");
-        if (fleetSection && !fleetSection.classList.contains("hidden")) {
-          const fallbackCenter = riderCoords
-            ? [riderCoords.lat, riderCoords.lng]
-            : [8.5615, 124.5085];
-          if (!riderFleetMap) {
-            riderFleetMap = L.map("rider-online-fleet-map", { zoomControl: true }).setView(fallbackCenter, 13);
-            addEsriTileLayer(riderFleetMap);
-          }
-          riderFleetMap.invalidateSize();
-          if (riderFleetMap._layerGroup) {
-            riderFleetMap._layerGroup.clearLayers();
-          } else {
-            riderFleetMap._layerGroup = L.layerGroup().addTo(riderFleetMap);
-          }
-
-          const pts = [];
-          onlineRiders.forEach((r) => {
-            if (r.coords && typeof r.coords.lat === "number" && typeof r.coords.lng === "number") {
-              pts.push([r.coords.lat, r.coords.lng]);
-              L.marker([r.coords.lat, r.coords.lng], {
-                interactive: false,
-                icon: L.divIcon({
-                  className: "",
-                  html: `<div class="moto-map-marker"><i class="fa-solid fa-motorcycle"></i></div>`,
-                  iconSize: [38, 38],
-                  iconAnchor: [19, 19]
-                })
-              }).addTo(riderFleetMap._layerGroup);
-            }
-          });
-
-          if (pts.length >= 2) {
-            riderFleetMap.fitBounds(L.latLngBounds(pts), { padding: [24, 24], maxZoom: 15 });
-          } else if (pts.length === 1) {
-            riderFleetMap.setView(pts[0], 14);
-          } else {
-            riderFleetMap.setView(fallbackCenter, 13);
-          }
-        }
-      }
-    }
-
-    window.centerFleetMapOnMe = function () {
-      if (!riderCoords || typeof riderCoords.lat !== "number" || typeof riderCoords.lng !== "number") {
-        showToast("Turn on GPS first to center on your location.", "warning");
-        triggerRiderGPS(true, true);
-        return;
-      }
-      if (riderFleetMap && typeof L !== "undefined") {
-        riderFleetMap.invalidateSize();
-        riderFleetMap.setView([riderCoords.lat, riderCoords.lng], 15);
-      }
-    };
-
     function isRiderGpsReady() {
       return Boolean(riderCoords && typeof riderCoords.lat === "number" && typeof riderCoords.lng === "number" && gpsPermissionState !== "denied");
     }
@@ -2024,7 +1925,6 @@
             if (hasActiveRiderSession()) setRiderGpsActiveForSession(true);
             riderCoords = { lat: pos.coords.latitude, lng: pos.coords.longitude };
             updateRiderLocationUI();
-            updateOnlineRidersUI();
             syncRiderPresence(false);
             updateActiveRiderPosition(riderCoords, pos.coords.accuracy);
           },
