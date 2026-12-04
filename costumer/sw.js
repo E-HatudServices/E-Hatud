@@ -1,4 +1,4 @@
-const CACHE_NAME = "e-hatud-costumer-v10";
+const CACHE_NAME = "e-hatud-costumer-v1.0.1";
 const CACHE_PREFIX = "e-hatud-costumer-";
 const ASSETS_TO_CACHE = [
   "./costumer.html",
