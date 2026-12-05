@@ -1,4 +1,4 @@
-const CACHE_NAME = "e-hatud-admin-v1.0.2";
+const CACHE_NAME = "e-hatud-admin-v1.0.12";
 const CACHE_PREFIX = "e-hatud-admin-";
 const ASSETS_TO_CACHE = [
   "./admin.html",
