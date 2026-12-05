@@ -2315,19 +2315,57 @@
       return Math.max.apply(null, candidates);
     }
 
+    const meterClockAnchorByBooking = new Map();
+
     function getSanitizedWaitingElapsedMs(booking) {
       if (!booking || !isBookingMeterActive(booking)) return 0;
+      const bookingKey = String(booking.id || "active");
       const rawAcc = Number(booking.meterAccumulatedMs ?? 0);
       const accumulatedMs = Number.isFinite(rawAcc) && rawAcc > 0 && rawAcc <= MAX_VALID_ELAPSED_MS ? rawAcc : 0;
-      if (booking.meterPaused === true) return accumulatedMs;
+      if (booking.meterPaused === true) {
+        meterClockAnchorByBooking.set(bookingKey, {
+          paused: true,
+          accumulatedMs,
+          baseElapsedMs: accumulatedMs,
+          anchoredAtLocalMs: Date.now()
+        });
+        return accumulatedMs;
+      }
 
       const segmentStart = Number(booking.meterSegmentStartedAtMs || booking.meterStartedAtMs || 0);
       if (!Number.isFinite(segmentStart) || segmentStart <= 0) return accumulatedMs;
 
       const nowMs = getLiveMeterReferenceNowMs(booking);
       const activeDiff = Math.max(0, nowMs - segmentStart);
-      if (activeDiff > MAX_VALID_ELAPSED_MS) return accumulatedMs;
-      return Math.min(MAX_VALID_ELAPSED_MS, accumulatedMs + activeDiff);
+      const remoteElapsedMs = activeDiff > MAX_VALID_ELAPSED_MS
+        ? accumulatedMs
+        : Math.min(MAX_VALID_ELAPSED_MS, accumulatedMs + activeDiff);
+
+      const localNow = Date.now();
+      const prevAnchor = meterClockAnchorByBooking.get(bookingKey);
+      if (!prevAnchor || prevAnchor.paused) {
+        meterClockAnchorByBooking.set(bookingKey, {
+          paused: false,
+          baseElapsedMs: remoteElapsedMs,
+          anchoredAtLocalMs: localNow
+        });
+        return remoteElapsedMs;
+      }
+
+      const localDeltaMs = Math.max(0, localNow - prevAnchor.anchoredAtLocalMs);
+      const smoothElapsedMs = Math.min(MAX_VALID_ELAPSED_MS, prevAnchor.baseElapsedMs + localDeltaMs);
+
+      // Snap only if rider/server pushed a real forward jump (> 2.5s ahead) or reset/pause rollback
+      if (remoteElapsedMs > smoothElapsedMs + 2500 || remoteElapsedMs + 1500 < smoothElapsedMs) {
+        meterClockAnchorByBooking.set(bookingKey, {
+          paused: false,
+          baseElapsedMs: remoteElapsedMs,
+          anchoredAtLocalMs: localNow
+        });
+        return remoteElapsedMs;
+      }
+
+      return smoothElapsedMs;
     }
 
     function formatElapsedClock(elapsedMs) {
