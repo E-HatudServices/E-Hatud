@@ -1,6 +1,8 @@
-const CACHE_NAME = "e-hatud-costumer-v1.0.12";
+const CACHE_NAME = "e-hatud-costumer-v3";
 const CACHE_PREFIX = "e-hatud-costumer-";
+const APP_ENTRY = new URL("./costumer.html", self.registration.scope);
 const ASSETS_TO_CACHE = [
+  "./",
   "./costumer.html",
   "./costumer-manifest.json",
   "./customer-icon-192.png",
@@ -53,18 +55,21 @@ self.addEventListener("fetch", (event) => {
         return res;
       })
       .catch(async () => {
-        const cached = await caches.match(req);
+        const cache = await caches.open(CACHE_NAME);
+        const cached = await cache.match(req);
         if (cached) return cached;
         if (req.mode === "navigate") {
           return (
-            (await caches.match("./costumer.html")) ||
-            new Response("Offline and no cached customer page is available.", {
-              status: 503,
-              headers: { "Content-Type": "text/plain; charset=utf-8" }
-            })
+            (await cache.match(APP_ENTRY)) ||
+            (await cache.match("./costumer.html")) ||
+            (await cache.match("./")) ||
+            Response.error()
           );
         }
         return Response.error();
       })
   );
 });
+```[cite: 1, 9]
+
+Kung gusto nimo nga i-fix pud nato ang isyu nga wala sa highway ang linya sa mapa ug `0.0 km` gihapon ang distance sa `costumer.html` / `rider.html`, pwede nato na usbon direkta—gusto ba nimo nga i-update na nato?[cite: 1, 2, 8]
