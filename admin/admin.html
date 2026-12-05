@@ -67,11 +67,11 @@
 </head>
 <body class="min-h-screen bg-slate-100 text-slate-900 flex flex-col items-center">
 
-  <div id="toast-container" class="fixed top-4 left-1/2 -translate-x-1/2 z-50 w-[92%] max-w-[460px] pointer-events-none flex flex-col gap-2"></div>
+  <div id="toast-container" class="fixed top-4 left-1/2 -translate-x-1/2 z-[60] w-[92%] max-w-[460px] pointer-events-none flex flex-col gap-2"></div>
 
   <!-- Desktop Document Preview Lightbox Modal -->
   <div id="doc-lightbox-modal" onclick="closeDocLightbox(event)"
-    class="hidden fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-xs p-4 flex items-center justify-center">
+    class="hidden fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm p-4 flex items-center justify-center">
     <div onclick="event.stopPropagation()" class="bg-white rounded-2xl border border-slate-200 shadow-2xl max-w-2xl w-full overflow-hidden">
       <div class="flex items-center justify-between px-4 py-3 bg-slate-900 text-white">
         <div class="flex items-center gap-2">
@@ -91,7 +91,7 @@
 
   <!-- Delete Account Confirmation Modal -->
   <div id="delete-confirm-modal" onclick="closeDeleteConfirmModal(event)"
-    class="hidden fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-xs p-4 flex items-center justify-center">
+    class="hidden fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm p-4 flex items-center justify-center">
     <div onclick="event.stopPropagation()" class="bg-white rounded-2xl border border-slate-200 shadow-2xl max-w-md w-full overflow-hidden">
       <div class="flex items-center justify-between px-4 py-3 bg-slate-900 text-white">
         <div class="flex items-center gap-2">
@@ -127,7 +127,7 @@
     </div>
   </div>
 
-  <div class="w-full max-w-[520px] lg:max-w-none min-h-screen bg-slate-50 lg:shadow-none lg:border-0 border-x border-slate-200/80 flex flex-col">
+  <div class="w-full max-w-[520px] lg:max-w-none min-h-screen bg-slate-50 lg:shadow-none lg:border-0 border-x border-slate-200/80 flex flex-col relative z-10">
 
     <!-- Header -->
     <header class="sticky top-0 z-30 bg-slate-900 text-white px-4 lg:px-6 py-3.5 border-b border-slate-800">
@@ -141,6 +141,7 @@
               <h1 class="font-extrabold text-base lg:text-lg tracking-tight truncate">E-Hatud Admin</h1>
               <span class="text-[10px] font-extrabold px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 shrink-0">ADMIN</span>
               <span id="admin-live-badge" class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-slate-800 text-slate-300 border border-slate-700 shrink-0">Connecting...</span>
+              <span id="header-release-version" class="text-[10px] font-extrabold px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 shrink-0">v1.0.1</span>
             </div>
             <p class="text-[11px] text-slate-400 truncate">Alubijid • Laguindingan • El Salvador • Opol</p>
           </div>
@@ -154,14 +155,14 @@
       </div>
     </header>
 
-    <main class="flex-1 w-full p-4 lg:px-8 lg:py-6 space-y-5">
+    <main class="flex-1 w-full p-4 lg:px-8 lg:py-6 space-y-5 relative z-10">
 
       <!-- Admin Login Gate -->
       <section id="admin-login-card" class="bg-white rounded-2xl border-2 border-slate-800 p-5 lg:p-6 max-w-md mx-auto w-full shadow-md space-y-4">
         <div>
           <span class="text-[10px] font-extrabold uppercase tracking-wider px-2 py-0.5 rounded bg-slate-100 text-slate-800">Restricted Access</span>
           <h2 class="text-lg font-extrabold text-slate-900 mt-1">Admin Log In</h2>
-          <p class="text-xs text-slate-500">Enter admin passcode to manage live riders, bookings, accounts, and fare rates.</p>
+          <p class="text-xs text-slate-500">Enter admin passcode to manage live riders, bookings, accounts, fare rates, and app releases.</p>
         </div>
 
         <form id="admin-login-form" onsubmit="handleAdminLogin(event)" class="space-y-3">
@@ -171,7 +172,7 @@
               class="w-full min-h-[44px] px-3.5 py-2 rounded-xl bg-white border border-slate-200 focus:border-emerald-600 text-sm text-slate-900 outline-none" />
           </div>
           <button type="submit"
-            class="w-full min-h-[48px] px-4 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-extrabold text-sm shadow-sm flex items-center justify-center gap-2 transition">
+            class="w-full min-h-[48px] px-4 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-extrabold text-sm shadow-sm flex items-center justify-center gap-2 transition cursor-pointer">
             <i class="fa-solid fa-lock-open"></i>
             <span>Unlock Admin Console</span>
           </button>
@@ -207,29 +208,29 @@
 
         <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
           <!-- Left Desktop Sidebar Navigation -->
-          <aside class="lg:col-span-3 bg-white p-2 lg:p-3 rounded-2xl border border-slate-200 shadow-xs grid grid-cols-5 lg:grid-cols-1 gap-1.5 lg:sticky lg:top-20">
+          <aside class="lg:col-span-3 bg-white p-2 lg:p-3 rounded-2xl border border-slate-200 shadow-xs grid grid-cols-5 lg:grid-cols-1 gap-1.5 lg:sticky lg:top-20 relative z-20">
             <button type="button" onclick="setAdminTab('livemap')" data-admin-tab="livemap"
-              class="admin-tab-btn py-2.5 px-2.5 lg:px-3 rounded-xl text-[11px] lg:text-xs font-bold text-slate-600 hover:bg-slate-100 transition flex items-center justify-center lg:justify-start gap-1.5 lg:gap-2">
+              class="admin-tab-btn py-2.5 px-2.5 lg:px-3 rounded-xl text-[11px] lg:text-xs font-bold text-slate-600 hover:bg-slate-100 transition flex items-center justify-center lg:justify-start gap-1.5 lg:gap-2 cursor-pointer">
               <i class="fa-solid fa-map-location-dot w-4 text-center"></i>
               <span class="truncate">Live Riders</span>
             </button>
             <button type="button" onclick="setAdminTab('bookings')" data-admin-tab="bookings"
-              class="admin-tab-btn py-2.5 px-2.5 lg:px-3 rounded-xl text-[11px] lg:text-xs font-extrabold bg-emerald-600 text-white transition flex items-center justify-center lg:justify-start gap-1.5 lg:gap-2">
+              class="admin-tab-btn py-2.5 px-2.5 lg:px-3 rounded-xl text-[11px] lg:text-xs font-extrabold bg-emerald-600 text-white transition flex items-center justify-center lg:justify-start gap-1.5 lg:gap-2 cursor-pointer">
               <i class="fa-solid fa-motorcycle w-4 text-center"></i>
               <span class="truncate">Bookings</span>
             </button>
             <button type="button" onclick="setAdminTab('accounts')" data-admin-tab="accounts"
-              class="admin-tab-btn py-2.5 px-2.5 lg:px-3 rounded-xl text-[11px] lg:text-xs font-bold text-slate-600 hover:bg-slate-100 transition flex items-center justify-center lg:justify-start gap-1.5 lg:gap-2">
+              class="admin-tab-btn py-2.5 px-2.5 lg:px-3 rounded-xl text-[11px] lg:text-xs font-bold text-slate-600 hover:bg-slate-100 transition flex items-center justify-center lg:justify-start gap-1.5 lg:gap-2 cursor-pointer">
               <i class="fa-solid fa-users w-4 text-center"></i>
               <span class="truncate">Accounts</span>
             </button>
             <button type="button" onclick="setAdminTab('fares')" data-admin-tab="fares"
-              class="admin-tab-btn py-2.5 px-2.5 lg:px-3 rounded-xl text-[11px] lg:text-xs font-bold text-slate-600 hover:bg-slate-100 transition flex items-center justify-center lg:justify-start gap-1.5 lg:gap-2">
+              class="admin-tab-btn py-2.5 px-2.5 lg:px-3 rounded-xl text-[11px] lg:text-xs font-bold text-slate-600 hover:bg-slate-100 transition flex items-center justify-center lg:justify-start gap-1.5 lg:gap-2 cursor-pointer">
               <i class="fa-solid fa-peso-sign w-4 text-center"></i>
               <span class="truncate">Fare Setup</span>
             </button>
             <button type="button" onclick="setAdminTab('release')" data-admin-tab="release"
-              class="admin-tab-btn py-2.5 px-2.5 lg:px-3 rounded-xl text-[11px] lg:text-xs font-bold text-slate-600 hover:bg-slate-100 transition flex items-center justify-center lg:justify-start gap-1.5 lg:gap-2">
+              class="admin-tab-btn py-2.5 px-2.5 lg:px-3 rounded-xl text-[11px] lg:text-xs font-bold text-slate-600 hover:bg-slate-100 transition flex items-center justify-center lg:justify-start gap-1.5 lg:gap-2 cursor-pointer">
               <i class="fa-solid fa-arrows-rotate w-4 text-center"></i>
               <span class="truncate">App Release</span>
             </button>
@@ -238,221 +239,233 @@
           <!-- Main Desktop Workspace -->
           <div class="lg:col-span-9 space-y-4">
 
-        <!-- TAB 0: LIVE ONLINE RIDERS GPS MAP -->
-        <section id="admin-tab-livemap" class="hidden bg-white rounded-2xl border border-slate-200/90 p-4 lg:p-5 shadow-xs space-y-4">
-          <div class="flex items-center justify-between gap-2 flex-wrap">
-            <div>
-              <h2 class="text-sm font-extrabold text-slate-900">Online Riders Live GPS Map</h2>
-              <p class="text-[11px] text-slate-500">Filter online riders by area or All, and click any rider's profile icon to see who they are.</p>
-            </div>
-            <div class="flex items-center gap-2">
-              <span id="livemap-online-pill" class="text-[11px] font-extrabold px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
-                0 Online Riders
-              </span>
-              <button type="button" onclick="centerMapOnOnlineRiders()"
-                class="px-3 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-[11px] font-bold transition">
-                <i class="fa-solid fa-crosshairs mr-1"></i>Fit All Riders
-              </button>
-            </div>
-          </div>
-
-          <!-- Area Breakdown & Filter Bar (All + By Area) -->
-          <div id="livemap-area-breakdown" class="flex items-center gap-1.5 flex-wrap bg-slate-50 border border-slate-200/90 rounded-2xl p-2.5"></div>
-
-          <div class="grid grid-cols-1 xl:grid-cols-12 gap-4 items-start">
-            <div class="xl:col-span-8 rounded-2xl border border-slate-200 overflow-hidden bg-slate-100">
-              <div id="admin-riders-map" class="w-full h-[440px] lg:h-[calc(100vh-290px)] lg:min-h-[540px] z-10"></div>
-            </div>
-
-            <div class="xl:col-span-4 space-y-3">
-              <!-- Selected Rider Details Card -->
-              <div id="selected-rider-card" class="rounded-2xl border border-emerald-200 bg-emerald-50/50 p-3.5 space-y-2.5 text-xs">
-                <div class="flex items-center justify-between">
-                  <span class="text-[10px] font-extrabold uppercase tracking-wider text-emerald-800">Selected Rider</span>
-                  <span class="text-[10px] font-bold text-slate-500">Click a rider pin</span>
+            <!-- TAB 0: LIVE ONLINE RIDERS GPS MAP -->
+            <section id="admin-tab-livemap" class="hidden bg-white rounded-2xl border border-slate-200/90 p-4 lg:p-5 shadow-xs space-y-4">
+              <div class="flex items-center justify-between gap-2 flex-wrap">
+                <div>
+                  <h2 class="text-sm font-extrabold text-slate-900">Online Riders Live GPS Map</h2>
+                  <p class="text-[11px] text-slate-500">Filter online riders by area or All, and click any rider's profile icon to see who they are.</p>
                 </div>
-                <p class="text-[11px] text-slate-500">No rider selected yet. Tap or click any rider profile pin on the map.</p>
+                <div class="flex items-center gap-2">
+                  <span id="livemap-online-pill" class="text-[11px] font-extrabold px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
+                    0 Online Riders
+                  </span>
+                  <button type="button" onclick="centerMapOnOnlineRiders()"
+                    class="px-3 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-[11px] font-bold transition cursor-pointer">
+                    <i class="fa-solid fa-crosshairs mr-1"></i>Fit All Riders
+                  </button>
+                </div>
               </div>
 
-              <!-- Online Riders Quick Selector -->
-              <div class="rounded-2xl border border-slate-200 bg-slate-50/70 p-3 space-y-2">
-                <h3 class="text-[11px] font-extrabold uppercase tracking-wider text-slate-700">
-                  Online Riders List (<span id="online-riders-list-count">0</span>)
-                </h3>
-                <div id="online-riders-list" class="space-y-2 max-h-[260px] lg:max-h-[380px] overflow-y-auto pr-0.5"></div>
+              <div id="livemap-area-breakdown" class="flex items-center gap-1.5 flex-wrap bg-slate-50 border border-slate-200/90 rounded-2xl p-2.5"></div>
+
+              <div class="grid grid-cols-1 xl:grid-cols-12 gap-4 items-start">
+                <div class="xl:col-span-8 rounded-2xl border border-slate-200 overflow-hidden bg-slate-100">
+                  <div id="admin-riders-map" class="w-full h-[440px] lg:h-[calc(100vh-290px)] lg:min-h-[540px] z-10"></div>
+                </div>
+
+                <div class="xl:col-span-4 space-y-3">
+                  <div id="selected-rider-card" class="rounded-2xl border border-emerald-200 bg-emerald-50/50 p-3.5 space-y-2.5 text-xs">
+                    <div class="flex items-center justify-between">
+                      <span class="text-[10px] font-extrabold uppercase tracking-wider text-emerald-800">Selected Rider</span>
+                      <span class="text-[10px] font-bold text-slate-500">Click a rider pin</span>
+                    </div>
+                    <p class="text-[11px] text-slate-500">No rider selected yet. Tap or click any rider profile pin on the map.</p>
+                  </div>
+
+                  <div class="rounded-2xl border border-slate-200 bg-slate-50/70 p-3 space-y-2">
+                    <h3 class="text-[11px] font-extrabold uppercase tracking-wider text-slate-700">
+                      Online Riders List (<span id="online-riders-list-count">0</span>)
+                    </h3>
+                    <div id="online-riders-list" class="space-y-2 max-h-[260px] lg:max-h-[380px] overflow-y-auto pr-0.5"></div>
+                  </div>
+                </div>
               </div>
-            </div>
-          </div>
-        </section>
+            </section>
 
-        <!-- TAB 1: BOOKINGS -->
-        <section id="admin-tab-bookings" class="bg-white rounded-2xl border border-slate-200/90 p-4 lg:p-5 shadow-xs space-y-3">
-          <div class="flex items-center justify-between gap-2 flex-wrap">
-            <div>
-              <h2 class="text-sm font-extrabold text-slate-900">All Bookings & Sugo</h2>
-              <p class="text-[11px] text-slate-500">Live status synced across Passenger, Rider, and Admin.</p>
-            </div>
-            <div class="flex items-center gap-2 flex-wrap">
-              <div class="relative">
-                <i class="fa-solid fa-magnifying-glass text-[11px] text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2"></i>
-                <input type="text" id="booking-search-input" oninput="renderBookingsTab()" placeholder="Search passenger, rider, area..."
-                  class="pl-7 pr-2.5 py-1.5 rounded-lg bg-slate-50 border border-slate-200 focus:border-emerald-600 text-[11px] text-slate-800 outline-none w-44 sm:w-52" />
+            <!-- TAB 1: BOOKINGS -->
+            <section id="admin-tab-bookings" class="bg-white rounded-2xl border border-slate-200/90 p-4 lg:p-5 shadow-xs space-y-3">
+              <div class="flex items-center justify-between gap-2 flex-wrap">
+                <div>
+                  <h2 class="text-sm font-extrabold text-slate-900">All Bookings & Sugo</h2>
+                  <p class="text-[11px] text-slate-500">Live status synced across Passenger, Rider, and Admin.</p>
+                </div>
+                <div class="flex items-center gap-2 flex-wrap">
+                  <div class="relative">
+                    <i class="fa-solid fa-magnifying-glass text-[11px] text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2"></i>
+                    <input type="text" id="booking-search-input" oninput="renderBookingsTab()" placeholder="Search passenger, rider, area..."
+                      class="pl-7 pr-2.5 py-1.5 rounded-lg bg-slate-50 border border-slate-200 focus:border-emerald-600 text-[11px] text-slate-800 outline-none w-44 sm:w-52" />
+                  </div>
+                  <div class="flex gap-1 flex-wrap">
+                    <button type="button" onclick="setBookingFilter('ALL')" data-b-filter="ALL" class="b-filter-btn px-2.5 py-1 rounded-lg text-[10px] font-bold bg-slate-900 text-white cursor-pointer">All</button>
+                    <button type="button" onclick="setBookingFilter('pending')" data-b-filter="pending" class="b-filter-btn px-2.5 py-1 rounded-lg text-[10px] font-semibold bg-slate-100 text-slate-600 cursor-pointer">Pending</button>
+                    <button type="button" onclick="setBookingFilter('accepted')" data-b-filter="accepted" class="b-filter-btn px-2.5 py-1 rounded-lg text-[10px] font-semibold bg-slate-100 text-slate-600 cursor-pointer">Accepted</button>
+                    <button type="button" onclick="setBookingFilter('completed')" data-b-filter="completed" class="b-filter-btn px-2.5 py-1 rounded-lg text-[10px] font-semibold bg-slate-100 text-slate-600 cursor-pointer">Done</button>
+                    <button type="button" onclick="setBookingFilter('cancelled')" data-b-filter="cancelled" class="b-filter-btn px-2.5 py-1 rounded-lg text-[10px] font-semibold bg-slate-100 text-slate-600 cursor-pointer">Cancel</button>
+                  </div>
+                </div>
               </div>
-              <div class="flex gap-1 flex-wrap">
-                <button type="button" onclick="setBookingFilter('ALL')" data-b-filter="ALL" class="b-filter-btn px-2.5 py-1 rounded-lg text-[10px] font-bold bg-slate-900 text-white">All</button>
-                <button type="button" onclick="setBookingFilter('pending')" data-b-filter="pending" class="b-filter-btn px-2.5 py-1 rounded-lg text-[10px] font-semibold bg-slate-100 text-slate-600">Pending</button>
-                <button type="button" onclick="setBookingFilter('accepted')" data-b-filter="accepted" class="b-filter-btn px-2.5 py-1 rounded-lg text-[10px] font-semibold bg-slate-100 text-slate-600">Accepted</button>
-                <button type="button" onclick="setBookingFilter('completed')" data-b-filter="completed" class="b-filter-btn px-2.5 py-1 rounded-lg text-[10px] font-semibold bg-slate-100 text-slate-600">Done</button>
-                <button type="button" onclick="setBookingFilter('cancelled')" data-b-filter="cancelled" class="b-filter-btn px-2.5 py-1 rounded-lg text-[10px] font-semibold bg-slate-100 text-slate-600">Cancel</button>
+
+              <div id="admin-bookings-list" class="grid grid-cols-1 lg:grid-cols-2 gap-2.5 lg:gap-3"></div>
+            </section>
+
+            <!-- TAB 3: REGISTERED ACCOUNTS -->
+            <section id="admin-tab-accounts" class="hidden bg-white rounded-2xl border border-slate-200/90 p-4 lg:p-5 shadow-xs space-y-4">
+              <div class="flex items-center justify-between gap-2 flex-wrap">
+                <div>
+                  <h2 class="text-sm font-extrabold text-slate-900">Registered Accounts</h2>
+                  <p class="text-[11px] text-slate-500">Approve new riders and view separate rider/passenger counts.</p>
+                </div>
+                <div class="flex gap-1">
+                  <button type="button" onclick="setAccountFilter('ALL')" data-acc-filter="ALL"
+                    class="acc-filter-btn px-2.5 py-1 rounded-lg text-[10px] font-bold bg-slate-900 text-white cursor-pointer">Both</button>
+                  <button type="button" onclick="setAccountFilter('rider')" data-acc-filter="rider"
+                    class="acc-filter-btn px-2.5 py-1 rounded-lg text-[10px] font-semibold bg-slate-100 text-slate-600 cursor-pointer">Riders</button>
+                  <button type="button" onclick="setAccountFilter('passenger')" data-acc-filter="passenger"
+                    class="acc-filter-btn px-2.5 py-1 rounded-lg text-[10px] font-semibold bg-slate-100 text-slate-600 cursor-pointer">Passengers</button>
+                </div>
               </div>
-            </div>
-          </div>
 
-          <div id="admin-bookings-list" class="grid grid-cols-1 lg:grid-cols-2 gap-2.5 lg:gap-3"></div>
-        </section>
+              <div class="grid grid-cols-2 gap-2.5 lg:gap-4">
+                <div class="rounded-xl border border-emerald-200 bg-emerald-50/80 p-3">
+                  <span class="text-[10px] font-extrabold uppercase tracking-wider text-emerald-800 block">Riders</span>
+                  <span id="acc-count-riders" class="text-xl font-extrabold text-emerald-900 mt-0.5 block">0</span>
+                </div>
+                <div class="rounded-xl border border-sky-200 bg-sky-50/80 p-3">
+                  <span class="text-[10px] font-extrabold uppercase tracking-wider text-sky-800 block">Passengers</span>
+                  <span id="acc-count-passengers" class="text-xl font-extrabold text-sky-900 mt-0.5 block">0</span>
+                </div>
+              </div>
 
-        <!-- TAB 3: REGISTERED ACCOUNTS -->
-        <section id="admin-tab-accounts" class="hidden bg-white rounded-2xl border border-slate-200/90 p-4 lg:p-5 shadow-xs space-y-4">
-          <div class="flex items-center justify-between gap-2 flex-wrap">
-            <div>
-              <h2 class="text-sm font-extrabold text-slate-900">Registered Accounts</h2>
-              <p class="text-[11px] text-slate-500">Approve new riders and view separate rider/passenger counts.</p>
-            </div>
-            <div class="flex gap-1">
-              <button type="button" onclick="setAccountFilter('ALL')" data-acc-filter="ALL"
-                class="acc-filter-btn px-2.5 py-1 rounded-lg text-[10px] font-bold bg-slate-900 text-white">Both</button>
-              <button type="button" onclick="setAccountFilter('rider')" data-acc-filter="rider"
-                class="acc-filter-btn px-2.5 py-1 rounded-lg text-[10px] font-semibold bg-slate-100 text-slate-600">Riders</button>
-              <button type="button" onclick="setAccountFilter('passenger')" data-acc-filter="passenger"
-                class="acc-filter-btn px-2.5 py-1 rounded-lg text-[10px] font-semibold bg-slate-100 text-slate-600">Passengers</button>
-            </div>
-          </div>
+              <div id="admin-riders-block" class="space-y-2">
+                <div class="flex items-center justify-between">
+                  <h3 class="text-xs font-extrabold uppercase tracking-wider text-emerald-800">
+                    <i class="fa-solid fa-helmet-safety mr-1"></i> Riders (<span id="riders-section-count">0</span>)
+                  </h3>
+                </div>
+                <div id="admin-riders-list" class="grid grid-cols-1 lg:grid-cols-2 gap-2.5"></div>
+              </div>
 
-          <div class="grid grid-cols-2 gap-2.5 lg:gap-4">
-            <div class="rounded-xl border border-emerald-200 bg-emerald-50/80 p-3">
-              <span class="text-[10px] font-extrabold uppercase tracking-wider text-emerald-800 block">Riders</span>
-              <span id="acc-count-riders" class="text-xl font-extrabold text-emerald-900 mt-0.5 block">0</span>
-            </div>
-            <div class="rounded-xl border border-sky-200 bg-sky-50/80 p-3">
-              <span class="text-[10px] font-extrabold uppercase tracking-wider text-sky-800 block">Passengers</span>
-              <span id="acc-count-passengers" class="text-xl font-extrabold text-sky-900 mt-0.5 block">0</span>
-            </div>
-          </div>
+              <div id="admin-passengers-block" class="space-y-2 pt-2 border-t border-slate-100">
+                <div class="flex items-center justify-between">
+                  <h3 class="text-xs font-extrabold uppercase tracking-wider text-sky-800">
+                    <i class="fa-solid fa-user mr-1"></i> Passengers (<span id="passengers-section-count">0</span>)
+                  </h3>
+                </div>
+                <div id="admin-passengers-list" class="grid grid-cols-1 lg:grid-cols-2 gap-2.5"></div>
+              </div>
+            </section>
 
-          <!-- RIDERS SECTION -->
-          <div id="admin-riders-block" class="space-y-2">
-            <div class="flex items-center justify-between">
-              <h3 class="text-xs font-extrabold uppercase tracking-wider text-emerald-800">
-                <i class="fa-solid fa-helmet-safety mr-1"></i> Riders (<span id="riders-section-count">0</span>)
-              </h3>
-            </div>
-            <div id="admin-riders-list" class="grid grid-cols-1 lg:grid-cols-2 gap-2.5"></div>
-          </div>
+            <!-- TAB 4: FARE & METER SETUP -->
+            <section id="admin-tab-fares" class="hidden bg-white rounded-2xl border border-slate-200/90 p-4 lg:p-5 shadow-xs space-y-4">
+              <div class="flex items-center justify-between gap-2">
+                <div>
+                  <h2 class="text-sm font-extrabold text-slate-900">Base Fare, Distance & Running Time Setup</h2>
+                  <p class="text-[11px] text-slate-500">Applies live across Passenger estimate/meter and Rider meter.</p>
+                </div>
+                <span class="text-[10px] font-extrabold px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
+                  LIVE SYNC
+                </span>
+              </div>
 
-          <!-- PASSENGERS SECTION (Strictly below Riders) -->
-          <div id="admin-passengers-block" class="space-y-2 pt-2 border-t border-slate-100">
-            <div class="flex items-center justify-between">
-              <h3 class="text-xs font-extrabold uppercase tracking-wider text-sky-800">
-                <i class="fa-solid fa-user mr-1"></i> Passengers (<span id="passengers-section-count">0</span>)
-              </h3>
-            </div>
-            <div id="admin-passengers-list" class="grid grid-cols-1 lg:grid-cols-2 gap-2.5"></div>
-          </div>
-        </section>
+              <form id="fare-setup-form" onsubmit="saveFareConfig(event)" class="space-y-4 max-w-3xl">
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  <div class="rounded-xl border border-slate-200 bg-slate-50/70 p-3 space-y-1.5">
+                    <label for="cfg-base-fare" class="block text-[11px] font-extrabold uppercase tracking-wider text-slate-700">
+                      Base Fare (₱) *
+                    </label>
+                    <input type="number" id="cfg-base-fare" min="0" step="1" required
+                      class="w-full min-h-[44px] px-3 py-2 rounded-xl bg-white border border-slate-200 focus:border-emerald-600 text-sm font-extrabold text-slate-900 outline-none" />
+                    <span class="text-[10px] text-slate-500 block">Starting fare on pick up</span>
+                  </div>
 
-        <!-- TAB 4: FARE & METER SETUP -->
-        <section id="admin-tab-fares" class="hidden bg-white rounded-2xl border border-slate-200/90 p-4 lg:p-5 shadow-xs space-y-4">
-          <div class="flex items-center justify-between gap-2">
-            <div>
-              <h2 class="text-sm font-extrabold text-slate-900">Base Fare, Distance & Running Time Setup</h2>
-              <p class="text-[11px] text-slate-500">Applies live across Passenger estimate/meter and Rider meter.</p>
-            </div>
-            <span class="text-[10px] font-extrabold px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
-              LIVE SYNC
-            </span>
-          </div>
+                  <div class="rounded-xl border border-slate-200 bg-slate-50/70 p-3 space-y-1.5">
+                    <label for="cfg-distance-rate" class="block text-[11px] font-extrabold uppercase tracking-wider text-slate-700">
+                      Distance (₱ / km) *
+                    </label>
+                    <input type="number" id="cfg-distance-rate" min="0" step="0.5" required
+                      class="w-full min-h-[44px] px-3 py-2 rounded-xl bg-white border border-slate-200 focus:border-emerald-600 text-sm font-extrabold text-slate-900 outline-none" />
+                    <span class="text-[10px] text-slate-500 block">Charge per kilometer</span>
+                  </div>
 
-          <form id="fare-setup-form" onsubmit="saveFareConfig(event)" class="space-y-4 max-w-3xl">
-            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
-              <div class="rounded-xl border border-slate-200 bg-slate-50/70 p-3 space-y-1.5">
-                <label for="cfg-base-fare" class="block text-[11px] font-extrabold uppercase tracking-wider text-slate-700">
-                  Base Fare (₱) *
+                  <div class="rounded-xl border border-slate-200 bg-slate-50/70 p-3 space-y-1.5">
+                    <label for="cfg-time-rate" class="block text-[11px] font-extrabold uppercase tracking-wider text-slate-700">
+                      Running Time (₱ / min) *
+                    </label>
+                    <input type="number" id="cfg-time-rate" min="0" step="0.5" required
+                      class="w-full min-h-[44px] px-3 py-2 rounded-xl bg-white border border-slate-200 focus:border-emerald-600 text-sm font-extrabold text-slate-900 outline-none" />
+                    <span class="text-[10px] text-slate-500 block">Charge per running minute</span>
+                  </div>
+                </div>
+
+                <div class="rounded-xl bg-emerald-50/70 border border-emerald-200 p-3 text-xs space-y-1">
+                  <span class="font-extrabold text-emerald-900 block">Active Meter Formula Preview:</span>
+                  <p id="fare-formula-preview" class="font-bold text-slate-800">
+                    Base ₱20 + (km × ₱10) + (running mins × ₱1)
+                  </p>
+                </div>
+
+                <div class="flex items-center gap-2.5">
+                  <button type="submit"
+                    class="min-h-[46px] px-5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-xs shadow-sm flex items-center gap-2 transition cursor-pointer">
+                    <i class="fa-solid fa-floppy-disk"></i>
+                    <span>Save Fare & Meter Rates</span>
+                  </button>
+                </div>
+              </form>
+            </section>
+
+            <!-- TAB 5: APP RELEASE & CACHE RESET -->
+            <section id="admin-tab-release" class="hidden bg-white rounded-2xl border border-slate-200/90 p-4 lg:p-5 shadow-xs space-y-4">
+              <div class="flex items-center justify-between gap-2 flex-wrap">
+                <div>
+                  <h2 class="text-sm font-extrabold text-slate-900">App Release &amp; Cache Reset</h2>
+                  <p class="text-[11px] text-slate-500">Push new version and cache reset directly to Costumer and Rider apps.</p>
+                </div>
+                <span id="current-release-badge" class="text-[10px] font-extrabold px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
+                  Release: v1.0.1
+                </span>
+              </div>
+
+              <div class="rounded-2xl border border-slate-200 bg-slate-50/80 p-4 space-y-3 max-w-3xl">
+                <div class="grid grid-cols-1 sm:grid-cols-4 gap-2.5 items-end">
+                  <div class="sm:col-span-2">
+                    <label for="cfg-release-version" class="block text-[10px] font-extrabold uppercase tracking-wider text-slate-700 mb-1">
+                      Target App Version / Release Tag *
+                    </label>
+                    <input type="text" id="cfg-release-version" value="v1.0.2" placeholder="e.g. v1.0.2"
+                      class="w-full min-h-[42px] px-3 py-2 rounded-xl bg-white border border-slate-200 focus:border-emerald-600 text-xs font-extrabold text-slate-900 outline-none" />
+                  </div>
+
+                  <div>
+                    <label for="cfg-release-target" class="block text-[10px] font-extrabold uppercase tracking-wider text-slate-700 mb-1">
+                      Target Apps
+                    </label>
+                    <select id="cfg-release-target"
+                      class="w-full min-h-[42px] px-2.5 py-2 rounded-xl bg-white border border-slate-200 focus:border-emerald-600 text-xs font-bold text-slate-900 outline-none">
+                      <option value="all" selected>Costumer + Rider</option>
+                      <option value="customer">Costumer Only</option>
+                      <option value="rider">Rider Only</option>
+                    </select>
+                  </div>
+
+                  <button type="button" onclick="triggerAppReleaseUpdate()"
+                    class="w-full min-h-[42px] px-4 rounded-xl bg-slate-900 hover:bg-emerald-700 text-white font-extrabold text-xs shadow-sm flex items-center justify-center gap-1.5 transition cursor-pointer">
+                    <i class="fa-solid fa-rocket"></i>
+                    <span>Push Update</span>
+                  </button>
+                </div>
+
+                <label class="flex items-center gap-2 text-[11px] font-semibold text-slate-700 cursor-pointer pt-1">
+                  <input type="checkbox" id="cfg-release-clear-cache" checked class="rounded border-slate-300 text-emerald-600 focus:ring-emerald-500" />
+                  <span>Clear browser / Service Worker cache on Costumer &amp; Rider devices</span>
                 </label>
-                <input type="number" id="cfg-base-fare" min="0" step="1" required
-                  class="w-full min-h-[44px] px-3 py-2 rounded-xl bg-white border border-slate-200 focus:border-emerald-600 text-sm font-extrabold text-slate-900 outline-none" />
-                <span class="text-[10px] text-slate-500 block">Starting fare on pick up</span>
+
+                <p id="release-last-pushed-text" class="text-[10px] text-slate-500">
+                  No remote release signal pushed yet in this session.
+                </p>
               </div>
-
-              <div class="rounded-xl border border-slate-200 bg-slate-50/70 p-3 space-y-1.5">
-                <label for="cfg-distance-rate" class="block text-[11px] font-extrabold uppercase tracking-wider text-slate-700">
-                  Distance (₱ / km) *
-                </label>
-                <input type="number" id="cfg-distance-rate" min="0" step="0.5" required
-                  class="w-full min-h-[44px] px-3 py-2 rounded-xl bg-white border border-slate-200 focus:border-emerald-600 text-sm font-extrabold text-slate-900 outline-none" />
-                <span class="text-[10px] text-slate-500 block">Charge per kilometer</span>
-              </div>
-
-              <div class="rounded-xl border border-slate-200 bg-slate-50/70 p-3 space-y-1.5">
-                <label for="cfg-time-rate" class="block text-[11px] font-extrabold uppercase tracking-wider text-slate-700">
-                  Running Time (₱ / min) *
-                </label>
-                <input type="number" id="cfg-time-rate" min="0" step="0.5" required
-                  class="w-full min-h-[44px] px-3 py-2 rounded-xl bg-white border border-slate-200 focus:border-emerald-600 text-sm font-extrabold text-slate-900 outline-none" />
-                <span class="text-[10px] text-slate-500 block">Charge per running minute</span>
-              </div>
-            </div>
-
-            <div class="rounded-xl bg-emerald-50/70 border border-emerald-200 p-3 text-xs space-y-1">
-              <span class="font-extrabold text-emerald-900 block">Active Meter Formula Preview:</span>
-              <p id="fare-formula-preview" class="font-bold text-slate-800">
-                Base ₱20 + (km × ₱10) + (running mins × ₱1)
-              </p>
-            </div>
-
-            <div class="flex items-center gap-2.5">
-              <button type="submit"
-                class="min-h-[46px] px-5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-xs shadow-sm flex items-center gap-2 transition">
-                <i class="fa-solid fa-floppy-disk"></i>
-                <span>Save Fare & Meter Rates</span>
-              </button>
-            </div>
-          </form>
-
-
-        </section>
-
-        <!-- TAB 5: SEPARATE APP RELEASE & CACHE RESET -->
-        <section id="admin-tab-release" class="hidden bg-white rounded-2xl border border-slate-200/90 p-4 lg:p-5 shadow-xs space-y-4">
-          <div class="flex items-center justify-between gap-2 flex-wrap">
-            <div>
-              <h2 class="text-sm font-extrabold text-slate-900">App Release &amp; Cache Reset</h2>
-              <p class="text-[11px] text-slate-500">Separate release control for Rider and Customer apps without manual Clear Data.</p>
-            </div>
-            <span id="current-release-badge" class="text-[10px] font-extrabold px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
-              Release: v1.0.1
-            </span>
-          </div>
-
-          <div class="rounded-2xl border border-slate-200 bg-slate-50/80 p-4 space-y-3 max-w-3xl">
-            <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 items-end">
-              <div class="sm:col-span-2">
-                <label for="cfg-release-version" class="block text-[10px] font-extrabold uppercase tracking-wider text-slate-700 mb-1">
-                  Target App Version / Release Tag *
-                </label>
-                <input type="text" id="cfg-release-version" value="v1.0.2" placeholder="e.g. v1.0.2"
-                  class="w-full min-h-[42px] px-3 py-2 rounded-xl bg-white border border-slate-200 focus:border-emerald-600 text-xs font-extrabold text-slate-900 outline-none" />
-              </div>
-              <button type="button" onclick="triggerAppReleaseUpdate()"
-                class="w-full min-h-[42px] px-4 rounded-xl bg-slate-900 hover:bg-emerald-700 text-white font-extrabold text-xs shadow-sm flex items-center justify-center gap-1.5 transition">
-                <i class="fa-solid fa-rocket"></i>
-                <span>Push Update &amp; Clear Cache</span>
-              </button>
-            </div>
-            <p id="release-last-pushed-text" class="text-[10px] text-slate-500">
-              No remote release signal pushed yet in this session.
-            </p>
-          </div>
-        </section>
+            </section>
 
           </div>
         </div>
@@ -552,9 +565,9 @@
     const STORAGE_KEY_BOOKINGS = "habal_misor_bookings_v6";
     const STORAGE_KEY_ACCOUNTS = "habal_misor_accounts_v1";
     const STORAGE_KEY_FARE_CONFIG = "habal_misor_fare_config_v1";
+    const STORAGE_KEY_APP_RELEASE = "habal_misor_app_release_v1";
     const CHANNEL_NAME = "habal_misor_realtime_channel_v6";
 
-    const appId = typeof __app_id !== 'undefined' ? __app_id : firebaseConfig.projectId;
     let firebaseApp = null;
     let analytics = null;
     let rtdb = null;
@@ -576,7 +589,9 @@
     let selectedRiderKey = null;
     let selectedRiderArea = "ALL";
     let fareConfig = loadFareConfig();
-    
+    let appReleaseConfig = loadAppReleaseConfig();
+    const docPreviewStore = new Map();
+
     function setAdminSyncBadge(text, state = "connecting") {
       const el = document.getElementById("admin-live-badge");
       if (!el) return;
@@ -626,10 +641,14 @@
       }
     }
 
-    ["cfg-base-fare", "cfg-distance-rate", "cfg-time-rate"].forEach((id) => {
-      document.addEventListener("input", (e) => {
-        if (e.target && e.target.id === id) updateFareFormulaPreview();
-      });
+    document.addEventListener("input", (e) => {
+      if (!e.target) return;
+      if (["cfg-base-fare", "cfg-distance-rate", "cfg-time-rate"].includes(e.target.id)) {
+        updateFareFormulaPreview();
+      }
+      if (e.target.id === "cfg-release-version") {
+        e.target.dataset.userEdited = "1";
+      }
     });
 
     async function syncFareConfigCloud(cfg) {
@@ -658,19 +677,6 @@
       showToast(`Saved: Base ₱${baseFare}, ₱${ratePerKm}/km, ₱${timeRatePerMin}/min`, "success");
     };
 
-    window.handleAdminLogin = function (e) {
-      e.preventDefault();
-      const code = document.getElementById("admin-passcode-input").value;
-      if (code !== ADMIN_PASSCODE) {
-        showToast("Incorrect admin passcode.", "error");
-        return;
-      }
-      isAdminLoggedIn = true;
-      sessionStorage.setItem(STORAGE_KEY_ADMIN_AUTH, "1");
-  
-    const STORAGE_KEY_APP_RELEASE = "habal_misor_app_release_v1";
-    let appReleaseConfig = loadAppReleaseConfig();
-
     function loadAppReleaseConfig() {
       try {
         const raw = localStorage.getItem(STORAGE_KEY_APP_RELEASE);
@@ -679,6 +685,7 @@
           if (parsed && typeof parsed === "object") {
             return {
               version: String(parsed.version || "v1.0.1"),
+              target: ["all", "customer", "rider"].includes(parsed.target) ? parsed.target : "all",
               resetId: String(parsed.resetId || "v1.0.1-init"),
               updatedAtMs: Number(parsed.updatedAtMs || Date.now()),
               clearCaches: parsed.clearCaches !== false
@@ -688,17 +695,35 @@
       } catch (e) {}
       return {
         version: "v1.0.1",
+        target: "all",
         resetId: "v1.0.1-init",
         updatedAtMs: Date.now(),
         clearCaches: true
       };
     }
 
+    function syncHeaderReleaseVersion(ver) {
+      const headerVerEl = document.getElementById("header-release-version");
+      if (headerVerEl) {
+        headerVerEl.textContent = String(ver || appReleaseConfig?.version || "v1.0.1");
+      }
+    }
+
     function populateReleaseForm() {
       const inputEl = document.getElementById("cfg-release-version");
+      const targetEl = document.getElementById("cfg-release-target");
+      const cacheEl = document.getElementById("cfg-release-clear-cache");
       const badgeEl = document.getElementById("current-release-badge");
       const statusEl = document.getElementById("release-last-pushed-text");
+
+      syncHeaderReleaseVersion(appReleaseConfig.version);
       if (badgeEl) badgeEl.textContent = `Release: ${appReleaseConfig.version}`;
+      if (targetEl && !targetEl.dataset.userEdited && appReleaseConfig.target) {
+        targetEl.value = appReleaseConfig.target;
+      }
+      if (cacheEl && typeof appReleaseConfig.clearCaches === "boolean") {
+        cacheEl.checked = appReleaseConfig.clearCaches;
+      }
       if (inputEl && !inputEl.dataset.userEdited) {
         const currentNumMatch = String(appReleaseConfig.version).match(/(\d+)(?!.*\d)/);
         if (currentNumMatch) {
@@ -710,26 +735,32 @@
       }
       if (statusEl && appReleaseConfig.resetId !== "v1.0.1-init") {
         const dt = new Date(appReleaseConfig.updatedAtMs || Date.now());
-        statusEl.textContent = `Active Release: ${appReleaseConfig.version} • Reset ID: ${appReleaseConfig.resetId} (${dt.toLocaleTimeString()})`;
+        const targetLabel = appReleaseConfig.target === "customer"
+          ? "Costumer Only"
+          : appReleaseConfig.target === "rider"
+          ? "Rider Only"
+          : "Costumer + Rider";
+        statusEl.textContent = `Active Release: ${appReleaseConfig.version} • Target: ${targetLabel} • Reset ID: ${appReleaseConfig.resetId} (${dt.toLocaleTimeString()})`;
       }
     }
 
-    document.addEventListener("input", (e) => {
-      if (e.target && e.target.id === "cfg-release-version") {
-        e.target.dataset.userEdited = "1";
-      }
-    });
-
     window.triggerAppReleaseUpdate = async function () {
       const inputEl = document.getElementById("cfg-release-version");
+      const targetEl = document.getElementById("cfg-release-target");
+      const cacheEl = document.getElementById("cfg-release-clear-cache");
+
       const rawVer = String(inputEl?.value || "").trim();
       const version = rawVer || `v1.0.${Math.floor(Date.now() / 1000) % 1000}`;
+      const target = ["all", "customer", "rider"].includes(targetEl?.value) ? targetEl.value : "all";
+      const clearCaches = cacheEl ? Boolean(cacheEl.checked) : true;
       const nowMs = Date.now();
+
       const payload = {
         version,
-        resetId: `${version}-${nowMs}`,
+        target,
+        resetId: `${version}-${target}-${nowMs}`,
         updatedAtMs: nowMs,
-        clearCaches: true
+        clearCaches
       };
 
       appReleaseConfig = payload;
@@ -752,19 +783,25 @@
       }
 
       if (inputEl) inputEl.dataset.userEdited = "";
+      if (targetEl) targetEl.dataset.userEdited = "";
       populateReleaseForm();
-      showToast(`Release ${version} pushed! Rider & Customer apps will clear cache & reload.`, "success");
+
+      const targetText = target === "all" ? "Costumer & Rider" : target === "customer" ? "Costumer" : "Rider";
+      showToast(`Release ${version} pushed to ${targetText}!`, "success");
     };
 
-    function renderFeedbacksTab() {}
-    function populateMaintenanceForm() {}
-    function checkAndRunSundayAutoCleanup() {}
-    function updateMaintenanceCountdownUI() {}
-    function enforceMaintenanceExpiryIfDue() {}
-
-    syncAdminAuthUI();
+    window.handleAdminLogin = function (e) {
+      e.preventDefault();
+      const code = document.getElementById("admin-passcode-input").value;
+      if (code !== ADMIN_PASSCODE) {
+        showToast("Incorrect admin passcode.", "error");
+        return;
+      }
+      isAdminLoggedIn = true;
+      sessionStorage.setItem(STORAGE_KEY_ADMIN_AUTH, "1");
+      syncAdminAuthUI();
       populateFareForm();
-    populateReleaseForm();
+      populateReleaseForm();
       refreshAllData();
       showToast("Admin unlocked!", "success");
     };
@@ -797,8 +834,8 @@
       document.querySelectorAll(".admin-tab-btn").forEach((btn) => {
         const active = btn.getAttribute("data-admin-tab") === tab;
         btn.className = active
-          ? "admin-tab-btn py-2.5 px-3 rounded-xl text-xs font-extrabold bg-emerald-600 text-white transition flex items-center justify-center lg:justify-start gap-2"
-          : "admin-tab-btn py-2.5 px-3 rounded-xl text-xs font-bold text-slate-600 hover:bg-slate-100 transition flex items-center justify-center lg:justify-start gap-2";
+          ? "admin-tab-btn py-2.5 px-3 rounded-xl text-xs font-extrabold bg-emerald-600 text-white transition flex items-center justify-center lg:justify-start gap-2 cursor-pointer"
+          : "admin-tab-btn py-2.5 px-3 rounded-xl text-xs font-bold text-slate-600 hover:bg-slate-100 transition flex items-center justify-center lg:justify-start gap-2 cursor-pointer";
       });
 
       document.getElementById("admin-tab-livemap").classList.toggle("hidden", tab !== "livemap");
@@ -806,6 +843,7 @@
       document.getElementById("admin-tab-accounts").classList.toggle("hidden", tab !== "accounts");
       document.getElementById("admin-tab-fares").classList.toggle("hidden", tab !== "fares");
       document.getElementById("admin-tab-release").classList.toggle("hidden", tab !== "release");
+
       if (tab === "fares") populateFareForm();
       if (tab === "release") populateReleaseForm();
       if (tab === "livemap") {
@@ -822,8 +860,8 @@
       document.querySelectorAll(".b-filter-btn").forEach((btn) => {
         const active = btn.getAttribute("data-b-filter") === filter;
         btn.className = active
-          ? "b-filter-btn px-2 py-1 rounded-lg text-[10px] font-bold bg-slate-900 text-white"
-          : "b-filter-btn px-2 py-1 rounded-lg text-[10px] font-semibold bg-slate-100 text-slate-600";
+          ? "b-filter-btn px-2 py-1 rounded-lg text-[10px] font-bold bg-slate-900 text-white cursor-pointer"
+          : "b-filter-btn px-2 py-1 rounded-lg text-[10px] font-semibold bg-slate-100 text-slate-600 cursor-pointer";
       });
       renderBookingsTab();
     };
@@ -833,8 +871,8 @@
       document.querySelectorAll(".acc-filter-btn").forEach((btn) => {
         const active = btn.getAttribute("data-acc-filter") === filter;
         btn.className = active
-          ? "acc-filter-btn px-2.5 py-1 rounded-lg text-[10px] font-bold bg-slate-900 text-white"
-          : "acc-filter-btn px-2.5 py-1 rounded-lg text-[10px] font-semibold bg-slate-100 text-slate-600";
+          ? "acc-filter-btn px-2.5 py-1 rounded-lg text-[10px] font-bold bg-slate-900 text-white cursor-pointer"
+          : "acc-filter-btn px-2.5 py-1 rounded-lg text-[10px] font-semibold bg-slate-100 text-slate-600 cursor-pointer";
       });
       renderAccountsTab();
     };
@@ -855,6 +893,7 @@
       }
       allAccounts = loadArrayFromStorage(STORAGE_KEY_ACCOUNTS);
       fareConfig = loadFareConfig();
+      appReleaseConfig = loadAppReleaseConfig();
       renderAdminView();
     }
 
@@ -912,7 +951,10 @@
       }
       if (isFirebaseLive && rtdb) {
         try {
-          await update(ref(rtdb, `e_hatud/riders/${target.id}`), { approvalStatus: newStatus });
+          await update(ref(rtdb, `e_hatud/passengers/${target.id}`), {
+            suspended,
+            accountStatus: target.accountStatus
+          });
         } catch (e) {}
       }
       allAccounts = accounts;
@@ -928,6 +970,11 @@
     let pendingDeleteTarget = null;
 
     window.promptDeleteAccount = function (accountId, expectedRole = "") {
+      const docModal = document.getElementById("doc-lightbox-modal");
+      if (docModal && !docModal.classList.contains("hidden")) {
+        docModal.classList.add("hidden");
+      }
+
       const accounts = loadArrayFromStorage(STORAGE_KEY_ACCOUNTS);
       const target = accounts.find((a) => {
         if (String(a.id) !== String(accountId)) return false;
@@ -1017,9 +1064,13 @@
         });
       }
 
-      if (isFirebaseLive && rtdb && targetRole === "rider") {
+      if (isFirebaseLive && rtdb) {
         try {
-          await remove(ref(rtdb, `e_hatud/riders/${targetId}`));
+          if (targetRole === "rider") {
+            await remove(ref(rtdb, `e_hatud/riders/${targetId}`));
+          } else {
+            await remove(ref(rtdb, `e_hatud/passengers/${targetId}`));
+          }
         } catch (e) {}
       }
 
@@ -1032,6 +1083,12 @@
     }
 
     window.adminCancelBooking = async function (bookingId) {
+      const target = allBookings.find((b) => String(b.id) === String(bookingId));
+      const label = target?.passengerName ? ` booking ni ${target.passengerName}` : " kining booking";
+      if (!window.confirm(`Sigurado ka nga gusto nimo i-cancel${label}?`)) {
+        return;
+      }
+
       const updates = {
         status: "cancelled",
         cancelledBy: "admin",
@@ -1044,9 +1101,8 @@
           return;
         } catch (e) {}
       }
-      const item = allBookings.find((b) => b.id === bookingId);
-      if (item) {
-        Object.assign(item, updates);
+      if (target) {
+        Object.assign(target, updates);
         localStorage.setItem(STORAGE_KEY_BOOKINGS, JSON.stringify(allBookings));
         if (realtimeChannel) realtimeChannel.postMessage({ type: "BOOKINGS_UPDATED", at: Date.now() });
         renderAdminView();
@@ -1071,7 +1127,6 @@
 
       renderOnlineRidersMap();
       renderBookingsTab();
-      renderFeedbacksTab();
       renderAccountsTab();
     }
 
@@ -1139,7 +1194,7 @@
             ${canCancel ? `
               <div class="pt-1 flex justify-end">
                 <button type="button" onclick="adminCancelBooking('${escapeHTML(String(b.id))}')"
-                  class="px-3 py-1 rounded-lg bg-red-50 hover:bg-red-100 border border-red-200 text-red-700 font-bold text-[11px] transition">
+                  class="px-3 py-1 rounded-lg bg-red-50 hover:bg-red-100 border border-red-200 text-red-700 font-bold text-[11px] transition cursor-pointer">
                   Cancel Booking
                 </button>
               </div>
@@ -1155,12 +1210,12 @@
       (Array.isArray(list) ? list : []).forEach((acc, idx) => {
         if (!acc || typeof acc !== "object") return;
         const role = String(acc.role || "passenger").trim().toLowerCase();
+        const id = String(acc.id || "").trim();
         const phone = String(acc.phone || "").replace(/\D+/g, "");
         const name = String(acc.name || "").trim().toLowerCase();
-        const id = String(acc.id || "").trim();
-        const dedupeKey = phone
-          ? `${role}|phone:${phone}`
-          : (name ? `${role}|name:${name}` : (id ? `${role}|id:${id}` : `${role}|idx:${idx}`));
+        const dedupeKey = id
+          ? `${role}|id:${id}`
+          : (phone ? `${role}|phone:${phone}` : (name ? `${role}|name:${name}` : `${role}|idx:${idx}`));
         if (seen.has(dedupeKey)) return;
         seen.add(dedupeKey);
         deduped.push(acc);
@@ -1171,7 +1226,6 @@
     function renderAccountsTab() {
       const uniqueAccounts = deduplicateAccountsList(allAccounts);
 
-      // Passenger accounts belong strictly under PASSENGERS (never under RIDERS)
       const passengers = uniqueAccounts.filter((acc) => {
         const role = String(acc.role || "passenger").trim().toLowerCase();
         return role === "passenger" || role !== "rider";
@@ -1230,39 +1284,49 @@
               ${(acc.motorFront || acc.motorBack || acc.driversLicense || acc.orCr) ? `
                 <div class="grid grid-cols-4 gap-1.5 pt-1">
                   ${[
-                    { label: "Front", src: acc.motorFront },
-                    { label: "Back", src: acc.motorBack },
-                    { label: "License", src: acc.driversLicense },
-                    { label: "OR/CR", src: acc.orCr }
-                  ].map((docItem) => docItem.src ? `
-                    <button type="button" onclick="openDocLightbox('${escapeHTML(docItem.label)} - ${escapeHTML(acc.name || "Rider")}', '${escapeHTML(docItem.src)}')"
-                      class="group relative h-14 rounded-lg bg-white border border-slate-200 hover:border-emerald-500 overflow-hidden block text-left">
-                      <img src="${escapeHTML(docItem.src)}" alt="${escapeHTML(docItem.label)}" class="w-full h-full object-cover group-hover:scale-105 transition" />
-                      <span class="text-[8px] font-extrabold uppercase px-1 py-0.5 rounded bg-slate-900/75 text-white absolute bottom-1 left-1">${escapeHTML(docItem.label)}</span>
-                    </button>
-                  ` : `
-                    <div class="h-14 rounded-lg bg-white/70 border border-dashed border-slate-200 flex items-center justify-center text-[9px] font-bold text-slate-400">
-                      No ${escapeHTML(docItem.label)}
-                    </div>
-                  `).join("")}
+                    { key: "motorFront", label: "Front", src: acc.motorFront },
+                    { key: "motorBack", label: "Back", src: acc.motorBack },
+                    { key: "driversLicense", label: "License", src: acc.driversLicense },
+                    { key: "orCr", label: "OR/CR", src: acc.orCr }
+                  ].map((docItem) => {
+                    if (!docItem.src) {
+                      return `
+                        <div class="h-14 rounded-lg bg-white/70 border border-dashed border-slate-200 flex items-center justify-center text-[9px] font-bold text-slate-400">
+                          No ${escapeHTML(docItem.label)}
+                        </div>
+                      `;
+                    }
+                    const previewId = `${String(acc.id)}_${docItem.key}`;
+                    docPreviewStore.set(previewId, {
+                      title: `${docItem.label} - ${acc.name || "Rider"}`,
+                      src: docItem.src
+                    });
+                    return `
+                      <button type="button" onclick="openDocLightboxById('${escapeHTML(previewId)}')"
+                        class="group relative h-14 rounded-lg bg-white border border-slate-200 hover:border-emerald-500 overflow-hidden block text-left cursor-pointer">
+                        <img src="${escapeHTML(docItem.src)}" alt="${escapeHTML(docItem.label)}" class="w-full h-full object-cover group-hover:scale-105 transition" />
+                        <span class="text-[8px] font-extrabold uppercase px-1 py-0.5 rounded bg-slate-900/75 text-white absolute bottom-1 left-1">${escapeHTML(docItem.label)}</span>
+                      </button>
+                    `;
+                  }).join("")}
                 </div>
               ` : ""}
 
               <div class="flex items-center gap-2 pt-1 flex-wrap">
                 ${status !== "approved" ? `
                   <button type="button" onclick="setRiderApprovalStatus('${escapeHTML(String(acc.id))}', 'approved')"
-                    class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-[11px] transition">
+                    class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-[11px] transition cursor-pointer">
                     <i class="fa-solid fa-check mr-1"></i>Approve Rider
                   </button>
                 ` : ""}
                 ${status !== "rejected" ? `
                   <button type="button" onclick="setRiderApprovalStatus('${escapeHTML(String(acc.id))}', 'rejected')"
-                    class="px-3 py-1.5 rounded-lg bg-amber-50 hover:bg-amber-100 border border-amber-200 text-amber-800 font-bold text-[11px] transition">
+                    class="px-3 py-1.5 rounded-lg bg-amber-50 hover:bg-amber-100 border border-amber-200 text-amber-800 font-bold text-[11px] transition cursor-pointer">
                     ${status === "approved" ? "Revoke / Suspend" : "Reject"}
                   </button>
                 ` : ""}
                 <button type="button" onclick="promptDeleteAccount('${escapeHTML(String(acc.id))}', 'rider')"
-                  class="ml-auto px-3 py-1.5 rounded-lg bg-red-600 hover:bg-red-700 text-white font-extrabold text-[11px] transition flex items-center gap-1">
+                  class="ml-auto px-3 py-1.5 rounded-lg bg-red-600 hover:bg-red-700 text-white font-extrabold text-[11px] transition flex items-center gap-1 cursor-pointer">
                   <i class="fa-solid fa-trash-can"></i>
                   <span>Delete</span>
                 </button>
@@ -1298,17 +1362,17 @@
               <div class="flex items-center gap-2 pt-0.5 flex-wrap">
                 ${isSuspended ? `
                   <button type="button" onclick="setPassengerStatus('${escapeHTML(String(acc.id))}', false)"
-                    class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-[11px] transition">
+                    class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-[11px] transition cursor-pointer">
                     <i class="fa-solid fa-rotate-left mr-1"></i>Unsuspend / Activate
                   </button>
                 ` : `
                   <button type="button" onclick="setPassengerStatus('${escapeHTML(String(acc.id))}', true)"
-                    class="px-3 py-1.5 rounded-lg bg-amber-50 hover:bg-amber-100 border border-amber-200 text-amber-800 font-bold text-[11px] transition">
+                    class="px-3 py-1.5 rounded-lg bg-amber-50 hover:bg-amber-100 border border-amber-200 text-amber-800 font-bold text-[11px] transition cursor-pointer">
                     <i class="fa-solid fa-ban mr-1"></i>Suspend Passenger
                   </button>
                 `}
                 <button type="button" onclick="promptDeleteAccount('${escapeHTML(String(acc.id))}', 'passenger')"
-                  class="ml-auto px-3 py-1.5 rounded-lg bg-red-600 hover:bg-red-700 text-white font-extrabold text-[11px] transition flex items-center gap-1">
+                  class="ml-auto px-3 py-1.5 rounded-lg bg-red-600 hover:bg-red-700 text-white font-extrabold text-[11px] transition flex items-center gap-1 cursor-pointer">
                   <i class="fa-solid fa-trash-can"></i>
                   <span>Delete</span>
                 </button>
@@ -1367,22 +1431,21 @@
         isFirebaseLive = true;
         setAdminSyncBadge("LIVE RTDB", "live");
 
-        // Listen to e_hatud/riders
         onValue(ref(rtdb, "e_hatud/riders"), (snapshot) => {
           const val = snapshot.val();
           const nextOnlineMap = new Map();
           const localAccs = loadArrayFromStorage(STORAGE_KEY_ACCOUNTS);
           const accMap = new Map();
           localAccs.forEach((a) => {
-            if (a && a.id) accMap.set(String(a.id), a);
+            if (a && a.id) accMap.set(`${String(a.role || "passenger").toLowerCase()}|${String(a.id)}`, a);
           });
 
           if (val && typeof val === "object") {
             Object.entries(val).forEach(([key, r]) => {
               if (!r || typeof r !== "object") return;
               const riderId = String(r.id || r.riderId || key);
-              const prevAcc = accMap.get(riderId) || {};
-              accMap.set(riderId, {
+              const prevAcc = accMap.get(`rider|${riderId}`) || {};
+              accMap.set(`rider|${riderId}`, {
                 ...prevAcc,
                 ...r,
                 id: riderId,
@@ -1410,7 +1473,33 @@
           renderAdminView();
         }, () => {});
 
-        // Listen to e_hatud/bookings
+        onValue(ref(rtdb, "e_hatud/passengers"), (snapshot) => {
+          const val = snapshot.val();
+          const localAccs = loadArrayFromStorage(STORAGE_KEY_ACCOUNTS);
+          const accMap = new Map();
+          localAccs.forEach((a) => {
+            if (a && a.id) accMap.set(`${String(a.role || "passenger").toLowerCase()}|${String(a.id)}`, a);
+          });
+
+          if (val && typeof val === "object") {
+            Object.entries(val).forEach(([key, p]) => {
+              if (!p || typeof p !== "object") return;
+              const passId = String(p.id || key);
+              const prevAcc = accMap.get(`passenger|${passId}`) || {};
+              accMap.set(`passenger|${passId}`, {
+                ...prevAcc,
+                ...p,
+                id: passId,
+                role: "passenger"
+              });
+            });
+          }
+
+          allAccounts = Array.from(accMap.values());
+          try { localStorage.setItem(STORAGE_KEY_ACCOUNTS, JSON.stringify(allAccounts)); } catch (e) {}
+          renderAdminView();
+        }, () => {});
+
         onValue(ref(rtdb, "e_hatud/bookings"), (snapshot) => {
           const val = snapshot.val();
           const list = val ? Object.entries(val).map(([key, item]) => ({ id: item.id || key, ...item })) : [];
@@ -1420,12 +1509,12 @@
           renderAdminView();
         }, () => {});
 
-        // Listen to e_hatud/appRelease
         onValue(ref(rtdb, "e_hatud/appRelease"), (snapshot) => {
           const rel = snapshot.val();
           if (rel && typeof rel === "object") {
             appReleaseConfig = {
               version: String(rel.version || appReleaseConfig.version || "v1.0.1"),
+              target: ["all", "customer", "rider"].includes(rel.target) ? rel.target : "all",
               resetId: String(rel.resetId || appReleaseConfig.resetId || "v1.0.1-init"),
               updatedAtMs: Number(rel.updatedAtMs || Date.now()),
               clearCaches: rel.clearCaches !== false
@@ -1435,7 +1524,6 @@
           }
         }, () => {});
 
-        // Listen to e_hatud/fareConfig
         onValue(ref(rtdb, "e_hatud/fareConfig"), (snapshot) => {
           const cfg = snapshot.val();
           if (cfg && typeof cfg === "object") {
@@ -1714,7 +1802,7 @@
           const isActive = selectedRiderArea === p.key;
           return `
             <button type="button" onclick="setRiderAreaFilter('${escapeHTML(p.key)}', true)"
-              class="px-3 py-1.5 rounded-xl text-[11px] font-extrabold border transition flex items-center gap-1.5 ${
+              class="px-3 py-1.5 rounded-xl text-[11px] font-extrabold border transition flex items-center gap-1.5 cursor-pointer ${
                 isActive
                   ? "bg-emerald-600 text-white border-emerald-600 shadow-xs"
                   : "bg-white text-slate-700 border-slate-200 hover:border-emerald-400"
@@ -1746,7 +1834,7 @@
             const areaLabel = sanitizeLocationText(r.areaName || r.locationName, { lat: r.lat, lng: r.lng });
             return `
               <button type="button" onclick="selectRiderOnMap('${escapeHTML(String(r.key))}', true)"
-                class="w-full text-left rounded-xl border p-2.5 transition flex items-center gap-2.5 ${
+                class="w-full text-left rounded-xl border p-2.5 transition flex items-center gap-2.5 cursor-pointer ${
                   isSelected
                     ? "bg-emerald-50 border-emerald-500 ring-2 ring-emerald-200"
                     : "bg-white border-slate-200 hover:border-emerald-400"
@@ -1824,7 +1912,19 @@
       }
     }
 
+    window.openDocLightboxById = function (previewId) {
+      const item = docPreviewStore.get(String(previewId));
+      if (!item) return;
+      openDocLightbox(item.title, item.src);
+    };
+
     window.openDocLightbox = function (title, imgSrc) {
+      const delModal = document.getElementById("delete-confirm-modal");
+      if (delModal && !delModal.classList.contains("hidden")) {
+        pendingDeleteTarget = null;
+        delModal.classList.add("hidden");
+      }
+
       const modal = document.getElementById("doc-lightbox-modal");
       const titleEl = document.getElementById("doc-lightbox-title");
       const imgEl = document.getElementById("doc-lightbox-img");
@@ -1848,21 +1948,16 @@
         .replace(/&/g, "&amp;")
         .replace(/</g, "&lt;")
         .replace(/>/g, "&gt;")
-        .replace(/"/g, "&quot;");
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
     }
 
     syncAdminAuthUI();
     initBroadcastChannel();
     initStorageEngine();
     populateFareForm();
-    populateMaintenanceForm();
-    checkAndRunSundayAutoCleanup();
+    populateReleaseForm();
     refreshAllData();
-    updateMaintenanceCountdownUI();
-    setInterval(() => {
-      updateMaintenanceCountdownUI();
-      enforceMaintenanceExpiryIfDue();
-    }, 1000);
   </script>
 </body>
 </html>
