@@ -2294,6 +2294,27 @@
       return startedMs > 0 || accMs > 0 || segMs > 0 || Boolean(booking.meterPaused);
     }
 
+    function getLiveMeterReferenceNowMs(booking) {
+      const candidates = [Date.now()];
+      if (booking && typeof booking === "object") {
+        const riderRec = findRiderRecordById(booking.riderId);
+        const tsFields = [
+          booking.meterUpdatedAtMs,
+          booking.riderUpdatedAtMs,
+          booking.updatedAtMs,
+          riderRec && riderRec.updatedAtMs,
+          riderRec && riderRec.lastSeenMs
+        ];
+        for (const t of tsFields) {
+          const num = Number(t || 0);
+          if (Number.isFinite(num) && num > 0 && num <= Date.now() + 86400000) {
+            candidates.push(num);
+          }
+        }
+      }
+      return Math.max.apply(null, candidates);
+    }
+
     function getSanitizedWaitingElapsedMs(booking) {
       if (!booking || !isBookingMeterActive(booking)) return 0;
       const rawAcc = Number(booking.meterAccumulatedMs ?? 0);
@@ -2303,9 +2324,8 @@
       const segmentStart = Number(booking.meterSegmentStartedAtMs || booking.meterStartedAtMs || 0);
       if (!Number.isFinite(segmentStart) || segmentStart <= 0) return accumulatedMs;
 
-      const nowMs = Date.now();
-      if (segmentStart > nowMs) return accumulatedMs;
-      const activeDiff = nowMs - segmentStart;
+      const nowMs = getLiveMeterReferenceNowMs(booking);
+      const activeDiff = Math.max(0, nowMs - segmentStart);
       if (activeDiff > MAX_VALID_ELAPSED_MS) return accumulatedMs;
       return Math.min(MAX_VALID_ELAPSED_MS, accumulatedMs + activeDiff);
     }
@@ -2323,18 +2343,20 @@
       const timeRatePerMin = Math.max(0, Number(fareConfig.timeRatePerMin ?? DEFAULT_FARE_CONFIG.timeRatePerMin));
 
       const isPaused = booking && booking.meterPaused === true;
-      const mDist = Math.max(0, Number(booking.meterDistanceKm ?? 0));
+      const mDist = Math.max(0, Number(booking.meterDistanceKm ?? booking.distanceKm ?? 0));
       const elapsedMs = getSanitizedWaitingElapsedMs(booking);
       const completedMins = Math.floor(elapsedMs / 60000);
       const distanceCharge = Math.round(mDist * ratePerKm);
       const liveWaitingCharge = Math.round(completedMins * timeRatePerMin);
 
-      const hasRiderTimeCharge = typeof booking.meterTimeCharge === "number" && Number.isFinite(booking.meterTimeCharge) && booking.meterTimeCharge >= 0;
-      const waitingCharge = hasRiderTimeCharge ? Math.max(liveWaitingCharge, Math.round(booking.meterTimeCharge)) : liveWaitingCharge;
+      const rawRiderTimeCharge = Number(booking.meterTimeCharge);
+      const hasRiderTimeCharge = Number.isFinite(rawRiderTimeCharge) && rawRiderTimeCharge >= 0;
+      const waitingCharge = hasRiderTimeCharge ? Math.max(liveWaitingCharge, Math.round(rawRiderTimeCharge)) : liveWaitingCharge;
 
       const computedTotal = Math.max(baseFare, Math.round(baseFare + distanceCharge + waitingCharge));
-      const hasRiderFare = typeof booking.meterFare === "number" && Number.isFinite(booking.meterFare) && booking.meterFare > 0;
-      const totalFare = hasRiderFare ? Math.max(baseFare, Math.round(booking.meterFare), computedTotal) : computedTotal;
+      const rawRiderFare = Number(booking.meterFare);
+      const hasRiderFare = Number.isFinite(rawRiderFare) && rawRiderFare > 0;
+      const totalFare = hasRiderFare ? Math.max(baseFare, Math.round(rawRiderFare), computedTotal) : computedTotal;
 
       return {
         baseFare,
@@ -2401,10 +2423,39 @@
     }
 
     function addEsriTileLayer(map) {
-      L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}", {
+      const primaryLayer = L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}", {
         maxZoom: 19,
+        crossOrigin: true,
         attribution: "Tiles &copy; Esri"
-      }).addTo(map);
+      });
+      const fallbackLayer = L.tileLayer("https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png", {
+        maxZoom: 19,
+        subdomains: "abcd",
+        crossOrigin: true,
+        attribution: "&copy; OpenStreetMap &copy; CARTO"
+      });
+      let fallbackSwitched = false;
+      primaryLayer.on("tileerror", () => {
+        if (!fallbackSwitched && map && !map.hasLayer(fallbackLayer)) {
+          fallbackSwitched = true;
+          try { map.removeLayer(primaryLayer); } catch (e) {}
+          fallbackLayer.addTo(map);
+        }
+      });
+      primaryLayer.addTo(map);
+    }
+
+    function refreshMapContainers() {
+      try {
+        if (bookingPreviewMap && document.getElementById("booking-preview-map")) {
+          bookingPreviewMap.invalidateSize({ animate: false });
+        }
+      } catch (e) {}
+      try {
+        if (passengerLiveMap && document.getElementById("passenger-live-map")) {
+          passengerLiveMap.invalidateSize({ animate: false });
+        }
+      } catch (e) {}
     }
 
     function initMapsIfNeeded() {
@@ -2417,7 +2468,13 @@
         passengerLiveMap = L.map("passenger-live-map", { zoomControl: true }).setView([8.5675, 124.4750], 13);
         addEsriTileLayer(passengerLiveMap);
       }
+      refreshMapContainers();
     }
+
+    window.addEventListener("resize", refreshMapContainers);
+    document.addEventListener("visibilitychange", () => {
+      if (!document.hidden) setTimeout(refreshMapContainers, 150);
+    });
 
     function attachManualMapGuards(map, markInteractedFn) {
       if (!map || map._manualGuardAttached) return;
@@ -2679,6 +2736,26 @@
       const etaEl = document.getElementById("passenger-rider-eta");
       const riderRec = findRiderRecordById(booking.riderId);
       const liveRiderCoords = booking.riderCoords || riderRec?.coords || null;
+      if (riderRec && typeof riderRec === "object") {
+        if (Number(riderRec.meterDistanceKm) > Number(booking.meterDistanceKm || 0)) {
+          booking.meterDistanceKm = Number(riderRec.meterDistanceKm);
+        }
+        if (Number(riderRec.meterTimeCharge) > Number(booking.meterTimeCharge || 0)) {
+          booking.meterTimeCharge = Number(riderRec.meterTimeCharge);
+        }
+        if (Number(riderRec.meterFare) > Number(booking.meterFare || 0)) {
+          booking.meterFare = Number(riderRec.meterFare);
+        }
+        if (Number(riderRec.meterAccumulatedMs) > Number(booking.meterAccumulatedMs || 0)) {
+          booking.meterAccumulatedMs = Number(riderRec.meterAccumulatedMs);
+        }
+        if (Number(riderRec.meterSegmentStartedAtMs) > Number(booking.meterSegmentStartedAtMs || 0)) {
+          booking.meterSegmentStartedAtMs = Number(riderRec.meterSegmentStartedAtMs);
+        }
+        if (typeof riderRec.meterPaused === "boolean") {
+          booking.meterPaused = riderRec.meterPaused;
+        }
+      }
 
       if (booking.status === "accepted" && liveRiderCoords && typeof liveRiderCoords.lat === "number" && typeof liveRiderCoords.lng === "number") {
         points.push([liveRiderCoords.lat, liveRiderCoords.lng]);
@@ -3875,7 +3952,24 @@
         }
       }
       const b = allBookings.find((x) => String(x.id) === String(passengerActiveBookingId));
-      if (b && isBookingMeterActive(b)) updateMeterDisplayOnly(b);
+      if (b) {
+        const riderRec = findRiderRecordById(b.riderId);
+        if (riderRec && typeof riderRec === "object") {
+          if (Number(riderRec.meterDistanceKm) > Number(b.meterDistanceKm || 0)) b.meterDistanceKm = Number(riderRec.meterDistanceKm);
+          if (Number(riderRec.meterTimeCharge) > Number(b.meterTimeCharge || 0)) b.meterTimeCharge = Number(riderRec.meterTimeCharge);
+          if (Number(riderRec.meterFare) > Number(b.meterFare || 0)) b.meterFare = Number(riderRec.meterFare);
+          if (Number(riderRec.meterAccumulatedMs) > Number(b.meterAccumulatedMs || 0)) b.meterAccumulatedMs = Number(riderRec.meterAccumulatedMs);
+          if (Number(riderRec.meterSegmentStartedAtMs) > Number(b.meterSegmentStartedAtMs || 0)) b.meterSegmentStartedAtMs = Number(riderRec.meterSegmentStartedAtMs);
+          if (typeof riderRec.meterPaused === "boolean") b.meterPaused = riderRec.meterPaused;
+          if (riderRec.coords && typeof riderRec.coords.lat === "number" && typeof riderRec.coords.lng === "number") {
+            b.riderCoords = riderRec.coords;
+          }
+        }
+        if (isBookingMeterActive(b)) {
+          updateMeterDisplayOnly(b);
+          if (b.status === "accepted") updatePassengerTrackerMap(b);
+        }
+      }
     }, 1000);
 
     function getBookingRefNo(item) {
