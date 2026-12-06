@@ -1039,7 +1039,7 @@
     import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
     import { getAnalytics } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-analytics.js";
     import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
-    import { getDatabase, ref, set, update, onValue } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-database.js";
+    import { getDatabase, ref, set, update, onValue, runTransaction } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-database.js";
 
     const firebaseConfig = {
       apiKey: "AIzaSyBNg991PhH-IugnTPbTUS6aBX2az60bLuE",
@@ -1221,7 +1221,8 @@
         version: version || "v1.0.1",
         resetId: resetId || `${version || "v1.0.1"}-${updatedAtMs || 0}`,
         updatedAtMs,
-        clearCaches: rel.clearCaches !== false
+        clearCaches: rel.clearCaches !== false,
+        target: String(rel.target || rawVal.target || "all")
       };
     }
 
@@ -1278,6 +1279,7 @@
     function applyIncomingAppRelease(rawVal, isInitialLoad = false) {
       const incoming = normalizeReleasePayload(rawVal);
       if (!incoming) return;
+      if (incoming.target === "rider") return;
       if (incoming.version) syncCustomerHeaderVersion(incoming.version);
       const stored = readStoredAppRelease();
       if (!stored) {
@@ -1607,6 +1609,8 @@
       if (rider.isOnline === false || rider.online === false) return false;
       const statusStr = String(rider.status || rider.availability || rider.state || "").toLowerCase();
       if (statusStr === "offline" || statusStr === "inactive" || statusStr === "logged_out" || statusStr === "disabled") return false;
+      const _ls = Number(rider.lastSeenMs || 0);
+      if (_ls > 0 && (Date.now() - _ls) > 120000) return false;
       if (rider.isOnline === true || rider.online === true || statusStr === "online" || statusStr === "available" || statusStr === "active") {
         return true;
       }
@@ -2376,9 +2380,10 @@
     }
 
     function computeSyncedMeterBreakdown(booking) {
-      const baseFare = Math.max(0, Number(fareConfig.baseFare ?? DEFAULT_FARE_CONFIG.baseFare));
-      const ratePerKm = Math.max(0, Number(fareConfig.ratePerKm ?? DEFAULT_FARE_CONFIG.ratePerKm));
-      const timeRatePerMin = Math.max(0, Number(fareConfig.timeRatePerMin ?? DEFAULT_FARE_CONFIG.timeRatePerMin));
+      const cfg = (booking && booking.rateSnapshot) || fareConfig;
+      const baseFare = Math.max(0, Number(cfg.baseFare ?? DEFAULT_FARE_CONFIG.baseFare));
+      const ratePerKm = Math.max(0, Number(cfg.ratePerKm ?? DEFAULT_FARE_CONFIG.ratePerKm));
+      const timeRatePerMin = Math.max(0, Number(cfg.timeRatePerMin ?? DEFAULT_FARE_CONFIG.timeRatePerMin));
 
       const isPaused = booking && booking.meterPaused === true;
       const mDist = Math.max(0, Number(booking.meterDistanceKm ?? booking.distanceKm ?? 0));
@@ -3422,6 +3427,8 @@
       const areaLabel = `${nearest.name}, ${nearest.city}`;
       const activeBooking = allBookings.find((b) => String(b.id) === String(passengerActiveBookingId));
       const isSugoBooking = activeBooking && activeBooking.serviceType === "sugo";
+      if (!activeBooking || activeBooking.status === "completed" || activeBooking.status === "cancelled") return;
+      if (!isSugoBooking && isBookingMeterActive(activeBooking)) return;
       const patch = isSugoBooking
         ? { dropoffCoords: { lat, lng }, dropoffName: areaLabel, dropoffMethod: "Live GPS" }
         : { pickupCoords: { lat, lng }, pickupName: areaLabel, pickupMethod: "Live GPS" };
@@ -3691,7 +3698,7 @@
       } finally {
         btn.disabled = false;
         const stillSugo = serviceMode === "sugo";
-        btn.innerHTML = `<i class="fa-solid ${stillSugo ? "fa-bag-shopping" : "fa-motorcycle"}"></i><span>${stillSugo ? "Send Sugo Now" : "Book E-Hatud Now"}</span>`;
+        btn.innerHTML = `<i id="btn-submit-icon" class="fa-solid ${stillSugo ? "fa-bag-shopping" : "fa-motorcycle"}"></i><span id="btn-submit-label">${stillSugo ? "Send Sugo Now" : "Book E-Hatud Now"}</span>`;
         syncMaintenanceUI();
       }
     };
@@ -3710,7 +3717,16 @@
       const updatedAtMs = Date.now();
       try {
         if (isFirebaseLive && rtdb) {
-          await update(ref(rtdb, `e_hatud/bookings/${passengerActiveBookingId}`), { status: "cancelled", updatedAtMs });
+          const tx = await runTransaction(ref(rtdb, `e_hatud/bookings/${passengerActiveBookingId}`), (d) => {
+            if (!d) return d;
+            if (d.status !== "pending") return undefined;
+            return { ...d, status: "cancelled", updatedAtMs };
+          });
+          if (!tx.committed) {
+            showToast("Rider already accepted. Please call your rider to cancel.", "warning");
+            renderPassengerView();
+            return;
+          }
         }
         const item = allBookings.find((b) => String(b.id) === String(passengerActiveBookingId));
         if (item) {
