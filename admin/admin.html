@@ -481,8 +481,8 @@
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
     import { getAnalytics } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-analytics.js";
-    import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
-    import { getDatabase, ref, set, update, remove, onValue } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-database.js";
+    import { getAuth, signInAnonymously, signInWithCustomToken, signInWithEmailAndPassword, signOut } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+    import { getDatabase, ref, set, update, remove, onValue, runTransaction } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-database.js";
 
     const firebaseConfig = {
       apiKey: "AIzaSyBNg991PhH-IugnTPbTUS6aBX2az60bLuE",
@@ -554,7 +554,7 @@
       { id: "opol_tingalan", city: "Opol", name: "Brgy. Tingalan", lat: 8.3820, lng: 124.5080 }
     ];
 
-    const ADMIN_PASSCODE = "admin123";
+    const ADMIN_EMAIL = "admin@e-hatud.app"; // i-create kini nga user sa Firebase Authentication
     const DEFAULT_FARE_CONFIG = {
       baseFare: 20,
       ratePerKm: 10,
@@ -562,11 +562,11 @@
     };
 
     const STORAGE_KEY_ADMIN_AUTH = "habal_misor_admin_auth_v1";
-    const STORAGE_KEY_BOOKINGS = "habal_misor_bookings_v6";
+    const STORAGE_KEY_BOOKINGS = "e_hatud_bookings_v6";
     const STORAGE_KEY_ACCOUNTS = "habal_misor_accounts_v1";
-    const STORAGE_KEY_FARE_CONFIG = "habal_misor_fare_config_v1";
+    const STORAGE_KEY_FARE_CONFIG = "e_hatud_fare_config_v1";
     const STORAGE_KEY_APP_RELEASE = "habal_misor_app_release_v1";
-    const CHANNEL_NAME = "habal_misor_realtime_channel_v6";
+    const CHANNEL_NAME = "e_hatud_realtime_channel_v6";
 
     let firebaseApp = null;
     let analytics = null;
@@ -576,7 +576,7 @@
     let isFirebaseLive = false;
     let realtimeChannel = null;
 
-    let isAdminLoggedIn = sessionStorage.getItem(STORAGE_KEY_ADMIN_AUTH) === "1";
+    let isAdminLoggedIn = false;
     let currentTab = "bookings";
     let bookingFilter = "ALL";
     let accountFilter = "ALL";
@@ -790,27 +790,22 @@
       showToast(`Release ${version} pushed to ${targetText}!`, "success");
     };
 
-    window.handleAdminLogin = function (e) {
+    window.handleAdminLogin = async function (e) {
       e.preventDefault();
       const code = document.getElementById("admin-passcode-input").value;
-      if (code !== ADMIN_PASSCODE) {
-        showToast("Incorrect admin passcode.", "error");
+      try {
+        if (!auth) throw new Error("not ready");
+        await signInWithEmailAndPassword(auth, ADMIN_EMAIL, code);
+      } catch (err) {
+        showToast("Incorrect admin password (or still connecting).", "error");
         return;
       }
-      isAdminLoggedIn = true;
-      sessionStorage.setItem(STORAGE_KEY_ADMIN_AUTH, "1");
-      syncAdminAuthUI();
-      populateFareForm();
-      populateReleaseForm();
-      refreshAllData();
-      showToast("Admin unlocked!", "success");
+      window.location.reload();
     };
 
-    window.logoutAdmin = function () {
-      isAdminLoggedIn = false;
-      sessionStorage.removeItem(STORAGE_KEY_ADMIN_AUTH);
-      syncAdminAuthUI();
-      showToast("Logged out of Admin.", "info");
+    window.logoutAdmin = async function () {
+      try { await signOut(auth); } catch (e) {}
+      window.location.reload();
     };
 
     function syncAdminAuthUI() {
@@ -910,9 +905,7 @@
         realtimeChannel.postMessage({ type: "ACCOUNTS_UPDATED", riderId, status: newStatus, at: Date.now() });
       }
       if (isFirebaseLive && rtdb) {
-        try {
-          await update(ref(rtdb, `e_hatud/riders/${target.id}`), { approvalStatus: newStatus });
-        } catch (e) {}
+        try { await update(ref(rtdb, `e_hatud/accounts/${target.id}`), { approvalStatus: newStatus, approvalUpdatedAtMs: Date.now() }); } catch (e) { showToast("Cloud sync failed: " + (e.message || e), "error"); }
       }
       allAccounts = accounts;
       renderAdminView();
@@ -950,12 +943,7 @@
         });
       }
       if (isFirebaseLive && rtdb) {
-        try {
-          await update(ref(rtdb, `e_hatud/passengers/${target.id}`), {
-            suspended,
-            accountStatus: target.accountStatus
-          });
-        } catch (e) {}
+        try { await update(ref(rtdb, `e_hatud/accounts/${target.id}`), { suspended, accountStatus: target.accountStatus, suspendedAtMs: suspended ? Date.now() : null }); } catch (e) { showToast("Cloud sync failed: " + (e.message || e), "error"); }
       }
       allAccounts = accounts;
       renderAdminView();
@@ -1066,11 +1054,8 @@
 
       if (isFirebaseLive && rtdb) {
         try {
-          if (targetRole === "rider") {
-            await remove(ref(rtdb, `e_hatud/riders/${targetId}`));
-          } else {
-            await remove(ref(rtdb, `e_hatud/passengers/${targetId}`));
-          }
+          await remove(ref(rtdb, `e_hatud/accounts/${targetId}`));
+          if (targetRole === "rider") await remove(ref(rtdb, `e_hatud/riders/${targetId}`));
         } catch (e) {}
       }
 
@@ -1096,8 +1081,12 @@
       };
       if (isFirebaseLive && rtdb) {
         try {
-          await update(ref(rtdb, `e_hatud/bookings/${bookingId}`), updates);
-          showToast("Booking cancelled by Admin.", "info");
+          const tx = await runTransaction(ref(rtdb, `e_hatud/bookings/${bookingId}`), (d) => {
+            if (!d) return d;
+            if (d.status !== "pending" && d.status !== "accepted") return undefined;
+            return { ...d, ...updates, updatedAtMs: Date.now() };
+          });
+          showToast(tx.committed ? "Booking cancelled by Admin." : "Booking is already completed/cancelled.", tx.committed ? "info" : "warning");
           return;
         } catch (e) {}
       }
@@ -1193,7 +1182,7 @@
 
             ${canCancel ? `
               <div class="pt-1 flex justify-end">
-                <button type="button" onclick="adminCancelBooking('${escapeHTML(String(b.id))}')"
+                <button type="button" data-a="${escapeHTML(String(b.id))}" onclick="adminCancelBooking(this.dataset.a)"
                   class="px-3 py-1 rounded-lg bg-red-50 hover:bg-red-100 border border-red-200 text-red-700 font-bold text-[11px] transition cursor-pointer">
                   Cancel Booking
                 </button>
@@ -1302,7 +1291,7 @@
                       src: docItem.src
                     });
                     return `
-                      <button type="button" onclick="openDocLightboxById('${escapeHTML(previewId)}')"
+                      <button type="button" data-a="${escapeHTML(previewId)}" onclick="openDocLightboxById(this.dataset.a)"
                         class="group relative h-14 rounded-lg bg-white border border-slate-200 hover:border-emerald-500 overflow-hidden block text-left cursor-pointer">
                         <img src="${escapeHTML(docItem.src)}" alt="${escapeHTML(docItem.label)}" class="w-full h-full object-cover group-hover:scale-105 transition" />
                         <span class="text-[8px] font-extrabold uppercase px-1 py-0.5 rounded bg-slate-900/75 text-white absolute bottom-1 left-1">${escapeHTML(docItem.label)}</span>
@@ -1314,18 +1303,18 @@
 
               <div class="flex items-center gap-2 pt-1 flex-wrap">
                 ${status !== "approved" ? `
-                  <button type="button" onclick="setRiderApprovalStatus('${escapeHTML(String(acc.id))}', 'approved')"
+                  <button type="button" data-a="${escapeHTML(String(acc.id))}" onclick="setRiderApprovalStatus(this.dataset.a, 'approved')"
                     class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-[11px] transition cursor-pointer">
                     <i class="fa-solid fa-check mr-1"></i>Approve Rider
                   </button>
                 ` : ""}
                 ${status !== "rejected" ? `
-                  <button type="button" onclick="setRiderApprovalStatus('${escapeHTML(String(acc.id))}', 'rejected')"
+                  <button type="button" data-a="${escapeHTML(String(acc.id))}" onclick="setRiderApprovalStatus(this.dataset.a, 'rejected')"
                     class="px-3 py-1.5 rounded-lg bg-amber-50 hover:bg-amber-100 border border-amber-200 text-amber-800 font-bold text-[11px] transition cursor-pointer">
                     ${status === "approved" ? "Revoke / Suspend" : "Reject"}
                   </button>
                 ` : ""}
-                <button type="button" onclick="promptDeleteAccount('${escapeHTML(String(acc.id))}', 'rider')"
+                <button type="button" data-a="${escapeHTML(String(acc.id))}" onclick="promptDeleteAccount(this.dataset.a, 'rider')"
                   class="ml-auto px-3 py-1.5 rounded-lg bg-red-600 hover:bg-red-700 text-white font-extrabold text-[11px] transition flex items-center gap-1 cursor-pointer">
                   <i class="fa-solid fa-trash-can"></i>
                   <span>Delete</span>
@@ -1361,17 +1350,17 @@
 
               <div class="flex items-center gap-2 pt-0.5 flex-wrap">
                 ${isSuspended ? `
-                  <button type="button" onclick="setPassengerStatus('${escapeHTML(String(acc.id))}', false)"
+                  <button type="button" data-a="${escapeHTML(String(acc.id))}" onclick="setPassengerStatus(this.dataset.a, false)"
                     class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-[11px] transition cursor-pointer">
                     <i class="fa-solid fa-rotate-left mr-1"></i>Unsuspend / Activate
                   </button>
                 ` : `
-                  <button type="button" onclick="setPassengerStatus('${escapeHTML(String(acc.id))}', true)"
+                  <button type="button" data-a="${escapeHTML(String(acc.id))}" onclick="setPassengerStatus(this.dataset.a, true)"
                     class="px-3 py-1.5 rounded-lg bg-amber-50 hover:bg-amber-100 border border-amber-200 text-amber-800 font-bold text-[11px] transition cursor-pointer">
                     <i class="fa-solid fa-ban mr-1"></i>Suspend Passenger
                   </button>
                 `}
-                <button type="button" onclick="promptDeleteAccount('${escapeHTML(String(acc.id))}', 'passenger')"
+                <button type="button" data-a="${escapeHTML(String(acc.id))}" onclick="promptDeleteAccount(this.dataset.a, 'passenger')"
                   class="ml-auto px-3 py-1.5 rounded-lg bg-red-600 hover:bg-red-700 text-white font-extrabold text-[11px] transition flex items-center gap-1 cursor-pointer">
                   <i class="fa-solid fa-trash-can"></i>
                   <span>Delete</span>
@@ -1420,85 +1409,45 @@
         auth = getAuth(firebaseApp);
         rtdb = getDatabase(firebaseApp);
 
-        if (typeof __initial_auth_token !== "undefined" && __firebase_config) {
-          await signInWithCustomToken(auth, __initial_auth_token);
-        } else {
-          await signInAnonymously(auth);
-        }
+        await auth.authStateReady();
+        if (!auth.currentUser) await signInAnonymously(auth);
         currentUser = auth.currentUser;
+        isAdminLoggedIn = Boolean(currentUser && currentUser.email === ADMIN_EMAIL);
+        syncAdminAuthUI();
+        if (isAdminLoggedIn) { populateFareForm(); populateReleaseForm(); }
         if (!currentUser) throw new Error("No auth user");
 
         isFirebaseLive = true;
         setAdminSyncBadge("LIVE RTDB", "live");
 
-        onValue(ref(rtdb, "e_hatud/riders"), (snapshot) => {
-          const val = snapshot.val();
-          const nextOnlineMap = new Map();
-          const localAccs = loadArrayFromStorage(STORAGE_KEY_ACCOUNTS);
-          const accMap = new Map();
-          localAccs.forEach((a) => {
-            if (a && a.id) accMap.set(`${String(a.role || "passenger").toLowerCase()}|${String(a.id)}`, a);
+        let cloudAccounts = {}, presence = {};
+        const rebuildAccounts = () => {
+          const list = [], online = new Map(), now = Date.now();
+          Object.entries(cloudAccounts).forEach(([k, x]) => {
+            if (!x || typeof x !== "object") return;
+            const id = String(x.id || k);
+            const isRider = String(x.role || "").toLowerCase() === "rider";
+            const acc = { ...x, id, role: isRider ? "rider" : "passenger" };
+            if (isRider) {
+              const p = presence[id] || {};
+              const fresh = Number(p.lastSeenMs || 0) > 0 && (now - Number(p.lastSeenMs)) <= 120000;
+              const on = fresh && (p.online === true || p.isOnline === true || p.status === "online");
+              acc.isOnline = on; acc.online = on; acc.lastSeenMs = p.lastSeenMs || 0;
+              const lat = Number(p.coords && p.coords.lat), lng = Number(p.coords && p.coords.lng);
+              if (on && Number.isFinite(lat) && Number.isFinite(lng)) online.set(id, { ...acc, key: id, lat, lng });
+            }
+            list.push(acc);
           });
-
-          if (val && typeof val === "object") {
-            Object.entries(val).forEach(([key, r]) => {
-              if (!r || typeof r !== "object") return;
-              const riderId = String(r.id || r.riderId || key);
-              const prevAcc = accMap.get(`rider|${riderId}`) || {};
-              accMap.set(`rider|${riderId}`, {
-                ...prevAcc,
-                ...r,
-                id: riderId,
-                role: "rider"
-              });
-
-              const isOnline = r.online === true || r.status === "online" || r.isOnline === true;
-              const lat = Number(r.lat ?? r.latitude ?? r.coords?.lat);
-              const lng = Number(r.lng ?? r.longitude ?? r.coords?.lng);
-              if (isOnline && Number.isFinite(lat) && Number.isFinite(lng)) {
-                nextOnlineMap.set(riderId, {
-                  key: riderId,
-                  ...r,
-                  id: riderId,
-                  lat,
-                  lng
-                });
-              }
-            });
-          }
-
-          onlineRidersMap = nextOnlineMap;
-          allAccounts = Array.from(accMap.values());
-          try { localStorage.setItem(STORAGE_KEY_ACCOUNTS, JSON.stringify(allAccounts)); } catch (e) {}
+          onlineRidersMap = online;
+          allAccounts = list;
+          try { localStorage.setItem(STORAGE_KEY_ACCOUNTS, JSON.stringify(list)); } catch (e) {}
           renderAdminView();
-        }, () => {});
-
-        onValue(ref(rtdb, "e_hatud/passengers"), (snapshot) => {
-          const val = snapshot.val();
-          const localAccs = loadArrayFromStorage(STORAGE_KEY_ACCOUNTS);
-          const accMap = new Map();
-          localAccs.forEach((a) => {
-            if (a && a.id) accMap.set(`${String(a.role || "passenger").toLowerCase()}|${String(a.id)}`, a);
-          });
-
-          if (val && typeof val === "object") {
-            Object.entries(val).forEach(([key, p]) => {
-              if (!p || typeof p !== "object") return;
-              const passId = String(p.id || key);
-              const prevAcc = accMap.get(`passenger|${passId}`) || {};
-              accMap.set(`passenger|${passId}`, {
-                ...prevAcc,
-                ...p,
-                id: passId,
-                role: "passenger"
-              });
-            });
-          }
-
-          allAccounts = Array.from(accMap.values());
-          try { localStorage.setItem(STORAGE_KEY_ACCOUNTS, JSON.stringify(allAccounts)); } catch (e) {}
-          renderAdminView();
-        }, () => {});
+        };
+        onValue(ref(rtdb, "e_hatud/accounts"), (s) => { cloudAccounts = s.val() || {}; rebuildAccounts(); }, () => {});
+        onValue(ref(rtdb, "e_hatud/riders"), (s) => { presence = s.val() || {}; rebuildAccounts(); }, () => {});
+        setInterval(rebuildAccounts, 30000);
+        onValue(ref(rtdb, "e_hatud/feedbacks"), (s) => { window.__fb = s.val() || {}; if (window.__fbBadge) window.__fbBadge(); }, () => {});
+        onValue(ref(rtdb, "e_hatud/maintenance"), (s) => { window.__mt = s.val() || {}; if (window.__mtBadge) window.__mtBadge(); }, () => {});
 
         onValue(ref(rtdb, "e_hatud/bookings"), (snapshot) => {
           const val = snapshot.val();
@@ -1833,7 +1782,7 @@
             const isSelected = String(r.key) === String(selectedRiderKey);
             const areaLabel = sanitizeLocationText(r.areaName || r.locationName, { lat: r.lat, lng: r.lng });
             return `
-              <button type="button" onclick="selectRiderOnMap('${escapeHTML(String(r.key))}', true)"
+              <button type="button" data-a="${escapeHTML(String(r.key))}" onclick="selectRiderOnMap(this.dataset.a, true)"
                 class="w-full text-left rounded-xl border p-2.5 transition flex items-center gap-2.5 cursor-pointer ${
                   isSelected
                     ? "bg-emerald-50 border-emerald-500 ring-2 ring-emerald-200"
@@ -1958,6 +1907,53 @@
     populateFareForm();
     populateReleaseForm();
     refreshAllData();
+  
+    (function buildAdminExtras() {
+      const box = document.createElement("div");
+      box.style.cssText = "position:fixed;right:10px;bottom:10px;z-index:60;display:none;flex-direction:column;gap:6px;align-items:flex-end";
+      const mk = (id) => { const b = document.createElement("button"); b.id = id; b.type = "button"; b.style.cssText = "padding:8px 12px;border-radius:12px;font:700 11px sans-serif;color:#fff;background:#0f172a;box-shadow:0 2px 8px rgba(0,0,0,.25);cursor:pointer"; box.appendChild(b); return b; };
+      const mt = mk("x-mt"), fb = mk("x-fb");
+      document.body.appendChild(box);
+      const mtOn = () => Boolean(window.__mt && window.__mt.enabled);
+      window.__mtBadge = () => { mt.textContent = "Maintenance: " + (mtOn() ? "ON (tap to turn OFF)" : "OFF (tap to turn ON)"); mt.style.background = mtOn() ? "#dc2626" : "#0f172a"; };
+      window.__fbBadge = () => { const n = Object.values(window.__fb || {}).filter((x) => x && x.status === "unread").length; fb.textContent = "Feedback (" + n + " unread)"; };
+      window.__mtBadge(); window.__fbBadge();
+      mt.onclick = async () => {
+        if (!(isFirebaseLive && rtdb)) { showToast("Not connected to cloud.", "error"); return; }
+        const now = Date.now();
+        let payload;
+        if (mtOn()) {
+          payload = { enabled: false, passengerDisabled: false, riderDisabled: false, noticeActive: false, endsAtMs: 0, updatedAtMs: now };
+        } else {
+          const mins = Number(window.prompt("Maintenance duration (minutes)?", "60"));
+          if (!mins || mins < 1) return;
+          if (!window.confirm("Turn ON maintenance? Customers and riders will be locked out.")) return;
+          payload = { enabled: true, passengerDisabled: true, riderDisabled: true, noticeActive: false, title: "System Maintenance", message: "Adunay system maintenance. Palihug balik unya.", startAtMs: now, endsAtMs: now + mins * 60000, updatedAtMs: now };
+        }
+        try { await set(ref(rtdb, "e_hatud/maintenance"), payload); showToast("Maintenance " + (payload.enabled ? "ON" : "OFF"), "success"); }
+        catch (e) { showToast("Failed: " + (e.message || e), "error"); }
+      };
+      fb.onclick = () => {
+        const ov = document.createElement("div");
+        ov.style.cssText = "position:fixed;inset:0;z-index:80;background:rgba(15,23,42,.6);display:flex;align-items:center;justify-content:center;padding:12px";
+        const card = document.createElement("div");
+        card.style.cssText = "background:#fff;border-radius:16px;max-width:520px;width:100%;max-height:80vh;overflow:auto;padding:14px;font:12px sans-serif";
+        const items = Object.entries(window.__fb || {}).sort((x, y) => (y[1].createdAtMs || 0) - (x[1].createdAtMs || 0));
+        if (!items.length) card.textContent = "No feedback yet.";
+        items.forEach(([id, f]) => {
+          const row = document.createElement("div");
+          row.style.cssText = "border:1px solid #e2e8f0;border-radius:10px;padding:8px;margin-bottom:6px;" + (f.status === "unread" ? "background:#fffbeb" : "");
+          const h = document.createElement("b"); h.textContent = (f.type || "Feedback") + " • " + (f.senderName || "") + " • " + (f.contact || "");
+          const p = document.createElement("div"); p.style.whiteSpace = "pre-wrap"; p.textContent = f.message || "";
+          row.append(h, p);
+          if (f.status === "unread") { const m = document.createElement("button"); m.textContent = "Mark read"; m.style.cssText = "margin-top:4px;font-weight:700;color:#059669;cursor:pointer"; m.onclick = async () => { try { await update(ref(rtdb, "e_hatud/feedbacks/" + id), { status: "read" }); m.remove(); } catch (e) {} }; row.appendChild(m); }
+          card.appendChild(row);
+        });
+        ov.appendChild(card); ov.onclick = (e) => { if (e.target === ov) ov.remove(); };
+        document.body.appendChild(ov);
+      };
+      setInterval(() => { box.style.display = isAdminLoggedIn ? "flex" : "none"; }, 1000);
+    })();
   </script>
 </body>
 </html>
