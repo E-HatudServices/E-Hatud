@@ -707,7 +707,7 @@
     import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
     import { getAnalytics } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-analytics.js";
     import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
-    import { getDatabase, ref, set, update, onValue, runTransaction } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-database.js";
+    import { getDatabase, ref, set, update, onValue, runTransaction, onDisconnect } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-database.js";
 
     const firebaseConfig = {
       apiKey: "AIzaSyBNg991PhH-IugnTPbTUS6aBX2az60bLuE",
@@ -1383,10 +1383,14 @@
 
       if (isFirebaseLive && currentUser && rtdb) {
         try {
-          await set(ref(rtdb, `e_hatud/riders/${currentRiderAccount.id}`), presencePayload);
+          const presRef = ref(rtdb, `e_hatud/riders/${presencePayload.id}`);
+          await set(presRef, presencePayload);
+          onDisconnect(presRef).update({ isOnline: false, online: false, status: "offline" });
         } catch (e) {}
       }
     }
+
+    setInterval(() => { if (currentRiderAccount) syncRiderPresence(true); }, 30000);
 
     function setRiderSyncBadge(text, state = "connecting") {
       const el = document.getElementById("rider-live-badge");
@@ -1426,26 +1430,19 @@
       }
     }
 
-    async function saveAccounts(list) {
-      try {
-        localStorage.setItem(STORAGE_KEY_ACCOUNTS, JSON.stringify(list));
-      } catch (e) {}
-      if (realtimeChannel) {
-        realtimeChannel.postMessage({ type: "ACCOUNTS_UPDATED", at: Date.now() });
-      }
-      if (isFirebaseLive && currentUser && rtdb) {
-        const updates = {};
-        for (const acc of list) {
-          if (acc && acc.id) {
-            updates[`e_hatud/accounts/${acc.id}`] = acc;
-          }
-        }
-        if (Object.keys(updates).length > 0) {
-          try {
-            await update(ref(rtdb), updates);
-          } catch (e) {}
-        }
-      }
+    async function saveAccounts(list, onlyId = (currentRiderAccount && currentRiderAccount.id) || null, includeApproval = false) {
+      try { localStorage.setItem(STORAGE_KEY_ACCOUNTS, JSON.stringify(list)); } catch (e) {}
+      if (realtimeChannel) realtimeChannel.postMessage({ type: "ACCOUNTS_UPDATED", at: Date.now() });
+      if (!onlyId || !(isFirebaseLive && currentUser && rtdb)) return;
+      const acc = (list || []).find((a) => a && a.id === onlyId);
+      if (!acc) return;
+      const updates = {};
+      Object.entries(acc).forEach(([k, v]) => {
+        if (v === undefined || k === "password_") return;
+        if (!includeApproval && (k === "approvalStatus" || k === "suspended" || k === "accountStatus" || k === "suspendedAtMs")) return;
+        updates[`e_hatud/accounts/${onlyId}/${k}`] = v;
+      });
+      try { await update(ref(rtdb), updates); } catch (e) {}
     }
 
     function refreshRiderAccountFromStorage() {
@@ -1547,7 +1544,7 @@
         createdAtMs: Date.now()
       };
       accounts.push(newAcc);
-      saveAccounts(accounts);
+      saveAccounts(accounts, newAcc.id, true);
 
       Object.keys(regPhotos).forEach((k) => {
         regPhotos[k] = "";
@@ -1821,9 +1818,10 @@
     }
 
     function computeExactMeter(booking) {
-      const baseFare = Math.max(0, Number(fareConfig.baseFare ?? DEFAULT_FARE_CONFIG.baseFare));
-      const ratePerKm = Math.max(0, Number(fareConfig.ratePerKm ?? DEFAULT_FARE_CONFIG.ratePerKm));
-      const timeRatePerMin = Math.max(0, Number(fareConfig.timeRatePerMin ?? DEFAULT_FARE_CONFIG.timeRatePerMin));
+      const cfg = booking.rateSnapshot || fareConfig;
+      const baseFare = Math.max(0, Number(cfg.baseFare ?? DEFAULT_FARE_CONFIG.baseFare));
+      const ratePerKm = Math.max(0, Number(cfg.ratePerKm ?? DEFAULT_FARE_CONFIG.ratePerKm));
+      const timeRatePerMin = Math.max(0, Number(cfg.timeRatePerMin ?? DEFAULT_FARE_CONFIG.timeRatePerMin));
 
       const mDist = Math.max(0, Number(booking.meterDistanceKm || 0));
       const elapsedMs = getActiveElapsedMs(booking);
@@ -2030,35 +2028,42 @@
       );
     };
 
+    let meterDistKm = 0, meterLastCoords = null, meterLastBookingId = null, lastMeterPushMs = 0;
     async function updateActiveRiderPosition(newCoords, accuracyMeters = null) {
       const active = getMyActiveBooking();
-      if (!active) return;
-
-      let addedKm = 0;
-      const isAccurate = accuracyMeters == null || accuracyMeters <= 60;
-      if (!active.meterPaused && isAccurate && active.meterStartedAtMs && active.riderCoords) {
-        const deltaKm = computeHaversineKm(active.riderCoords.lat, active.riderCoords.lng, newCoords.lat, newCoords.lng);
-        if (deltaKm >= 0.015 && deltaKm < 3) addedKm = deltaKm;
+      if (!active) { meterLastCoords = null; meterLastBookingId = null; return; }
+      if (meterLastBookingId !== active.id) {
+        meterLastBookingId = active.id;
+        meterLastCoords = null;
+        meterDistKm = Number(active.meterDistanceKm || 0);
       }
-
-      const nextMeterDist = Number(((active.meterDistanceKm || 0) + addedKm).toFixed(3));
-      const nextMeterCalc = computeExactMeter({ ...active, meterDistanceKm: nextMeterDist });
-
-      await patchBooking(active.id, {
+      const accurate = accuracyMeters == null || accuracyMeters <= 60;
+      if (!active.meterStartedAtMs || active.meterPaused || !meterLastCoords) {
+        meterLastCoords = { lat: newCoords.lat, lng: newCoords.lng };
+      } else if (accurate) {
+        const d = computeHaversineKm(meterLastCoords.lat, meterLastCoords.lng, newCoords.lat, newCoords.lng);
+        if (d >= 3) {
+          meterLastCoords = { lat: newCoords.lat, lng: newCoords.lng };
+        } else if (d >= 0.008) {
+          meterDistKm += d;
+          meterLastCoords = { lat: newCoords.lat, lng: newCoords.lng };
+        }
+      }
+      const calc = computeExactMeter({ ...active, meterDistanceKm: meterDistKm });
+      const patch = {
         riderCoords: newCoords,
-        meterDistanceKm: nextMeterDist,
-        meterTimeCharge: nextMeterCalc.timeCharge,
-        meterFare: nextMeterCalc.total
-      }, { rerender: false });
-
-      if (active.meterStartedAtMs) {
-        updateActiveMeterTextOnly({
-          ...active,
-          meterDistanceKm: nextMeterDist,
-          meterTimeCharge: nextMeterCalc.timeCharge,
-          meterFare: nextMeterCalc.total
-        });
+        meterDistanceKm: Number(meterDistKm.toFixed(3)),
+        meterTimeCharge: calc.timeCharge,
+        meterFare: calc.total
+      };
+      const now = Date.now();
+      if (now - lastMeterPushMs >= 4000) {
+        lastMeterPushMs = now;
+        await patchBooking(active.id, patch, { rerender: false });
+      } else {
+        Object.assign(active, patch);
       }
+      if (active.meterStartedAtMs) updateActiveMeterTextOnly({ ...active, ...patch });
     }
 
     function updateActiveMeterTextOnly(booking) {
@@ -2186,6 +2191,7 @@
         meterDistanceKm: 0,
         meterTimeCharge: 0,
         meterFare: fareConfig.baseFare,
+        rateSnapshot: { baseFare: fareConfig.baseFare, ratePerKm: fareConfig.ratePerKm, timeRatePerMin: fareConfig.timeRatePerMin },
         updatedAtMs: Date.now()
       };
 
@@ -2202,7 +2208,7 @@
               ...acceptanceUpdates
             };
           });
-          if (!txResult.committed) {
+          if (!txResult.committed || !txResult.snapshot.val() || txResult.snapshot.val().riderId !== currentRiderAccount.id) {
             showToast("This booking was already accepted or cancelled by another user.", "warning");
             return;
           }
@@ -2234,6 +2240,7 @@
         showToast("Meter is already active!", "info");
         return;
       }
+      meterDistKm = 0; meterLastCoords = riderCoords ? { ...riderCoords } : null; meterLastBookingId = active.id;
       const now = Date.now();
       await patchBooking(active.id, {
         meterStartedAtMs: now,
@@ -2286,11 +2293,25 @@
       }
     };
 
+    async function guardActive(id) {
+      if (!(isFirebaseLive && currentUser && rtdb)) return true;
+      try {
+        const res = await runTransaction(ref(rtdb, `e_hatud/bookings/${id}`), (d) => {
+          if (!d) return d;
+          if (d.status !== "accepted" || d.riderId !== currentRiderAccount.id) return undefined;
+          return d;
+        });
+        if (!res.committed) { showToast("Trip is no longer active (cancelled or changed).", "warning"); return false; }
+      } catch (e) {}
+      return true;
+    }
+
     window.cancelRideAsRider = async function () {
       const active = getMyActiveBooking();
       if (!active) return;
       const ok = await askConfirm("Cancel Trip?", `Cancel ${active.serviceType === "sugo" ? "sugo" : "ride"} for ${active.passengerName || "customer"}?`);
       if (!ok) return;
+      if (!(await guardActive(active.id))) return;
       await patchBooking(active.id, {
         status: "cancelled",
         meterPaused: false,
@@ -2312,6 +2333,7 @@
       const finalAmount = active.meterStartedAtMs ? calc.total : (active.estimateFare ?? active.fare ?? calc.total);
       const ok = await askConfirm("Complete Trip?", `Confirm completion with fare of ₱${finalAmount}?`);
       if (!ok) return;
+      if (!(await guardActive(active.id))) return;
 
       const saved = await patchBooking(active.id, {
         status: "completed",
@@ -2737,8 +2759,8 @@
                 <span class="text-xs text-slate-500">${escapeHtml(b.passengerPhone || "No phone")}</span>
               </div>
               <div class="text-right">
-                <span class="text-base font-extrabold text-emerald-700">₱${estFare}</span>
-                <span class="block text-[10px] font-semibold text-slate-400">${b.distanceKm || 1} km</span>
+                <span class="text-base font-extrabold text-emerald-700">₱${Number(estFare) || 0}</span>
+                <span class="block text-[10px] font-semibold text-slate-400">${Number(b.distanceKm) || 1} km</span>
               </div>
             </div>
 
@@ -2768,7 +2790,7 @@
               </p>
             ` : ""}
 
-            <button type="button" onclick="acceptPendingBooking('${b.id}')" ${canAccept ? "" : "disabled"}
+            <button type="button" data-id="${escapeHtml(String(b.id))}" onclick="acceptPendingBooking(this.dataset.id)" ${canAccept ? "" : "disabled"}
               class="w-full min-h-[44px] px-4 rounded-xl ${canAccept ? "bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm" : "bg-slate-200 text-slate-400 cursor-not-allowed"} font-extrabold text-xs flex items-center justify-center gap-2 transition">
               <i class="fa-solid fa-check"></i>
               <span>${!isRiderGpsReady() ? "Turn On GPS to Accept" : (!eligibility.eligible ? "Area Mismatch" : "Accept")}</span>
@@ -2776,6 +2798,12 @@
           </div>
         `;
       }).join("");
+    }
+
+    function applyCloudBookings(list) {
+      allBookings = (list || []).map((b) => ({ ...b, id: String(b.id) }));
+      try { localStorage.setItem(STORAGE_KEY_BOOKINGS, JSON.stringify(allBookings)); } catch (e) {}
+      renderRiderView();
     }
 
     function mergeBookings(incomingList) {
@@ -2916,9 +2944,9 @@
             if (snap.exists()) {
               const raw = snap.val() || {};
               const list = Object.entries(raw).map(([key, val]) => ({ id: key, ...val }));
-              mergeBookings(list);
+              applyCloudBookings(list);
             } else {
-              mergeBookings([]);
+              applyCloudBookings([]);
             }
           }, () => setRiderSyncBadge("Local Mode", "local"));
 
