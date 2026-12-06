@@ -1443,7 +1443,7 @@
           try { localStorage.setItem(STORAGE_KEY_ACCOUNTS, JSON.stringify(list)); } catch (e) {}
           renderAdminView();
         };
-        onValue(ref(rtdb, "e_hatud/accounts"), (s) => { cloudAccounts = s.val() || {}; rebuildAccounts(); }, () => {});
+        onValue(ref(rtdb, "e_hatud/accounts"), (s) => { cloudAccounts = s.val() || {}; rebuildAccounts(); }, (err) => { showToast("Cannot read accounts: " + (err.code || err.message), "error"); });
         onValue(ref(rtdb, "e_hatud/riders"), (s) => { presence = s.val() || {}; rebuildAccounts(); }, () => {});
         setInterval(rebuildAccounts, 30000);
         onValue(ref(rtdb, "e_hatud/feedbacks"), (s) => { window.__fb = s.val() || {}; if (window.__fbBadge) window.__fbBadge(); }, () => {});
@@ -1913,6 +1913,7 @@
       box.style.cssText = "position:fixed;right:10px;bottom:10px;z-index:60;display:none;flex-direction:column;gap:6px;align-items:flex-end";
       const mk = (id) => { const b = document.createElement("button"); b.id = id; b.type = "button"; b.style.cssText = "padding:8px 12px;border-radius:12px;font:700 11px sans-serif;color:#fff;background:#0f172a;box-shadow:0 2px 8px rgba(0,0,0,.25);cursor:pointer"; box.appendChild(b); return b; };
       const mt = mk("x-mt"), fb = mk("x-fb");
+      const who = document.createElement("div"); who.style.cssText = "font:600 9px monospace;background:#fff;border:1px solid #e2e8f0;border-radius:8px;padding:4px 6px;max-width:260px;word-break:break-all;color:#334155"; box.appendChild(who);
       document.body.appendChild(box);
       const mtOn = () => Boolean(window.__mt && window.__mt.enabled);
       window.__mtBadge = () => { mt.textContent = "Maintenance: " + (mtOn() ? "ON (tap to turn OFF)" : "OFF (tap to turn ON)"); mt.style.background = mtOn() ? "#dc2626" : "#0f172a"; };
@@ -1952,7 +1953,7 @@
         ov.appendChild(card); ov.onclick = (e) => { if (e.target === ov) ov.remove(); };
         document.body.appendChild(ov);
       };
-      setInterval(() => { box.style.display = isAdminLoggedIn ? "flex" : "none"; }, 1000);
+      setInterval(() => { box.style.display = isAdminLoggedIn ? "flex" : "none"; who.textContent = currentUser ? ("Signed in: " + (currentUser.email || "ANONYMOUS") + " | UID: " + currentUser.uid) : "Not signed in"; }, 1000);
     })();
   </script>
 </body>
