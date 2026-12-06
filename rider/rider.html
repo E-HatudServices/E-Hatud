@@ -1442,7 +1442,8 @@
         if (!includeApproval && (k === "approvalStatus" || k === "suspended" || k === "accountStatus" || k === "suspendedAtMs")) return;
         updates[`e_hatud/accounts/${onlyId}/${k}`] = v;
       });
-      try { await update(ref(rtdb), updates); } catch (e) {}
+      try { await update(ref(rtdb), updates); return true; }
+      catch (e) { console.error("saveAccounts failed", e); showToast("Cloud save failed: " + (e.code || e.message || e), "error"); return false; }
     }
 
     function refreshRiderAccountFromStorage() {
