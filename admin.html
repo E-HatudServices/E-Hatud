@@ -2019,6 +2019,12 @@
       };
       setInterval(() => { box.style.display = isAdminLoggedIn ? "flex" : "none"; who.textContent = (currentUser ? ("Signed in: " + (currentUser.email || "ANONYMOUS") + " | UID: " + currentUser.uid) : "Not signed in") + " | Cloud accounts: " + allAccounts.length + " (riders: " + allAccounts.filter((x) => x.role === "rider").length + ")"; }, 1000);
     })();
-  </script>
+ })();
+  if ('serviceWorker' in navigator) {
+    window.addEventListener('load', () => {
+      navigator.serviceWorker.register('./sw.js', { scope: './' }).catch(() => {});
+    });
+  }
+</script>
 </body>
 </html>
