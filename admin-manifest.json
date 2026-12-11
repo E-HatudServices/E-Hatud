@@ -4,7 +4,7 @@
   "short_name": "E-Hatud Admin",
   "description": "E-Hatud Admin Console for monitoring rides, sugo, riders, accounts, and bookings across Alubijid, Laguindingan, El Salvador City, and Opol.",
   "start_url": "./admin.html",
-  "scope": "./admin.html",
+  "scope": "./",
   "display": "standalone",
   "background_color": "#f1f5f9",
   "theme_color": "#0f172a",
