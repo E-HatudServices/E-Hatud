@@ -8,7 +8,7 @@
   <meta name="theme-color" content="#0f172a" />
   <link rel="icon" type="image/png" sizes="192x192" href="./admin-icon-192.png" />
   <link rel="icon" type="image/png" sizes="512x512" href="./admin-icon-512.png" />
-  <link rel="apple-touch-icon" sizes="192x192" href="./admin-icon-192.png" />
+  <link rel="apple-touch-icon" sizes="180x180" href="./admin-apple-180.png" />
 
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -787,6 +787,12 @@
         try {
           await set(ref(rtdb, "e_hatud/appRelease"), payload);
         } catch (e) {}
+        // Trigger the "Update Available" button in Customer/Rider apps (ehatud-core.js watches app_version)
+        try {
+          await runTransaction(ref(rtdb, "e_hatud/app_version"), (v) => (Number(v) || 0) + 1);
+        } catch (e) {
+          showToast("Could not bump app_version: " + (e.code || e.message || e), "error");
+        }
       }
 
       if (inputEl) inputEl.dataset.userEdited = "";
@@ -1065,6 +1071,7 @@
         });
       }
 
+      let cloudDeleteFailed = false;
       if (isFirebaseLive && rtdb) {
         try {
           if (!isOrphan) {
@@ -1076,8 +1083,10 @@
           }
         } catch (e) {
           showToast("Cloud delete failed: " + (e.code || e.message || e), "error");
+          cloudDeleteFailed = true;
         }
       }
+      if (cloudDeleteFailed) { renderAdminView(); return; }
 
       allAccounts = allAccounts.filter((a) => String(a.id) !== targetId);
       renderAdminView();
@@ -1139,6 +1148,7 @@
       renderAccountsTab();
     }
 
+    window.renderBookingsTab = renderBookingsTab; // used by oninput on the search box (module scope is not global)
     function renderBookingsTab() {
       const listEl = document.getElementById("admin-bookings-list");
       const searchQ = String(document.getElementById("booking-search-input")?.value || "").trim().toLowerCase();
