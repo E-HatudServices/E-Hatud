@@ -164,6 +164,31 @@
       </div>
 
       <div class="p-4 overflow-y-auto space-y-4">
+        <!-- Status & Info (moved out of the header; same IDs, still updated live) -->
+        <div id="rider-status-info" class="eh-status-info rounded-2xl bg-white border border-slate-200/80 p-3.5 space-y-2.5">
+          <span class="text-[10px] font-extrabold uppercase tracking-wider text-slate-500 flex items-center gap-1.5"><i class="fa-solid fa-circle-info text-emerald-600"></i>Status &amp; Info</span>
+          <div class="flex items-center justify-between gap-2 text-xs">
+            <span class="text-slate-600 font-medium">Role</span>
+            <span class="eh-role-pill text-[10px] font-bold px-1.5 py-0.5 rounded-md bg-emerald-600 text-white shrink-0">RIDER</span>
+          </div>
+          <div class="flex items-center justify-between gap-2 text-xs">
+            <span class="text-slate-600 font-medium">Duty</span>
+            <span id="rider-duty-badge"
+              class="hidden min-h-[34px] px-3 rounded-full bg-emerald-600 text-white text-[11px] font-extrabold inline-flex items-center gap-1.5 shadow-xs select-none">
+              <span id="duty-dot" class="w-2 h-2 rounded-full bg-white animate-pulse"></span>
+              <span id="duty-label">ONLINE</span>
+            </span>
+          </div>
+          <div class="flex items-center justify-between gap-2 text-xs">
+            <span class="text-slate-600 font-medium">Live sync</span>
+            <span id="rider-live-badge" class="text-[10px] font-bold px-1.5 py-0.5 rounded-md bg-slate-100 text-slate-500 border border-slate-200 shrink-0">Connecting...</span>
+          </div>
+          <div class="flex items-center justify-between gap-2 text-xs">
+            <span class="text-slate-600 font-medium">App version</span>
+            <span id="rider-header-version" class="text-[10px] font-extrabold px-1.5 py-0.5 rounded-md bg-emerald-500/15 text-emerald-700 border border-emerald-500/30 shrink-0">v1.0.1</span>
+          </div>
+        </div>
+
         <div class="rounded-2xl bg-slate-50 border border-slate-200/80 p-3.5 space-y-3.5">
           <div class="flex items-start justify-between gap-2.5">
             <div class="flex items-center gap-3 min-w-0">
@@ -308,33 +333,23 @@
   <!-- Main Rider Container -->
   <div class="w-full max-w-[480px] min-h-screen bg-slate-50 shadow-xl border-x border-slate-200/80 flex flex-col">
 
-    <!-- Minimalist Brand + Duty Header -->
+    <!-- Clean Brand Header: brand on the left, sound + settings on the right.
+         Role, duty, live-sync and version badges live in Settings > Status & Info. -->
     <header class="eh-header sticky top-0 z-30 bg-white/95 backdrop-blur-md border-b border-slate-200/80 px-4 py-3">
       <div class="flex items-center justify-between gap-3">
         <div class="flex items-center gap-2.5 min-w-0">
           <div class="eh-brand-mark w-10 h-10 rounded-xl bg-emerald-600 text-white flex items-center justify-center shadow-sm shadow-emerald-600/20 shrink-0">
             <i class="fa-solid fa-helmet-safety text-lg"></i>
           </div>
-          <div class="min-w-0">
-            <div class="eh-title-row flex items-center gap-1.5 min-w-0">
-              <h1 class="font-extrabold text-base tracking-tight text-slate-900 shrink-0">E-Hatud</h1>
-              <span class="eh-role-pill text-[10px] font-bold px-1.5 py-0.5 rounded-md bg-emerald-600 text-white shrink-0">RIDER</span>
-            </div>
-            <div class="eh-status-row flex items-center gap-1 flex-wrap">
-              <span id="rider-live-badge" class="text-[10px] font-bold px-1.5 py-0.5 rounded-md bg-slate-100 text-slate-500 border border-slate-200 shrink-0">Connecting...</span>
-              <span id="rider-header-version" class="text-[10px] font-extrabold px-1.5 py-0.5 rounded-md bg-emerald-500/15 text-emerald-700 border border-emerald-500/30 shrink-0">v1.0.1</span>
-            </div>
-          </div>
+          <h1 class="font-extrabold text-base tracking-tight text-slate-900 truncate">E-Hatud</h1>
         </div>
 
-        <div class="flex items-center gap-1.5 shrink-0">
-          <span id="rider-duty-badge"
-            class="hidden min-h-[34px] px-3 rounded-full bg-emerald-600 text-white text-[11px] font-extrabold inline-flex items-center gap-1.5 shadow-xs select-none">
-            <span id="duty-dot" class="w-2 h-2 rounded-full bg-white animate-pulse"></span>
-            <span id="duty-label">ONLINE</span>
-          </span>
-
-          <button type="button" id="btn-open-rider-settings" onclick="playTapSound(); openRiderSettingsModal()" title="Rider Details, Approval & History"
+        <div class="eh-header-actions flex items-center gap-1.5 shrink-0">
+          <button type="button" id="btn-rider-sound-toggle" data-eh-voice-toggle onclick="EHatud.voice.toggle()" title="Meter voice alerts on/off" aria-label="Mute voice alerts"
+            class="w-9 h-9 rounded-full bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-emerald-700 flex items-center justify-center transition">
+            <i class="fa-solid fa-volume-high text-sm"></i>
+          </button>
+          <button type="button" id="btn-open-rider-settings" onclick="playTapSound(); openRiderSettingsModal()" title="Rider Details, Status & History" aria-label="Settings"
             class="hidden w-9 h-9 rounded-full bg-slate-100 hover:bg-slate-200 border border-slate-200 text-slate-700 flex items-center justify-center transition">
             <i class="fa-solid fa-gear text-sm"></i>
           </button>
@@ -620,6 +635,7 @@
               <span class="text-[10px] font-extrabold uppercase px-2 py-0.5 rounded bg-emerald-600 text-white">SUGO</span>
             </div>
             <p id="rider-active-sugo-store" class="text-xs font-extrabold text-emerald-900 hidden"></p>
+            <p id="rider-active-sugo-pickup" class="text-xs text-slate-800 hidden"></p>
             <p id="rider-active-sugo-message" class="text-xs font-bold text-slate-900 whitespace-pre-line leading-relaxed">---</p>
             <div id="rider-sugo-itemcost-box" class="pt-2.5 mt-1.5 border-t border-emerald-200/80 space-y-1.5">
               <label for="rider-sugo-itemcost-input" class="text-[11px] font-extrabold text-emerald-900 block">Item cost paid at store (separate from delivery fare)</label>
@@ -678,20 +694,20 @@
           </div>
 
           <div class="space-y-2 pt-1">
-            <button type="button" id="btn-rider-pickup" onclick="playTapSound(); startPickupMeter()"
+            <button type="button" id="btn-rider-pickup" data-trip-action onclick="playTapSound(); startPickupMeter()"
               class="w-full min-h-[44px] px-4 rounded-xl bg-amber-500 hover:bg-amber-600 text-white font-extrabold text-xs shadow-sm flex items-center justify-center gap-2 transition">
               <i class="fa-solid fa-play"></i>
               <span id="btn-rider-pickup-label">Pick Up Passenger (Start Meter)</span>
             </button>
 
             <div class="eh-rider-actions grid grid-cols-2 gap-2.5">
-              <button type="button" onclick="playTapSound(); cancelRideAsRider()"
+              <button type="button" data-trip-action onclick="playTapSound(); cancelRideAsRider()"
                 class="min-h-[44px] px-3 rounded-xl bg-slate-100 hover:bg-slate-200 border border-slate-300 text-slate-700 font-bold text-xs flex items-center justify-center gap-1.5 transition">
                 <i class="fa-solid fa-ban"></i>
                 <span>Cancel</span>
               </button>
 
-              <button type="button" onclick="playTapSound(); completeActiveRide()"
+              <button type="button" data-trip-action onclick="playTapSound(); completeActiveRide()"
                 class="min-h-[44px] px-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-xs shadow-sm flex items-center justify-center gap-1.5 transition">
                 <i class="fa-solid fa-flag-checkered"></i>
                 <span id="btn-rider-complete-label">Complete Trip</span>
@@ -699,7 +715,7 @@
             </div>
 
             <div id="rider-emergency-meter-box" class="hidden pt-2 mt-1 border-t border-slate-200/80">
-              <button type="button" id="btn-rider-pause-meter" onclick="playTapSound(); togglePauseMeter()"
+              <button type="button" id="btn-rider-pause-meter" data-trip-action onclick="playTapSound(); togglePauseMeter()"
                 class="w-full min-h-[36px] px-3 rounded-xl bg-red-50 hover:bg-red-100 border border-red-300 text-red-700 font-bold text-xs flex items-center justify-center gap-1.5 transition">
                 <i id="btn-rider-pause-icon" class="fa-solid fa-pause"></i>
                 <span id="btn-rider-pause-label">Pause Meter</span>
@@ -738,7 +754,7 @@
     import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
     import { getAnalytics } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-analytics.js";
     import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
-    import { getDatabase, ref, set, update, get, onValue, runTransaction, onDisconnect, serverTimestamp, query, orderByChild, equalTo, limitToLast } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-database.js";
+    import { getDatabase, ref, set, update, get, onValue, runTransaction, onDisconnect, query, orderByChild, equalTo, limitToLast } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-database.js";
 
     const firebaseConfig = {
       apiKey: "AIzaSyBNg991PhH-IugnTPbTUS6aBX2az60bLuE",
@@ -1377,8 +1393,55 @@
       return gpsPermissionState;
     }
 
+    // ---- Permanent admin deletion ----
+    // Admin deletes write a tombstone at e_hatud/deleted_accounts/<id>. A deleted rider is logged
+    // out on every device and is never re-uploaded from this phone's cache or presence: no
+    // presence writes, no ensureAccountInCloud, no login from the local list. A brand-new
+    // registration (createdAtMs after the deletion) is a new account and is not affected.
+    let riderAccountDeleted = false;
+    function isTombstoneFor(tomb, rec) {
+      if (!tomb || typeof tomb !== "object") return false;
+      return !(Number(rec && rec.createdAtMs) > Number(tomb.deletedAtMs || 0));
+    }
+    async function fetchRiderTombstone(id) {
+      if (!(isFirebaseLive && rtdb && currentUser && id)) return { ok: false, tomb: null };
+      try {
+        const snap = await withTimeout(get(ref(rtdb, `e_hatud/deleted_accounts/${id}`)), 6000);
+        return { ok: true, tomb: snap.exists() ? snap.val() : null };
+      } catch (e) {
+        return { ok: false, tomb: null };
+      }
+    }
+    async function purgeDeletedRiderAccount(acc, message) {
+      if (!acc) return;
+      const id = String(acc.id);
+      riderAccountDeleted = true;
+      try {
+        localStorage.setItem(STORAGE_KEY_ACCOUNTS, JSON.stringify(loadAccounts().filter((a) => !(a && (String(a.id) === id || (a.phone && normalizePhone(a.phone) === normalizePhone(acc.phone)))))));
+        const synced = getSyncedIds().filter((x) => x !== id);
+        localStorage.setItem("e_hatud_rider_cloud_synced_v1", JSON.stringify(synced));
+        localStorage.removeItem(STORAGE_KEY_RIDER_SESSION);
+        localStorage.removeItem(STORAGE_KEY_PENDING_PATCHES);
+      } catch (e) {}
+      if (isFirebaseLive && rtdb) {
+        // Disarm presence onDisconnect writes so the server never re-creates the presence row.
+        try { await onDisconnect(ref(rtdb, `e_hatud/riders/${id}`)).cancel(); } catch (e) {}
+        try { await onDisconnect(ref(rtdb, `e_hatud/online_riders/${id}`)).cancel(); } catch (e) {}
+      }
+      riderOnline = false;
+      riderCoords = null;
+      lastGpsFixMs = 0;
+      stopContinuousRiderGPSWatch();
+      setRiderGpsActiveForSession(false);
+      destroyRiderMap();
+      currentRiderAccount = null;
+      attachRiderBookingListeners();
+      syncRiderAuthGateUI();
+      showToast(message || "This rider account was deleted by the admin.", "error");
+    }
+
     async function syncRiderPresence(force = false) {
-      if (!currentRiderAccount) return;
+      if (!currentRiderAccount || riderAccountDeleted) return;
       const now = EHatud.now();
       const effectiveOnline = Boolean(riderOnline && isRiderApproved() && isRiderGpsReady() && !isMaintenanceActiveForRider());
       // Throttle routine refreshes, but push an online/offline transition immediately (e.g. the first
@@ -1447,13 +1510,19 @@
     }
     let ensureBusy = false;
     async function ensureAccountInCloud() {
-      if (ensureBusy || !(isFirebaseLive && currentUser && rtdb && currentRiderAccount)) return;
+      if (ensureBusy || riderAccountDeleted || !(isFirebaseLive && currentUser && rtdb && currentRiderAccount)) return;
       const id = currentRiderAccount.id;
       if (getSyncedIds().includes(id)) return;
       ensureBusy = true;
       try {
         const snap = await get(ref(rtdb, `e_hatud/rider_accounts/${id}`));
         if (!snap.exists()) {
+          const t = await fetchRiderTombstone(id);
+          if (!t.ok) return; // cannot confirm: never upload blindly
+          if (isTombstoneFor(t.tomb, currentRiderAccount)) {
+            await purgeDeletedRiderAccount(currentRiderAccount);
+            return;
+          }
           const acc = JSON.parse(JSON.stringify(currentRiderAccount));
           acc.approvalStatus = "pending";
           acc.suspended = false;
@@ -1464,8 +1533,9 @@
       } catch (e) {
         console.error("ensureAccountInCloud failed", e);
         showToast("Cloud upload failed: " + (e.code || e.message || e), "error");
+      } finally {
+        ensureBusy = false;
       }
-      ensureBusy = false;
     }
     setInterval(() => {
       if (currentRiderAccount) {
@@ -1703,6 +1773,19 @@
         return;
       }
 
+      if (isFirebaseLive && rtdb && currentUser) {
+        try {
+          const cloud = await withTimeout(get(ref(rtdb, `e_hatud/rider_accounts/${match.id}`)), 6000);
+          if (!cloud.exists()) {
+            const t = await fetchRiderTombstone(match.id);
+            if (t.ok && (isTombstoneFor(t.tomb, match) || getSyncedIds().includes(String(match.id)))) {
+              await purgeDeletedRiderAccount(match, "This rider account was deleted by the admin. Please register again.");
+              return;
+            }
+          }
+        } catch (e3) {} // offline: fall back to this device's copy
+      }
+
       const normalized = { ...match, approvalStatus: match.approvalStatus || "pending" };
       applyRiderSession(normalized, { autoOnline: true });
       if (normalized.approvalStatus === "approved") {
@@ -1728,7 +1811,7 @@
       currentRiderAccount = null;
       attachRiderBookingListeners(); // drop this rider's "my bookings" listener right away
       localStorage.removeItem(STORAGE_KEY_RIDER_SESSION);
-      if (prevRider && isFirebaseLive && currentUser && rtdb) {
+      if (prevRider && !riderAccountDeleted && isFirebaseLive && currentUser && rtdb) {
         const offlinePayload = {
           id: prevRider.id,
           riderId: prevRider.id,
@@ -1750,6 +1833,7 @@
     };
 
     function applyRiderSession(acc, options = { autoOnline: true }) {
+      riderAccountDeleted = false;
       currentRiderAccount = acc;
       refreshRiderAccountFromStorage();
       try {
@@ -1872,6 +1956,7 @@
     }
 
     function playTone(freq, durationSec, type = "triangle", gainPeak = 0.75, delaySec = 0) {
+      if (EHatud.voice.muted) return; // one sound toggle (header) covers tones and voice
       const ctx = getAudioContext();
       if (!ctx) return;
       try {
@@ -1900,189 +1985,150 @@
       }
     }
 
+    // New-booking alert is a chime only: spoken announcements are reserved for meter/trip events.
     function speakBookingAlert() {
-      const message = "New Booking Alert, Rider!";
-      let spoke = false;
-      try {
-        if ("speechSynthesis" in window && typeof SpeechSynthesisUtterance !== "undefined") {
-          window.speechSynthesis.cancel();
-          const utterance = new SpeechSynthesisUtterance(message);
-          utterance.lang = "en-US";
-          utterance.rate = 1.02;
-          utterance.pitch = 1.05;
-          utterance.volume = 1.0;
-
-          const voices = window.speechSynthesis.getVoices();
-          const preferredVoice =
-            voices.find((v) => /en-PH|en-US|en-GB|fil-PH/i.test(v.lang)) ||
-            voices.find((v) => /en/i.test(v.lang)) ||
-            null;
-          if (preferredVoice) {
-            utterance.voice = preferredVoice;
-          }
-
-          utterance.onerror = () => {
-            playTone(659.25, 0.14, "triangle", 0.85, 0);
-            playTone(880.0, 0.16, "triangle", 0.9, 0.14);
-            playTone(1174.66, 0.24, "sine", 0.95, 0.28);
-          };
-
-          window.speechSynthesis.speak(utterance);
-          spoke = true;
-        }
-      } catch (e) {
-        spoke = false;
-      }
-
-      if (!spoke) {
-        playTone(659.25, 0.14, "triangle", 0.85, 0);
-        playTone(880.0, 0.16, "triangle", 0.9, 0.14);
-        playTone(1174.66, 0.24, "sine", 0.95, 0.28);
-      }
+      playTone(659.25, 0.14, "triangle", 0.85, 0);
+      playTone(880.0, 0.16, "triangle", 0.9, 0.14);
+      playTone(1174.66, 0.24, "sine", 0.95, 0.28);
     }
 
-    // ---- Online-required meter ----
-    // .info/connected drives the lock: while this phone is offline the meter display freezes at
-    // the last confirmed heartbeat (the same instant the customer sees) and every trip mutation
-    // is refused, so nothing is queued offline and replayed later.
+    // ---- Continuous meter + offline queue ----
+    // The meter never pauses for a dead zone: time keeps running from meterSegmentStartedAtMs on
+    // the shared server-anchored clock, so the customer's screen keeps ticking the same value.
+    // While this phone is offline every trip write (GPS distance checkpoints, pause/resume, item
+    // cost, complete, cancel) is queued in localStorage (survives a reload) and applied locally;
+    // on reconnect each queued patch is replayed in a guarded transaction, so a trip that was
+    // cancelled meanwhile is never overwritten and both screens converge on the same fare.
     let riderConnected = null;
-    let offlineFrozenCutMs = 0;
-    let armedDisconnectFor = null;
-    let meterReconciling = false; // stays locked until the reconnect transaction has landed
+    const STORAGE_KEY_PENDING_PATCHES = "ehatud_rider_pending_patches_v1";
+    let flushingPending = null;
 
-    function riderMeterLocked() {
-      return Boolean(isFirebaseLive && (riderConnected === false || meterReconciling));
+    function isRiderOffline() {
+      return Boolean(isFirebaseLive && riderConnected !== true);
     }
 
-    function requireOnline(actionText) {
-      if (isFirebaseLive && (riderConnected !== true || meterReconciling)) {
-        showToast(`You're offline — the meter is locked. Reconnect to ${actionText}.`, "warning");
-        return false;
+    function loadPendingPatches() {
+      try {
+        const v = JSON.parse(localStorage.getItem(STORAGE_KEY_PENDING_PATCHES) || "{}");
+        return v && typeof v === "object" ? v : {};
+      } catch (e) {
+        return {};
       }
-      return true;
+    }
+
+    function savePendingPatches(all) {
+      try {
+        if (Object.keys(all).length) localStorage.setItem(STORAGE_KEY_PENDING_PATCHES, JSON.stringify(all));
+        else localStorage.removeItem(STORAGE_KEY_PENDING_PATCHES);
+      } catch (e) {}
+    }
+
+    function queueBookingPatch(id, updates) {
+      const all = loadPendingPatches();
+      const cur = all[id] || { patch: {}, queuedAtMs: EHatud.now(), riderId: currentRiderAccount ? currentRiderAccount.id : null };
+      cur.patch = { ...cur.patch, ...updates };
+      all[id] = cur;
+      savePendingPatches(all);
+    }
+
+    function pendingPatchFor(id) {
+      const p = loadPendingPatches()[String(id)];
+      return p && p.patch ? p.patch : null;
+    }
+
+    async function flushPendingPatches() {
+      if (flushingPending) return flushingPending;
+      flushingPending = (async () => {
+        const all = loadPendingPatches();
+        const ids = Object.keys(all);
+        if (!ids.length || !(isFirebaseLive && rtdb && currentUser) || riderConnected !== true) return;
+        for (const id of ids) {
+          const entry = all[id];
+          const me = entry.riderId || (currentRiderAccount && currentRiderAccount.id);
+          const patch = entry.patch || {};
+          let outcome = "applied";
+          try {
+            await runTransaction(ref(rtdb, `e_hatud/bookings/${id}`), (d) => {
+              if (!d) { outcome = "missing"; return undefined; }
+              if (d.riderId !== me) { outcome = "changed"; return undefined; }
+              if (d.status !== "accepted") {
+                outcome = patch.status && d.status === patch.status ? "already" : "changed";
+                return undefined;
+              }
+              outcome = "applied";
+              return { ...d, ...patch, updatedAtMs: EHatud.now() };
+            });
+          } catch (e) {
+            console.warn("Queued trip update not synced yet:", e);
+            continue; // keep it queued for the next reconnect
+          }
+          const left = loadPendingPatches();
+          if (left[id] && left[id].queuedAtMs === entry.queuedAtMs && JSON.stringify(left[id].patch) === JSON.stringify(patch)) delete left[id];
+          savePendingPatches(left);
+          if (outcome === "changed" || outcome === "missing") {
+            showToast("The customer or admin changed this trip while you were offline. Your offline updates were not applied.", "warning");
+          } else if (outcome === "applied" && patch.status) {
+            showToast(`Offline ${patch.status === "completed" ? "completion" : "cancellation"} synced.`, "success");
+          }
+        }
+      })().finally(() => { flushingPending = null; });
+      return flushingPending;
     }
 
     function getActiveElapsedMs(booking) {
-      return EHatud.meter.elapsedMs(booking, { offline: riderMeterLocked(), offlineSinceMs: offlineFrozenCutMs });
+      return EHatud.meter.elapsedMs(booking);
     }
 
     function computeExactMeter(booking) {
-      const m = EHatud.meter.compute(booking, { fareConfig, offline: riderMeterLocked(), offlineSinceMs: offlineFrozenCutMs });
+      const m = EHatud.meter.compute(booking, { fareConfig });
       return { baseFare: m.baseFare, mDist: m.km, elapsedMs: m.elapsedMs, distanceCharge: m.distanceFee, timeCharge: m.waitingFee, total: m.total, meter: m };
-    }
-
-    // While the meter runs, ask the server to pause it the moment this connection drops.
-    async function armMeterOnDisconnect() {
-      if (!(isFirebaseLive && rtdb && currentUser && riderConnected === true)) return;
-      const a = getMyActiveBooking();
-      const want = a && a.meterStartedAtMs && !a.meterPaused && finalizingBookingId !== String(a.id) ? String(a.id) : null;
-      if (want === armedDisconnectFor) return;
-      const prev = armedDisconnectFor;
-      armedDisconnectFor = want;
-      try {
-        if (prev) await onDisconnect(ref(rtdb, `e_hatud/bookings/${prev}`)).cancel();
-        if (want) {
-          await onDisconnect(ref(rtdb, `e_hatud/bookings/${want}`)).update({
-            meterPaused: true,
-            meterPauseReason: "rider_offline",
-            meterPausedAtMs: serverTimestamp()
-          });
-        }
-      } catch (e) {
-        armedDisconnectFor = prev === want ? want : null;
-      }
-    }
-
-    // After a dead zone: remove the offline window from the meter (cut at the last heartbeat
-    // the customer also saw) and resume, in one transaction on the booking.
-    async function reconcileMeterAfterReconnect() {
-      const localCut = offlineFrozenCutMs;
-      offlineFrozenCutMs = 0;
-      const active = getMyActiveBooking();
-      if (!active || !active.meterStartedAtMs || !currentRiderAccount || !(isFirebaseLive && rtdb && currentUser)) return;
-      const me = currentRiderAccount.id;
-      try {
-        await runTransaction(ref(rtdb, `e_hatud/bookings/${active.id}`), (d) => {
-          if (!d || d.status !== "accepted" || d.riderId !== me || !d.meterStartedAtMs) return undefined;
-          const serverPaused = d.meterPaused === true && d.meterPauseReason === "rider_offline";
-          if (d.meterPaused && !serverPaused) return undefined; // the rider's own pause stays as is
-          const serverCut = serverPaused ? EHatud.meter.offlineCutMs(d) : 0;
-          const cut = localCut > 0 && serverCut > 0 ? Math.min(localCut, serverCut) : (localCut || serverCut);
-          if (!cut) return undefined;
-          const nowMs = EHatud.now();
-          const seg = Number(d.meterSegmentStartedAtMs || d.meterStartedAtMs || 0);
-          const acc = Math.max(0, Number(d.meterAccumulatedMs || 0)) + (seg > 0 ? Math.max(0, Math.min(cut, nowMs) - seg) : 0);
-          return {
-            ...d,
-            meterAccumulatedMs: acc,
-            meterSegmentStartedAtMs: nowMs,
-            meterHeartbeatAtMs: nowMs,
-            meterPaused: false,
-            meterPauseReason: null,
-            meterPausedAtMs: null,
-            meterOfflineMs: Math.max(0, Number(d.meterOfflineMs || 0)) + Math.max(0, nowMs - cut),
-            updatedAtMs: nowMs
-          };
-        });
-      } catch (e) {
-        console.warn("Meter reconcile failed:", e);
-      }
     }
 
     function handleRiderConnection(connected) {
       const was = riderConnected;
       riderConnected = connected;
       if (!connected) {
-        armedDisconnectFor = null; // the server runs (and forgets) onDisconnect ops when it notices
         if (was === true) {
           const a = getMyActiveBooking();
-          offlineFrozenCutMs = a && a.meterStartedAtMs && !a.meterPaused
-            ? (Number(a.meterHeartbeatAtMs || 0) || EHatud.now())
-            : 0;
-          setRiderSyncBadge("Offline • Meter Locked", "offline");
-          showToast("Connection lost. Meter locked until you're back online.", "warning");
+          setRiderSyncBadge(a && a.meterStartedAtMs ? "Offline • Meter Running" : "Offline", "offline");
+          showToast(a && a.meterStartedAtMs
+            ? "Connection lost. The meter keeps running; your updates will sync when you're back online."
+            : "Connection lost. Reconnecting...", "warning");
+        } else {
+          setRiderSyncBadge("Connecting...", "connecting");
         }
-        if (was !== true) setRiderSyncBadge("Connecting...", "connecting");
         renderRiderView();
         return;
       }
       setRiderSyncBadge("RTDB Live", "live");
-      if (was === false) meterReconciling = true;
-      reconcileMeterAfterReconnect().finally(() => {
-        meterReconciling = false;
-        armMeterOnDisconnect();
+      flushPendingPatches().finally(() => {
+        rebuildRiderBookings();
         renderRiderView();
       });
-    }
-
-    // Exact road distance (no minimum) for the drop-off extension; null when routing is down.
-    async function fetchRoadKm(fromCoords, toCoords) {
-      try {
-        const url = `https://router.project-osrm.org/route/v1/driving/${fromCoords.lng},${fromCoords.lat};${toCoords.lng},${toCoords.lat}?overview=false`;
-        const resp = await fetch(url, { signal: AbortSignal.timeout(3500) });
-        if (!resp.ok) return null;
-        const data = await resp.json();
-        const r = data && data.routes && data.routes[0];
-        return r && Number.isFinite(r.distance) ? r.distance / 1000 : null;
-      } catch (e) {
-        return null;
-      }
     }
 
     window.saveSugoItemCost = async function () {
       const active = getMyActiveBooking();
       if (!active || active.serviceType !== "sugo") return;
-      if (!requireOnline("save the item cost")) return;
+      const btn = document.getElementById("btn-rider-save-itemcost");
+      if (btn && btn.disabled) return;
       const input = document.getElementById("rider-sugo-itemcost-input");
       const val = Math.round(Number(input && input.value));
-      if (!Number.isFinite(val) || val < 0 || val > 100000) {
+      if (!input || input.value === "" || !Number.isFinite(val) || val < 0 || val > 100000) {
         showToast("Enter the item cost from the store receipt (₱0 – ₱100,000).", "warning");
         return;
       }
-      const ok = await patchBooking(active.id, { itemCost: val, itemCostUpdatedAtMs: EHatud.now() });
-      if (ok) {
-        if (input) input.blur();
-        showToast(`Item cost ₱${val} saved. Customer sees it separately from the delivery fare.`, "success");
+      if (btn) btn.disabled = true;
+      try {
+        const ok = await patchBooking(active.id, { itemCost: val, itemCostUpdatedAtMs: EHatud.now() });
+        if (ok) {
+          input.blur();
+          showToast(isRiderOffline()
+            ? `Item cost ₱${val} saved offline. It syncs when you reconnect.`
+            : `Item cost ₱${val} saved. Customer sees it separately from the delivery fare.`, "success");
+        }
+      } finally {
+        if (btn) btn.disabled = false;
       }
     };
 
@@ -2134,41 +2180,10 @@
       }
     }
 
-    // Street map with building / shop / school / landmark names (OpenStreetMap) so pins can be
-    // checked against real places; Satellite stays one tap away. Falls back to CARTO Voyager if
-    // the street tiles fail to load.
+    // Satellite-only map (Esri imagery + road/place reference labels) with a debounced, cached
+    // POI / landmark label overlay at zoom >= 15 (see EHatud.map in ehatud-core.js).
     function addMapTileLayers(map) {
-      const street = L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
-        maxZoom: 19,
-        keepBuffer: 4,
-        attribution: "&copy; OpenStreetMap contributors"
-      });
-      const fallback = L.tileLayer("https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png", {
-        maxZoom: 19,
-        subdomains: "abcd",
-        attribution: "&copy; OpenStreetMap &copy; CARTO"
-      });
-      const satellite = L.layerGroup([
-        L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}", {
-          maxZoom: 19,
-          keepBuffer: 4,
-          attribution: "Tiles &copy; Esri"
-        }),
-        L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}", {
-          maxZoom: 19,
-          opacity: 0.85
-        })
-      ]);
-      let streetErrors = 0;
-      street.on("tileerror", () => {
-        streetErrors += 1;
-        if (streetErrors === 4 && map.hasLayer(street)) {
-          map.removeLayer(street);
-          fallback.addTo(map);
-        }
-      });
-      street.addTo(map);
-      L.control.layers({ "Street": street, "Satellite": satellite }, null, { position: "topright", collapsed: true }).addTo(map);
+      return EHatud.map.addSatelliteLayers(map);
     }
 
     let lastGpsFixMs = 0;
@@ -2247,15 +2262,30 @@
       }
     }
 
+    // Pin filter: drops fixes worse than 80 m accuracy and jumps faster than 150 m/s so the
+    // rider pin, presence and customer map stay smooth. The very first fix is always taken, and a
+    // poor fix is taken when no good one arrived for 60s (so GPS never goes silent indoors).
+    const riderPinFilter = EHatud.gps.filter({ acceptFirstPoor: true });
     function applyRiderGpsSample(pos, showNotice = false) {
+      if (!pos || !pos.coords) return;
       gpsPermissionState = "granted";
       if (hasActiveRiderSession()) setRiderGpsActiveForSession(true);
+      const sampleT = Number(pos.timestamp) || Date.now();
+      let res = riderPinFilter.sample(pos.coords.latitude, pos.coords.longitude, pos.coords.accuracy, sampleT);
+      if (!res.ok && (res.reason === "accuracy" || res.reason === "spike") && (!riderCoords || EHatud.now() - lastGpsFixMs > 60000)) {
+        riderPinFilter.reset();
+        res = riderPinFilter.sample(pos.coords.latitude, pos.coords.longitude, pos.coords.accuracy, sampleT);
+      }
+      if (!res.ok) {
+        if (showNotice && riderCoords && res.reason !== "stale") showToast("GPS signal is weak. Keeping your last accurate location.", "info");
+        return;
+      }
       riderCoords = { lat: Number(pos.coords.latitude), lng: Number(pos.coords.longitude) };
       lastGpsFixMs = EHatud.now();
       const areaLabel = formatAreaDisplayFromCoords(riderCoords.lat, riderCoords.lng);
       updateRiderLocationUI();
       syncRiderPresence(false);
-      updateActiveRiderPosition(riderCoords, pos.coords.accuracy);
+      updateActiveRiderPosition(riderCoords, pos.coords.accuracy, sampleT);
       const active = getMyActiveBooking();
       if (active) {
         updateRiderMap(active);
@@ -2314,57 +2344,51 @@
       );
     };
 
+    // Live GPS taxi-meter distance. Samples go through the shared spike/jitter filter (accuracy
+    // worse than 80 m or a jump faster than 150 m/s is ignored), distance only accrues while the
+    // meter runs, and the rider's figure is checkpointed to RTDB (or the offline queue) every 4s.
     let meterDistKm = 0;
-    let meterLastCoords = null;
     let meterLastBookingId = null;
     let lastMeterPushMs = 0;
+    const meterGpsFilter = EHatud.gps.filter();
 
-    async function updateActiveRiderPosition(newCoords, accuracyMeters = null) {
+    function resetMeterDistance(bookingId = null, km = 0) {
+      meterDistKm = Math.max(0, Number(km) || 0);
+      meterLastBookingId = bookingId != null ? String(bookingId) : null;
+      meterGpsFilter.reset();
+    }
+
+    async function updateActiveRiderPosition(newCoords, accuracyMeters = null, sampleTimeMs = null) {
       const active = getMyActiveBooking();
       if (!active) {
-        meterLastCoords = null;
-        meterLastBookingId = null;
-        meterDistKm = 0;
+        if (meterLastBookingId) resetMeterDistance();
         return;
       }
-      if (meterLastBookingId !== active.id) {
-        meterLastBookingId = active.id;
-        meterLastCoords = null;
-        meterDistKm = Number(active.meterGpsKm || 0);
-      }
-      const accurate = accuracyMeters == null || accuracyMeters <= 40;
-      const tNow = EHatud.now();
-      if (!active.meterStartedAtMs || active.meterPaused || !meterLastCoords) {
-        meterLastCoords = { lat: newCoords.lat, lng: newCoords.lng, t: tNow };
-      } else if (accurate) {
-        const dtH = Math.max(0.5, (tNow - (meterLastCoords.t || tNow)) / 1000) / 3600;
-        const d = computeHaversineKm(meterLastCoords.lat, meterLastCoords.lng, newCoords.lat, newCoords.lng);
-        const floor = Math.max(0.030, ((accuracyMeters || 0) / 1000) * 1.5);
-        const speed = d / dtH;
-        if (speed > 110) {
-          meterLastCoords = { lat: newCoords.lat, lng: newCoords.lng, t: tNow };
-        } else if (d >= floor && speed >= 3) {
-          meterDistKm += d;
-          meterLastCoords = { lat: newCoords.lat, lng: newCoords.lng, t: tNow };
-        }
-      }
-      const calc = computeExactMeter(active);
-      const patch = {
-        riderCoords: newCoords,
-        meterGpsKm: Number(meterDistKm.toFixed(3)),
-        meterTimeCharge: calc.timeCharge,
-        meterFare: calc.total
-      };
-      const now = EHatud.now();
-      if (finalizingBookingId === String(active.id) || riderMeterLocked()) {
-        Object.assign(active, { riderCoords: newCoords });
-      } else if (now - lastMeterPushMs >= 4000) {
-        lastMeterPushMs = now;
-        await patchBooking(active.id, patch, { rerender: false });
+      if (meterLastBookingId !== String(active.id)) resetMeterDistance(active.id, active.meterGpsKm);
+      const running = Boolean(active.meterStartedAtMs) && !active.meterPaused && EHatud.meter.isGps(active);
+      if (running) {
+        const r = meterGpsFilter.sample(newCoords.lat, newCoords.lng, accuracyMeters, sampleTimeMs || Date.now());
+        if (r.ok && r.addKm > 0) meterDistKm += r.addKm;
       } else {
-        Object.assign(active, patch);
+        meterGpsFilter.reset();
       }
-      if (active.meterStartedAtMs) updateActiveMeterTextOnly({ ...active, ...patch });
+      const now = EHatud.now();
+      if (finalizingBookingId === String(active.id)) return;
+      const patch = { riderCoords: newCoords };
+      if (running) patch.meterGpsKm = Number(meterDistKm.toFixed(3));
+      if (now - lastMeterPushMs >= 4000) {
+        lastMeterPushMs = now;
+        if (active.meterStartedAtMs) {
+          const calc = computeExactMeter({ ...active, ...patch });
+          Object.assign(patch, { meterDistanceKm: calc.mDist, meterTimeCharge: calc.timeCharge, meterFare: calc.total, meterHeartbeatAtMs: now });
+        }
+        await patchBooking(active.id, patch, { rerender: false });
+        if (active.meterStartedAtMs) updateActiveMeterTextOnly(getMyActiveBooking() || active);
+      } else {
+        // Only the pin moves between checkpoints; the meter shows the last confirmed distance,
+        // the same figure the customer sees.
+        Object.assign(active, { riderCoords: newCoords });
+      }
     }
 
     function updateActiveMeterTextOnly(booking) {
@@ -2373,10 +2397,12 @@
       const timeEl = document.getElementById("rider-meter-time");
       const totalEl = document.getElementById("rider-meter-bottom-total");
       const labelEl = document.getElementById("rider-meter-bottom-label");
+      const baseEl = document.getElementById("rider-meter-base");
+      if (baseEl) baseEl.textContent = `₱${m.baseFare}`;
       if (distEl) distEl.textContent = EHatud.meter.distanceLabel(m);
       if (timeEl) timeEl.textContent = `${m.clock}${m.paused ? " (Paused)" : ""} • ₱${m.waitingFee}`;
       if (totalEl) totalEl.textContent = `₱${m.total}`;
-      if (labelEl) labelEl.textContent = m.offline ? "Total (Paused • Offline)" : (m.paused ? "Total (Emergency Pause)" : "Total");
+      if (labelEl) labelEl.textContent = m.paused ? "Total (Emergency Pause)" : (isRiderOffline() ? "Total (Offline • Running)" : "Total");
       const isSugo = booking.serviceType === "sugo";
       const itemRow = document.getElementById("rider-meter-itemcost-row");
       const dueRow = document.getElementById("rider-meter-totaldue-row");
@@ -2467,6 +2493,10 @@
       if (!isRiderGpsReady()) {
         showToast("GPS is required! Turn on GPS first so your location is visible.", "warning");
         triggerRiderGPS(true, true);
+        return;
+      }
+      if (isRiderOffline()) {
+        showToast("You're offline. Reconnect to accept bookings.", "warning");
         return;
       }
       riderOnline = true;
@@ -2563,9 +2593,7 @@
           Object.assign(target, finalRecord);
           optimisticMine.set(String(bookingId), { ...txResult.snapshot.val(), id: String(bookingId) });
           rebuildRiderBookings(); // the pending listener already dropped it during the transaction
-          meterDistKm = 0;
-          meterLastCoords = riderCoords ? { ...riderCoords, t: EHatud.now() } : null;
-          meterLastBookingId = String(bookingId);
+          resetMeterDistance(bookingId, 0);
           try { localStorage.setItem(STORAGE_KEY_BOOKINGS, JSON.stringify(allBookings)); } catch (e) {}
           broadcastLocalUpdate(true);
         } catch (error) {
@@ -2579,7 +2607,6 @@
         if (!accepted) return;
       }
 
-      EHatud.voice.say("Booking accepted");
       showToast(`Accepted ${target.passengerName}'s ${target.serviceType === "sugo" ? "sugo" : "booking"}!`, "success");
     };
 
@@ -2593,6 +2620,18 @@
       }
     };
 
+    // Locks the trip action buttons while a write is in flight so a double tap can never send a
+    // second start / pause / complete / cancel; the buttons come back on every outcome.
+    const TRIP_ACTION_BUTTON_SELECTOR = "[data-trip-action]";
+    function setTripActionBusy(busy) {
+      tripActionBusy = busy;
+      document.querySelectorAll(TRIP_ACTION_BUTTON_SELECTOR).forEach((b) => {
+        b.disabled = busy;
+        b.classList.toggle("opacity-60", busy);
+        b.setAttribute("aria-busy", busy ? "true" : "false");
+      });
+    }
+
     window.startPickupMeter = async function () {
       if (tripActionBusy) return;
       if (isMaintenanceActiveForRider()) {
@@ -2605,17 +2644,12 @@
         showToast("Meter is already active!", "info");
         return;
       }
-      if (!requireOnline("start the meter")) return;
-      tripActionBusy = true;
+      setTripActionBusy(true);
       try {
-        EHatud.voice.say("Meter started");
-        meterDistKm = 0;
-        meterLastCoords = riderCoords ? { ...riderCoords, t: EHatud.now() } : null;
-        meterLastBookingId = active.id;
         const now = EHatud.now();
-        const routeKm = EHatud.meter.routeKm(active);
-        const startCalc = EHatud.meter.compute({ ...active, routeDistanceKm: routeKm, meterExtraKm: 0, meterStartedAtMs: now, meterSegmentStartedAtMs: now, meterAccumulatedMs: 0, meterPaused: false }, { fareConfig, now });
+        resetMeterDistance(active.id, 0);
         const started = await patchBooking(active.id, {
+          meterMode: "gps",
           meterStartedAtMs: now,
           meterSegmentStartedAtMs: now,
           meterHeartbeatAtMs: now,
@@ -2623,18 +2657,17 @@
           meterPaused: false,
           meterPauseReason: null,
           meterPausedAtMs: null,
-          routeDistanceKm: routeKm,
-          meterDistanceKm: routeKm,
-          meterExtraKm: 0,
           meterGpsKm: 0,
+          meterDistanceKm: 0,
+          meterExtraKm: null,
           meterTimeCharge: 0,
-          meterFare: startCalc.total
-        });
+          meterFare: Math.max(0, Number((active.rateSnapshot || fareConfig).baseFare || 0))
+        }, { guard: true });
         if (!started) return;
-        armMeterOnDisconnect();
-        showToast("Pick Up started! Meter is now running.", "success");
+        EHatud.voice.meterEvent("started", `${active.id}:${now}`);
+        showToast(isRiderOffline() ? "Meter started offline. It syncs when you reconnect." : "Pick Up started! Meter is now running.", "success");
       } finally {
-        tripActionBusy = false;
+        setTripActionBusy(false);
       }
     };
 
@@ -2642,9 +2675,8 @@
       if (tripActionBusy) return;
       const active = getMyActiveBooking();
       if (!active || !active.meterStartedAtMs) return;
-      if (!requireOnline(active.meterPaused ? "resume the meter" : "pause the meter")) return;
 
-      tripActionBusy = true;
+      setTripActionBusy(true);
       try {
         if (!active.meterPaused) {
           const ok = await askConfirm(
@@ -2652,19 +2684,26 @@
             "Hold time and distance computation during an emergency so the customer is not overcharged?"
           );
           if (!ok) return;
-
-          const elapsedSoFar = getActiveElapsedMs(active);
-          const calc = computeExactMeter({ ...active, meterDistanceKm: freshestMeterDistanceKm(active) });
-          await patchBooking(active.id, {
+          const live = getMyActiveBooking();
+          if (!live || live.meterPaused || String(live.id) !== String(active.id)) return;
+          const pausedAt = EHatud.now();
+          const elapsedSoFar = EHatud.meter.elapsedMs(live, { now: pausedAt });
+          const snapshot = { ...live, meterGpsKm: Number(meterDistKm.toFixed(3)) };
+          const calc = computeExactMeter(snapshot);
+          const saved = await patchBooking(live.id, {
             meterPaused: true,
             meterPauseReason: "emergency",
-            meterPausedAtMs: EHatud.now(),
+            meterPausedAtMs: pausedAt,
             meterAccumulatedMs: elapsedSoFar,
             meterSegmentStartedAtMs: null,
+            meterGpsKm: snapshot.meterGpsKm,
+            meterDistanceKm: calc.mDist,
             meterTimeCharge: calc.timeCharge,
             meterFare: calc.total
-          });
-          armMeterOnDisconnect();
+          }, { guard: true });
+          if (!saved) return;
+          meterGpsFilter.reset();
+          EHatud.voice.meterEvent("paused", `${live.id}:${pausedAt}`);
           showToast("Meter paused for emergency.", "warning");
         } else {
           const ok = await askConfirm(
@@ -2672,80 +2711,54 @@
             "Continue running the meter from where it was paused?"
           );
           if (!ok) return;
-
-          meterLastCoords = riderCoords ? { ...riderCoords, t: EHatud.now() } : null;
+          const live = getMyActiveBooking();
+          if (!live || !live.meterPaused || String(live.id) !== String(active.id)) return;
+          meterGpsFilter.reset();
           const resumeAt = EHatud.now();
-          await patchBooking(active.id, {
+          const saved = await patchBooking(live.id, {
             meterPaused: false,
             meterPauseReason: null,
             meterPausedAtMs: null,
             meterSegmentStartedAtMs: resumeAt,
             meterHeartbeatAtMs: resumeAt
-          });
-          armMeterOnDisconnect();
+          }, { guard: true });
+          if (!saved) return;
+          EHatud.voice.meterEvent("resumed", `${live.id}:${resumeAt}`);
           showToast("Meter resumed.", "success");
         }
       } finally {
-        tripActionBusy = false;
+        setTripActionBusy(false);
       }
     };
-
-    async function guardActive(id) {
-      if (!(isFirebaseLive && currentUser && rtdb)) return true;
-      try {
-        const res = await runTransaction(ref(rtdb, `e_hatud/bookings/${id}`), (d) => {
-          if (!d) return d;
-          if (d.status !== "accepted" || d.riderId !== currentRiderAccount.id) return undefined;
-          return d;
-        });
-        // A missing booking also "commits" (as null): treat it as no longer active, otherwise the
-        // follow-up update() would recreate a partial stub record under e_hatud/bookings.
-        const cur = res.snapshot && res.snapshot.val();
-        if (!res.committed || !cur || cur.status !== "accepted" || cur.riderId !== currentRiderAccount.id) {
-          showToast("Trip is no longer active (cancelled or changed).", "warning");
-          return false;
-        }
-      } catch (e) {}
-      return true;
-    }
 
     // Booking currently being completed/cancelled: background GPS and meter pushes must not
     // overwrite its final fare/status fields while that write is in flight.
     let finalizingBookingId = null;
 
-    function freshestMeterDistanceKm(booking) {
-      const stored = Math.max(0, Number(booking.meterDistanceKm || 0));
-      return meterLastBookingId === String(booking.id) ? Math.max(stored, meterDistKm) : stored;
-    }
-
     window.cancelRideAsRider = async function () {
       if (tripActionBusy) return;
       const active = getMyActiveBooking();
       if (!active) return;
-      if (!requireOnline("cancel the trip")) return;
-      tripActionBusy = true;
+      setTripActionBusy(true);
       try {
         const ok = await askConfirm("Cancel Trip?", `Cancel ${active.serviceType === "sugo" ? "sugo" : "ride"} for ${active.passengerName || "customer"}?`);
         if (!ok) return;
+        if (!getMyActiveBooking()) return;
         finalizingBookingId = String(active.id);
-        await armMeterOnDisconnect();
-        if (!(await guardActive(active.id))) return;
         const saved = await patchBooking(active.id, {
           status: "cancelled",
           meterPaused: false,
           cancelledBy: currentRiderAccount.id,
           cancelledAtMs: EHatud.now()
-        });
+        }, { guard: true });
         if (saved) {
-          meterDistKm = 0;
-          meterLastCoords = null;
-          meterLastBookingId = null;
-          showToast("Trip cancelled.", "info");
+          resetMeterDistance();
+          showToast(isRiderOffline() ? "Trip cancelled offline. It syncs when you reconnect." : "Trip cancelled.", "info");
           if (getPendingRelease()) renderPendingReleaseBanner();
         }
       } finally {
         finalizingBookingId = null;
-        tripActionBusy = false;
+        setTripActionBusy(false);
       }
     };
 
@@ -2757,38 +2770,28 @@
       }
       const active = getMyActiveBooking();
       if (!active) return;
-      if (!requireOnline("complete the trip")) return;
-      tripActionBusy = true;
+      setTripActionBusy(true);
       try {
         const isSugo = active.serviceType === "sugo";
-        // Drop-off protection: if the rider ends the trip beyond the grace radius from the pinned
-        // drop-off, the extension is added to the distance so the rider is paid for it.
-        let extraKm = 0;
-        let extraNote = "";
-        const pinned = active.dropoffCoords;
-        const gpsFresh = riderCoords && typeof riderCoords.lat === "number" && (EHatud.now() - lastGpsFixMs) < 120000;
-        if (active.meterStartedAtMs && pinned && gpsFresh) {
-          const offM = EHatud.meter.haversineKm(pinned, riderCoords) * 1000;
-          if (offM > EHatud.meter.DROPOFF_GRACE_M) {
-            extraKm = EHatud.meter.dropoffExtraKm(pinned, riderCoords, await fetchRoadKm(pinned, riderCoords));
-          }
-        }
-        const live = getMyActiveBooking() || active;
-        const m = EHatud.meter.compute({ ...live, meterExtraKm: extraKm }, { fareConfig });
-        if (extraKm > 0) {
-          extraNote = ` Drop-off was ${extraKm.toFixed(1)} km past the pinned point (+₱${Math.round(extraKm * m.ratePerKm)} added).`;
-        }
-        const finalAmount = live.meterStartedAtMs ? m.total : (live.estimateFare ?? live.fare ?? m.total);
+        const preview = EHatud.meter.compute({ ...active, meterGpsKm: meterDistKm }, { fareConfig });
+        const previewAmount = active.meterStartedAtMs ? preview.total : (active.estimateFare ?? active.fare ?? preview.total);
         const msg = isSugo
-          ? `Delivery ₱${m.deliveryFare} + Waiting ₱${m.waitingFee} = ₱${finalAmount}. Items ₱${m.itemCost} (separate). Collect ₱${finalAmount + m.itemCost} total.${extraNote}`
-          : `Confirm completion with fare of ₱${finalAmount}?${extraNote}`;
+          ? `Base ₱${preview.baseFare} + Distance ₱${preview.distanceFee} + Waiting ₱${preview.waitingFee} = ₱${previewAmount}. Items ₱${preview.itemCost} (separate). Collect ₱${previewAmount + preview.itemCost} total.`
+          : `Confirm completion with fare of ₱${previewAmount}? (Base ₱${preview.baseFare} + Distance ₱${preview.distanceFee} + Waiting ₱${preview.waitingFee})`;
         const ok = await askConfirm("Complete Trip?", msg);
         if (!ok) return;
-        if (!requireOnline("complete the trip")) return;
+        const live = getMyActiveBooking();
+        if (!live || String(live.id) !== String(active.id)) {
+          showToast("Trip is no longer active (cancelled or changed).", "warning");
+          return;
+        }
         finalizingBookingId = String(active.id);
-        await armMeterOnDisconnect();
-        if (!(await guardActive(active.id))) return;
-
+        // Final figures are taken at the moment of confirmation, from the same server-anchored clock.
+        const doneAt = EHatud.now();
+        const finalGpsKm = Number(meterDistKm.toFixed(3));
+        const m = EHatud.meter.compute({ ...live, meterGpsKm: finalGpsKm }, { fareConfig, now: doneAt });
+        const finalAmount = live.meterStartedAtMs ? m.total : (live.estimateFare ?? live.fare ?? m.total);
+        const gpsFresh = riderCoords && typeof riderCoords.lat === "number" && (EHatud.now() - lastGpsFixMs) < 120000;
         const completion = {
           status: "completed",
           meterPaused: false,
@@ -2796,62 +2799,106 @@
           meterPausedAtMs: null,
           meterSegmentStartedAtMs: null,
           meterAccumulatedMs: m.elapsedMs,
-          routeDistanceKm: m.routeKm,
-          meterExtraKm: extraKm,
+          meterGpsKm: live.meterStartedAtMs ? finalGpsKm : 0,
           meterDistanceKm: m.km,
           meterTimeCharge: m.waitingFee,
+          distanceFee: m.distanceFee,
           waitingFee: m.waitingFee,
           deliveryFare: m.deliveryFare,
           meterFare: finalAmount,
           fare: finalAmount,
           dropoffActualCoords: gpsFresh ? { lat: riderCoords.lat, lng: riderCoords.lng } : null,
-          completedAtMs: EHatud.now()
+          completedAtMs: doneAt
         };
         if (isSugo) {
           completion.itemCost = m.itemCost;
           completion.totalDue = finalAmount + m.itemCost;
         }
-        const saved = await patchBooking(active.id, completion);
+        const saved = await patchBooking(active.id, completion, { guard: true });
         if (saved) {
-          meterDistKm = 0;
-          meterLastCoords = null;
-          meterLastBookingId = null;
-          showToast(isSugo ? `Sugo completed! Fare ₱${finalAmount} + items ₱${m.itemCost}` : `Trip completed! Fare: ₱${finalAmount}`, "success");
+          resetMeterDistance();
+          EHatud.voice.meterEvent("completed", String(active.id));
+          const offlineNote = isRiderOffline() ? " Saved offline; it syncs when you reconnect." : "";
+          showToast((isSugo ? `Sugo completed! Fare ₱${finalAmount} + items ₱${m.itemCost}` : `Trip completed! Fare: ₱${finalAmount}`) + offlineNote, "success");
           const pending = getPendingRelease();
-          if (pending) {
+          if (pending && !isRiderOffline()) {
             setTimeout(() => executeReleaseCacheResetAndReload(pending), 600);
           }
         }
       } finally {
         finalizingBookingId = null;
-        tripActionBusy = false;
+        setTripActionBusy(false);
       }
     };
 
+    function applyLocalBookingPatch(id, cloudUpdates) {
+      const item = allBookings.find((b) => String(b.id) === id);
+      if (item) Object.assign(item, cloudUpdates);
+      if (optimisticMine.has(id)) Object.assign(optimisticMine.get(id), cloudUpdates);
+      if (mineMap.has(id)) Object.assign(mineMap.get(id), cloudUpdates);
+      try { localStorage.setItem(STORAGE_KEY_BOOKINGS, JSON.stringify(allBookings)); } catch (e) {}
+    }
+
+    function withTimeout(promise, ms) {
+      let t;
+      return Promise.race([promise, new Promise((_, rej) => { t = setTimeout(() => rej(new Error("timeout")), ms); })]).finally(() => clearTimeout(t));
+    }
+
+    // options.guard: only apply while the trip is still this rider's active ("accepted") trip.
+    // Offline (or when the server does not answer in time) the patch is queued and applied
+    // locally; flushPendingPatches() replays it in a guarded transaction on reconnect.
     async function patchBooking(bookingId, updates, options = { rerender: true }) {
       const id = String(bookingId);
-      const item = allBookings.find((b) => String(b.id) === id);
       const cloudUpdates = { ...updates, updatedAtMs: EHatud.now() };
+      const rerender = options.rerender !== false;
 
       if (isFirebaseLive && currentUser && rtdb) {
+        if (isRiderOffline() || pendingPatchFor(id)) {
+          // Keep order: once anything is queued for this trip, later writes join the queue too.
+          queueBookingPatch(id, cloudUpdates);
+          applyLocalBookingPatch(id, cloudUpdates);
+          if (rerender) renderRiderView();
+          if (!isRiderOffline()) flushPendingPatches();
+          return true;
+        }
         try {
-          await update(ref(rtdb, `e_hatud/bookings/${id}`), cloudUpdates);
-          if (item) Object.assign(item, cloudUpdates);
-          if (optimisticMine.has(id)) Object.assign(optimisticMine.get(id), cloudUpdates);
-          try { localStorage.setItem(STORAGE_KEY_BOOKINGS, JSON.stringify(allBookings)); } catch (e) {}
-          if (options.rerender !== false) renderRiderView();
+          if (options.guard) {
+            const me = currentRiderAccount && currentRiderAccount.id;
+            let changed = false;
+            const res = await withTimeout(runTransaction(ref(rtdb, `e_hatud/bookings/${id}`), (d) => {
+              if (!d) { changed = true; return undefined; }
+              if (d.status !== "accepted" || d.riderId !== me) { changed = true; return undefined; }
+              changed = false;
+              return { ...d, ...cloudUpdates };
+            }), 12000);
+            if (!res.committed || changed) {
+              showToast("Trip is no longer active (cancelled or changed).", "warning");
+              rebuildRiderBookings();
+              renderRiderView();
+              return false;
+            }
+          } else {
+            await withTimeout(update(ref(rtdb, `e_hatud/bookings/${id}`), cloudUpdates), 12000);
+          }
+          applyLocalBookingPatch(id, cloudUpdates);
+          if (rerender) renderRiderView();
           return true;
         } catch (error) {
-          console.error("RTDB booking update failed:", error);
-          if (options.rerender !== false) {
-            showToast("Update not synced. Check your internet connection and try again.", "error");
+          if (error && error.message === "timeout") {
+            // Slow link: the SDK keeps retrying; also queue it so a reload cannot lose it.
+            queueBookingPatch(id, cloudUpdates);
+            applyLocalBookingPatch(id, cloudUpdates);
+            if (rerender) renderRiderView();
+            return true;
           }
+          console.error("RTDB booking update failed:", error);
+          if (rerender) showToast("Update not synced. Check your internet connection and try again.", "error");
           return false;
         }
       }
 
-      if (item) Object.assign(item, cloudUpdates);
-      broadcastLocalUpdate(options.rerender !== false);
+      applyLocalBookingPatch(id, cloudUpdates);
+      broadcastLocalUpdate(rerender);
       return true;
     }
 
@@ -3172,11 +3219,16 @@
           sugoBox.classList.remove("hidden");
           const storeText = String(active.sugoStore || "").trim();
           if (storeText) {
-            sugoStoreEl.textContent = `Store / Place: ${storeText}`;
+            sugoStoreEl.textContent = `Store: ${storeText}`;
             sugoStoreEl.classList.remove("hidden");
           } else {
             sugoStoreEl.textContent = "";
             sugoStoreEl.classList.add("hidden");
+          }
+          const sugoPickupEl = document.getElementById("rider-active-sugo-pickup");
+          if (sugoPickupEl) {
+            sugoPickupEl.innerHTML = `<span class="font-bold">Pick up:</span> ${escapeHtml(EHatud.sugoPickupText(active))}`;
+            sugoPickupEl.classList.remove("hidden");
           }
           sugoMsgEl.textContent = active.sugoMessage || active.note || "Errand / Sugo request";
           pickupRow.classList.add("hidden");
@@ -3286,7 +3338,8 @@
             ${isSugo ? `
               <div class="p-3 rounded-xl bg-emerald-50/80 border border-emerald-200 space-y-1">
                 <span class="text-[10px] font-extrabold uppercase text-emerald-800 block">Sugo Details</span>
-                ${String(b.sugoStore || "").trim() ? `<p class="text-xs font-extrabold text-emerald-900">Store / Place: ${escapeHtml(String(b.sugoStore).trim())}</p>` : ""}
+                ${String(b.sugoStore || "").trim() ? `<p class="text-xs font-extrabold text-emerald-900">Store: ${escapeHtml(String(b.sugoStore).trim())}</p>` : ""}
+                <p class="text-xs text-slate-800"><span class="font-bold">Pick up:</span> ${escapeHtml(EHatud.sugoPickupText(b))}</p>
                 <p class="text-xs font-bold text-slate-900 whitespace-pre-line">${escapeHtml(b.sugoMessage || b.note || "Errand request")}</p>
                 <p class="text-xs text-slate-700 pt-1"><span class="font-bold">Deliver to:</span> ${escapeHtml(cleanDrop)}</p>
               </div>
@@ -3426,7 +3479,6 @@
             syncRiderPresence(true);
             updateRiderLocationUI();
             showToast("GPS is off \u2014 you are now Offline. Turn GPS on to go Online.", "warning");
-            EHatud.voice.say("GPS is off. You are offline.");
           }
         },
         { enableHighAccuracy: true, timeout: 10000, maximumAge: 15000 }
@@ -3458,6 +3510,12 @@
         else m.set(String(k), { ...v, id: String(k) });
       });
       mineMap.forEach((v, k) => m.set(String(k), { ...v, id: String(k) }));
+      // Trip updates queued while offline stay visible until the reconnect replay lands.
+      const queued = loadPendingPatches();
+      Object.keys(queued).forEach((k) => {
+        const cur = m.get(String(k));
+        if (cur && cur.status === "accepted" && queued[k] && queued[k].patch) m.set(String(k), { ...cur, ...queued[k].patch, id: String(k) });
+      });
       applyCloudBookings(Array.from(m.values()));
     }
 
@@ -3496,8 +3554,16 @@
         }
       }, () => {}));
 
-      riderUnsubs.push(onValue(ref(rtdb, `e_hatud/rider_accounts/${id}`), (snap) => {
-        if (!snap.exists()) return;
+      riderUnsubs.push(onValue(ref(rtdb, `e_hatud/rider_accounts/${id}`), async (snap) => {
+        if (!snap.exists()) {
+          const acc = currentRiderAccount;
+          if (!acc || String(acc.id) !== String(id)) return;
+          const t = await fetchRiderTombstone(id);
+          if (t.ok && (isTombstoneFor(t.tomb, acc) || getSyncedIds().includes(id))) {
+            if (currentRiderAccount && String(currentRiderAccount.id) === String(id)) await purgeDeletedRiderAccount(acc);
+          }
+          return;
+        }
         const acc = { id, ...snap.val() };
         const list = loadAccounts();
         const i = list.findIndex((a) => a && a.id === id);
@@ -3636,26 +3702,16 @@
       const active = getMyActiveBooking();
       if (!active || !active.meterStartedAtMs) return;
 
-      const calc = computeExactMeter(active);
       updateActiveMeterTextOnly(active);
-      armMeterOnDisconnect();
 
-      // Heartbeat (server timestamp) every 5s while running: both apps freeze the meter at the
-      // last heartbeat if this phone drops offline, so the two screens agree on the paused value.
-      if (!active.meterPaused && !riderMeterLocked() && !isUpdatingMeterTick && finalizingBookingId !== String(active.id) && EHatud.now() - lastMeterTickMs >= 5000) {
+      // Checkpoint every 5s while running (the GPS watch also checkpoints distance): keeps the
+      // stored fare current for Admin. Offline it joins the queue; the meter itself never stops.
+      if (!active.meterPaused && !isUpdatingMeterTick && finalizingBookingId !== String(active.id) && EHatud.now() - lastMeterTickMs >= 5000) {
         lastMeterTickMs = EHatud.now();
         isUpdatingMeterTick = true;
         try {
-          if (isFirebaseLive && currentUser && rtdb) {
-            await update(ref(rtdb, `e_hatud/bookings/${active.id}`), {
-              meterTimeCharge: calc.timeCharge,
-              meterFare: calc.total,
-              meterHeartbeatAtMs: serverTimestamp(),
-              updatedAtMs: EHatud.now()
-            });
-          } else {
-            await patchBooking(active.id, { meterTimeCharge: calc.timeCharge, meterFare: calc.total }, { rerender: false });
-          }
+          const calc = computeExactMeter(active);
+          await patchBooking(active.id, { meterTimeCharge: calc.timeCharge, meterFare: calc.total, meterHeartbeatAtMs: EHatud.now() }, { rerender: false });
         } catch (e) {
         } finally {
           isUpdatingMeterTick = false;
@@ -3670,7 +3726,7 @@
     }, 20000);
 
     window.addEventListener("beforeunload", () => {
-      if (currentRiderAccount && isFirebaseLive && currentUser && rtdb) {
+      if (currentRiderAccount && !riderAccountDeleted && isFirebaseLive && currentUser && rtdb) {
         const offlinePayload = {
           id: currentRiderAccount.id,
           riderId: currentRiderAccount.id,

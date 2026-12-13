@@ -1,5 +1,5 @@
 /* E-Hatud unified service worker: Rider + Customer + Admin (one scope). Bump VERSION each deploy. */
-const VERSION = "v10";
+const VERSION = "v11";
 const PREFIX = "e-hatud-";
 const SHELL = `${PREFIX}shell-${VERSION}`;
 const LIBS = `${PREFIX}lib-v1`;
@@ -11,7 +11,7 @@ const SHELL_ASSETS = [
   "./admin-icon-192.png", "./admin-icon-512.png", "./admin-maskable-192.png", "./admin-maskable-512.png"
 ];
 const LIB_HOSTS = ["cdn.tailwindcss.com", "unpkg.com", "www.gstatic.com", "cdnjs.cloudflare.com", "fonts.googleapis.com", "fonts.gstatic.com"];
-const BYPASS = /firebaseio\.com|firebasedatabase\.app|identitytoolkit|securetoken|firebaseinstallations|google-analytics|googletagmanager|nominatim|router\.project-osrm|osrm/;
+const BYPASS = /firebaseio\.com|firebasedatabase\.app|identitytoolkit|securetoken|firebaseinstallations|google-analytics|googletagmanager|nominatim|router\.project-osrm|osrm|overpass|arcgisonline/;
 const NETWORK_TIMEOUT_MS = 4000;
 
 self.addEventListener("install", (event) => {

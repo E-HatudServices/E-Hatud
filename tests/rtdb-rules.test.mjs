@@ -103,6 +103,31 @@ await check("admin deletes rider account + presence", async () => {
   await assertSucceeds(remove(ref(admin, `e_hatud/riders/${RDR}`)));
   await assertSucceeds(remove(ref(admin, `e_hatud/online_riders/${RDR}`)));
 });
+await check("admin permanent delete: one atomic multi-path update + tombstone", async () => {
+  await assertSucceeds(set(ref(admin, `e_hatud/rider_accounts/${RDR}`), { id: RDR, name: "R", phone: "0917", approvalStatus: "approved" }));
+  await assertSucceeds(set(ref(rider, `e_hatud/riders/${RDR}`), { id: RDR, isOnline: true, lastSeenMs: 7 }));
+  await assertSucceeds(set(ref(rider, `e_hatud/online_riders/${RDR}`), { id: RDR, isOnline: true, lastSeenMs: 7 }));
+  await assertSucceeds(update(ref(admin), {
+    [`e_hatud/rider_accounts/${RDR}`]: null,
+    [`e_hatud/accounts/${RDR}`]: null,
+    [`e_hatud/riders/${RDR}`]: null,
+    [`e_hatud/online_riders/${RDR}`]: null,
+    [`e_hatud/rider_active/${RDR}`]: null,
+    [`e_hatud/deleted_accounts/${RDR}`]: { role: "rider", phoneDigits: "0917", deletedAtMs: 8, deletedBy: "admin" }
+  }));
+  const gone = (await get(ref(admin, `e_hatud/rider_accounts/${RDR}`))).exists() || (await get(ref(admin, `e_hatud/riders/${RDR}`))).exists();
+  if (gone) throw new Error("records still present after delete");
+});
+await check("apps can read a tombstone by id", () => assertSucceeds(get(ref(rider, `e_hatud/deleted_accounts/${RDR}`))));
+await check("apps cannot list tombstones", () => assertFails(get(ref(rider, "e_hatud/deleted_accounts"))));
+await check("apps cannot write or clear a tombstone", async () => {
+  await assertFails(set(ref(rider, `e_hatud/deleted_accounts/${RDR}`), null));
+  await assertFails(set(ref(customer, `e_hatud/deleted_accounts/${PAX}`), { deletedAtMs: 1 }));
+});
+await check("non-admin multi-path delete is rejected atomically", () => assertFails(update(ref(other), {
+  [`e_hatud/customer_accounts/${PAX}`]: null,
+  [`e_hatud/deleted_accounts/${PAX}`]: { deletedAtMs: 9 }
+})));
 
 console.log("Admin controls");
 await check("non-admin cannot change fares", () => assertFails(set(ref(customer, "e_hatud/fareConfig"), { baseFare: 1 })));

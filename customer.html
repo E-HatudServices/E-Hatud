@@ -244,6 +244,34 @@
       </div>
 
       <div class="p-4 overflow-y-auto space-y-4">
+        <!-- Status & Info (moved out of the header; same IDs, still updated live) -->
+        <div id="customer-status-info" class="eh-status-info rounded-2xl bg-white border border-slate-200/90 p-3.5 shadow-2xs space-y-2.5">
+          <span class="text-[10px] font-extrabold uppercase tracking-wider text-slate-500 flex items-center gap-1.5"><i class="fa-solid fa-circle-info text-emerald-600"></i>Status &amp; Info</span>
+          <div class="flex items-center justify-between gap-2 text-xs">
+            <span class="text-slate-600 font-medium">Role</span>
+            <span class="flex items-center gap-1.5">
+              <span class="eh-role-pill text-[10px] font-bold px-1.5 py-0.5 rounded-md bg-emerald-50 text-emerald-700 border border-emerald-200 shrink-0">PASSENGER</span>
+              <span id="header-suspended-badge" class="hidden text-[10px] font-extrabold uppercase px-1.5 py-0.5 rounded-md bg-red-100 text-red-700 border border-red-300 shrink-0">SUSPENDED</span>
+            </span>
+          </div>
+          <div class="flex items-center justify-between gap-2 text-xs">
+            <span class="text-slate-600 font-medium">Live sync</span>
+            <span id="live-sync-badge" class="text-[10px] font-bold px-1.5 py-0.5 rounded-md bg-slate-100 text-slate-500 border border-slate-200 shrink-0">Connecting...</span>
+          </div>
+          <div class="flex items-center justify-between gap-2 text-xs">
+            <span class="text-slate-600 font-medium">Riders online</span>
+            <span id="online-riders-badge" class="text-[10px] font-extrabold px-1.5 py-0.5 rounded-md bg-emerald-100 text-emerald-800 border border-emerald-200 shrink-0 inline-flex items-center gap-1">
+              <i class="fa-solid fa-motorcycle text-[9px]"></i>
+              <span id="online-riders-count">0</span> online
+            </span>
+          </div>
+          <div class="flex items-center justify-between gap-2 text-xs">
+            <span class="text-slate-600 font-medium">App version</span>
+            <span id="customer-header-version" class="text-[10px] font-extrabold px-1.5 py-0.5 rounded-md bg-emerald-500/15 text-emerald-700 border border-emerald-500/30 shrink-0">v1.0.1</span>
+          </div>
+          <span id="passenger-account-subtitle" class="hidden"></span>
+        </div>
+
         <div class="rounded-2xl bg-white border border-slate-200/90 p-3.5 shadow-2xs space-y-3">
           <div class="flex items-center gap-3.5 min-w-0">
             <div class="relative shrink-0">
@@ -429,38 +457,25 @@
   <!-- Main Customer Container -->
   <div class="w-full max-w-[480px] min-h-screen bg-slate-50 shadow-xl border-x border-slate-200/80 flex flex-col">
 
+    <!-- Clean Brand Header: brand on the left, sound + settings on the right.
+         Role, suspension, live-sync, online-rider and version badges live in Settings > Status & Info. -->
     <header class="eh-header sticky top-0 z-30 bg-white/95 backdrop-blur-md border-b border-slate-200/80 px-4 py-3">
       <div class="flex items-center justify-between gap-3">
         <div class="flex items-center gap-2.5 min-w-0">
           <div class="eh-brand-mark w-10 h-10 rounded-xl bg-emerald-600 text-white flex items-center justify-center shadow-sm shadow-emerald-600/20 shrink-0">
             <i class="fa-solid fa-motorcycle text-lg"></i>
           </div>
-          <div class="min-w-0">
-            <div class="eh-title-row flex items-center gap-1.5 min-w-0">
-              <h1 class="font-extrabold text-base tracking-tight text-slate-900 shrink-0">E-Hatud</h1>
-              <span class="eh-role-pill text-[10px] font-bold px-1.5 py-0.5 rounded-md bg-emerald-50 text-emerald-700 border border-emerald-200 shrink-0">PASSENGER</span>
-              <span id="header-suspended-badge" class="hidden text-[10px] font-extrabold uppercase px-1.5 py-0.5 rounded-md bg-red-100 text-red-700 border border-red-300 shrink-0">SUSPENDED</span>
-            </div>
-            <div class="eh-status-row flex items-center gap-1 flex-wrap">
-              <span id="live-sync-badge" class="text-[10px] font-bold px-1.5 py-0.5 rounded-md bg-slate-100 text-slate-500 border border-slate-200 shrink-0">Connecting...</span>
-              <span id="online-riders-badge" class="text-[10px] font-extrabold px-1.5 py-0.5 rounded-md bg-emerald-100 text-emerald-800 border border-emerald-200 shrink-0 inline-flex items-center gap-1">
-                <i class="fa-solid fa-motorcycle text-[9px]"></i>
-                <span id="online-riders-count">0</span> online
-              </span>
-              <span id="customer-header-version" class="text-[10px] font-extrabold px-1.5 py-0.5 rounded-md bg-emerald-500/15 text-emerald-700 border border-emerald-500/30 shrink-0">v1.0.1</span>
-            </div>
-            <span id="passenger-account-subtitle" class="hidden"></span>
-          </div>
+          <h1 class="font-extrabold text-base tracking-tight text-slate-900 truncate">E-Hatud</h1>
         </div>
 
-        <div class="flex items-center gap-1.5 shrink-0">
-          <button type="button" id="btn-sound-toggle" onclick="toggleSoundSystem()" title="Toggle Alerts & Tap Sounds" aria-label="Toggle Sound"
+        <div class="eh-header-actions flex items-center gap-1.5 shrink-0">
+          <button type="button" id="btn-sound-toggle" onclick="toggleSoundSystem()" title="Alerts & meter voice on/off" aria-label="Toggle Sound"
             class="w-9 h-9 rounded-full bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-emerald-700 flex items-center justify-center transition">
             <i id="sound-icon" class="fa-solid fa-volume-high text-sm"></i>
             <span id="sound-label" class="hidden">Sound ON</span>
           </button>
 
-          <button type="button" id="btn-open-settings" onclick="playTapSound(); openSettingsModal()" title="Customer Details, History & Settings" aria-label="Settings"
+          <button type="button" id="btn-open-settings" onclick="playTapSound(); openSettingsModal()" title="Customer Details, Status & History" aria-label="Settings"
             class="hidden w-9 h-9 rounded-full bg-slate-100 hover:bg-slate-200 border border-slate-200 text-slate-700 flex items-center justify-center transition">
             <i class="fa-solid fa-gear text-sm"></i>
           </button>
@@ -627,15 +642,15 @@
                   </li>
                   <li class="step-anim-item flex items-start gap-2.5">
                     <span class="w-5 h-5 rounded-full bg-emerald-600 text-white text-[10px] font-extrabold flex items-center justify-center shrink-0 mt-0.5">2</span>
-                    <span><strong class="text-slate-800">Pin Your Trip:</strong> For a <strong>Ride</strong>, tap <strong>Use My GPS</strong> to lock your pickup, then choose your drop-off barangay. For <strong>Sugo</strong>, choose the store's barangay and tap <strong>Use My GPS</strong> to lock where we deliver. Add a clear note or purok.</span>
+                    <span><strong class="text-slate-800">Pin Your Trip:</strong> For a <strong>Ride</strong>, tap <strong>Use My GPS</strong> to lock your pickup, then choose your drop-off barangay. For <strong>Sugo</strong>, enter the store and its branch/address, choose the store's barangay, and tap <strong>Use My GPS</strong> to lock where we deliver. Add a clear note or purok.</span>
                   </li>
                   <li class="step-anim-item flex items-start gap-2.5">
                     <span class="w-5 h-5 rounded-full bg-emerald-600 text-white text-[10px] font-extrabold flex items-center justify-center shrink-0 mt-0.5">3</span>
-                    <span><strong class="text-slate-800">See the Distance Upfront:</strong> The route distance between your pins is computed when you book and shown in your fare from the start, so it never resets to 0 km even if signal drops during the trip.</span>
+                    <span><strong class="text-slate-800">Live GPS Taxi Meter:</strong> When the rider taps Pick Up, the meter starts at <strong>Base Fare + 0.0 km</strong>. Distance is added from the rider's live GPS as you travel, and waiting time runs by the minute: <strong>Base Fare + Distance + Waiting Time = Total</strong>.</span>
                   </li>
                   <li class="step-anim-item flex items-start gap-2.5">
                     <span class="w-5 h-5 rounded-full bg-emerald-600 text-white text-[10px] font-extrabold flex items-center justify-center shrink-0 mt-0.5">4</span>
-                    <span><strong class="text-slate-800">Track Live &amp; Pay the Synced Meter:</strong> Follow your rider on the street map. You and your rider see the same meter (base fare + route distance + waiting time). For Sugo, the store item cost is shown on its own line.</span>
+                    <span><strong class="text-slate-800">Track Live &amp; Pay the Synced Meter:</strong> Follow your rider on the satellite map. Your phone and the rider's show the same meter from the same server record. For Sugo, the store item cost is shown on its own line.</span>
                   </li>
                 </ol>
               </div>
@@ -651,7 +666,7 @@
                 </div>
                 <div>
                   <h3 class="text-sm font-extrabold text-slate-900 leading-tight">Service Rules</h3>
-                  <span class="text-[11px] text-slate-400">Fare, synced meter, drop-off &amp; Sugo items</span>
+                  <span class="text-[11px] text-slate-400">GPS meter, offline sync &amp; Sugo items</span>
                 </div>
               </div>
               <div class="w-7 h-7 rounded-full bg-slate-100 text-slate-500 flex items-center justify-center shrink-0">
@@ -664,19 +679,19 @@
                 <ul class="px-4 pb-4 pt-1 space-y-2.5 text-xs text-slate-600 leading-relaxed">
                   <li class="step-anim-item flex items-start gap-2">
                     <i class="fa-solid fa-circle-check text-emerald-600 text-[11px] mt-1 shrink-0"></i>
-                    <span><strong class="text-slate-800">Meter Starts on Pick Up:</strong> Base fare and the pinned route distance apply when the rider taps Pick Up; waiting time then runs by the minute on the server clock.</span>
+                    <span><strong class="text-slate-800">Meter Starts on Pick Up:</strong> Base fare applies when the rider taps Pick Up. Distance then counts up from 0.0 km using filtered live GPS (bad or jumpy GPS readings are ignored), and waiting time is charged per full minute on the server clock.</span>
                   </li>
                   <li class="step-anim-item flex items-start gap-2">
                     <i class="fa-solid fa-circle-check text-emerald-600 text-[11px] mt-1 shrink-0"></i>
-                    <span><strong class="text-slate-800">Actual Drop-off Adjustment:</strong> If the trip ends more than 200&nbsp;m from your pinned drop-off (wrong pin or an extended stop), only the extra distance is added at the normal per-km rate and shown before the rider completes.</span>
+                    <span><strong class="text-slate-800">No Gaps in Dead Zones:</strong> If the rider loses signal, the meter keeps running without a break. The rider's distance and actions are saved on their phone and synced as soon as they reconnect, so both phones end on the same fare.</span>
                   </li>
                   <li class="step-anim-item flex items-start gap-2">
                     <i class="fa-solid fa-circle-check text-emerald-600 text-[11px] mt-1 shrink-0"></i>
-                    <span><strong class="text-slate-800">Meter Locks When Offline:</strong> If the rider loses internet the meter pauses on both phones at the same time and amount, and Start, Pause, Resume and Complete are blocked until the rider is back online. Offline time is never charged.</span>
+                    <span><strong class="text-slate-800">Emergency Pause Only:</strong> The meter only stops when the rider taps <strong>Pause Meter</strong> for an emergency. Both phones show "Paused" and nothing is charged until the rider resumes.</span>
                   </li>
                   <li class="step-anim-item flex items-start gap-2">
                     <i class="fa-solid fa-circle-check text-emerald-600 text-[11px] mt-1 shrink-0"></i>
-                    <span><strong class="text-slate-800">Sugo Item Cost Is Separate:</strong> What the rider pays at the store (from the receipt) is listed separately from the delivery fare and waiting fee. You pay the item cost plus the fare on delivery.</span>
+                    <span><strong class="text-slate-800">Sugo Item Cost Is Separate:</strong> What the rider pays at the store (from the receipt) is listed apart from the delivery fare (base + distance) and the waiting fee. You pay the item cost plus the fare on delivery.</span>
                   </li>
                   <li class="step-anim-item flex items-start gap-2">
                     <i class="fa-solid fa-circle-check text-emerald-600 text-[11px] mt-1 shrink-0"></i>
@@ -684,7 +699,7 @@
                   </li>
                   <li class="step-anim-item flex items-start gap-2">
                     <i class="fa-solid fa-circle-check text-emerald-600 text-[11px] mt-1 shrink-0"></i>
-                    <span><strong class="text-slate-800">Accurate Pin &amp; Respect:</strong> Keep your GPS pin, mobile number and notes accurate, treat riders and store staff courteously, and report issues via Settings &gt; Feedback.</span>
+                    <span><strong class="text-slate-800">Accurate Pin &amp; Respect:</strong> Keep your GPS pin, store branch, mobile number and notes accurate, treat riders and store staff courteously, and report issues via Settings &gt; Feedback.</span>
                   </li>
                 </ul>
               </div>
@@ -700,7 +715,7 @@
                 </div>
                 <div>
                   <h3 class="text-sm font-extrabold text-slate-900 leading-tight">Why Book Direct (Anti-Scam)</h3>
-                  <span class="text-[11px] text-slate-400">Verified riders &amp; one shared meter</span>
+                  <span class="text-[11px] text-slate-400">Verified riders &amp; one shared GPS meter</span>
                 </div>
               </div>
               <div class="w-7 h-7 rounded-full bg-slate-100 text-slate-500 flex items-center justify-center shrink-0">
@@ -717,15 +732,15 @@
                   </li>
                   <li class="step-anim-item flex items-start gap-2">
                     <i class="fa-solid fa-shield-check text-emerald-600 text-[11px] mt-1 shrink-0"></i>
-                    <span><strong class="text-slate-800">One Synced Meter, No Surprises:</strong> Your phone shows the exact same running meter as the rider's, computed from the same server record. A rider cannot run the meter offline or change it outside the app.</span>
+                    <span><strong class="text-slate-800">One Synced GPS Meter, No Surprises:</strong> Your phone shows the same running meter as the rider's: base fare, live GPS distance and waiting time, computed from the same server record. The rider cannot edit the fare outside the app.</span>
                   </li>
                   <li class="step-anim-item flex items-start gap-2">
                     <i class="fa-solid fa-shield-check text-emerald-600 text-[11px] mt-1 shrink-0"></i>
-                    <span><strong class="text-slate-800">Transparent Adjustments Only:</strong> Distance is fixed from your pins at booking; the only change is a drop-off beyond 200&nbsp;m from your pin, shown as "+ extra km" on your meter. Refuse any other "rush" or "booking" fee.</span>
+                    <span><strong class="text-slate-800">Offline-Safe, Still Transparent:</strong> A weak signal never resets or doubles the meter. Updates made offline sync back to the same trip, and you see the final breakdown before you pay. Refuse any extra "rush" or "booking" fee.</span>
                   </li>
                   <li class="step-anim-item flex items-start gap-2">
                     <i class="fa-solid fa-shield-check text-emerald-600 text-[11px] mt-1 shrink-0"></i>
-                    <span><strong class="text-slate-800">Receipt-Based Sugo Items:</strong> Sugo item cost is entered from the store receipt and kept apart from the delivery fare. Ask to see the receipt before paying.</span>
+                    <span><strong class="text-slate-800">Receipt-Based Sugo Items:</strong> Sugo item cost is entered from the store receipt and kept apart from the delivery fare and waiting fee. Ask to see the receipt before paying.</span>
                   </li>
                   <li class="step-anim-item flex items-start gap-2">
                     <i class="fa-solid fa-shield-check text-emerald-600 text-[11px] mt-1 shrink-0"></i>
@@ -846,6 +861,7 @@
               <span class="text-[10px] font-extrabold uppercase px-2 py-0.5 rounded bg-emerald-600 text-white">SUGO</span>
             </div>
             <p id="tracker-sugo-store" class="text-xs font-extrabold text-emerald-900 hidden"></p>
+            <p id="tracker-sugo-pickup" class="text-xs text-slate-800 hidden"></p>
             <p id="tracker-sugo-message" class="text-xs font-bold text-slate-900 whitespace-pre-line leading-relaxed">---</p>
           </div>
 
@@ -935,6 +951,10 @@
               </div>
 
               <input type="text" id="input-sugo-store" placeholder="Store name (e.g., Jollibee)"
+                class="w-full min-h-[44px] px-3.5 py-2 rounded-xl bg-white border border-slate-200 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/15 text-sm text-slate-900 placeholder-slate-400 outline-none transition" />
+
+              <input type="text" id="input-sugo-branch" maxlength="80" placeholder="Branch / address (e.g., Jollibee Poblacion, near plaza)"
+                aria-label="Store branch or address (optional)"
                 class="w-full min-h-[44px] px-3.5 py-2 rounded-xl bg-white border border-slate-200 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/15 text-sm text-slate-900 placeholder-slate-400 outline-none transition" />
 
               <div>
@@ -1189,7 +1209,8 @@
     let lastOverlayAnnounced = false;
 
     let fareConfig = loadFareConfig();
-    let soundEnabled = true;
+    // One sound toggle for tones and meter voice; remembered across reloads (EHatud.voice mute).
+    let soundEnabled = !(window.EHatud && EHatud.voice && EHatud.voice.muted);
     let audioCtx = null;
 
     let currentPassengerAccount = null;
@@ -1339,15 +1360,9 @@
       return `${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}`;
     }
 
-    function speakMaintenanceNotice(text) {
-      if (!soundEnabled || typeof window === "undefined" || !("speechSynthesis" in window)) return;
-      try {
-        window.speechSynthesis.cancel();
-        const utterance = new SpeechSynthesisUtterance(text);
-        utterance.lang = "en-US";
-        window.speechSynthesis.speak(utterance);
-      } catch (e) {}
-    }
+    // Spoken announcements are reserved for meter/trip events (EHatud.voice.meterEvent); the
+    // maintenance banner and toasts carry this notice visually.
+    function speakMaintenanceNotice(text) {}
 
     function syncMaintenanceUI() {
       const warningBanner = document.getElementById("maintenance-warning-banner");
@@ -2066,6 +2081,28 @@
       }
     }
 
+    // ---- Permanent admin deletion ----
+    // Admin deletes leave a tombstone at e_hatud/deleted_accounts/<id>. A deleted account is never
+    // re-uploaded from this device's cache and its session is ended on every device. Registering
+    // again later (createdAtMs after the deletion) creates a new account and is allowed.
+    function isTombstoneFor(tomb, rec) {
+      if (!tomb || typeof tomb !== "object") return false;
+      return !(Number(rec && rec.createdAtMs) > Number(tomb.deletedAtMs || 0));
+    }
+    async function fetchAccountTombstone(id) {
+      if (!(isFirebaseLive && rtdb && id)) return { ok: false, tomb: null };
+      try {
+        const snap = await withTimeoutMs(get(ref(rtdb, `e_hatud/deleted_accounts/${id}`)), 6000);
+        return { ok: true, tomb: snap.exists() ? snap.val() : null };
+      } catch (e) {
+        return { ok: false, tomb: null };
+      }
+    }
+    function purgeLocalPassengerAccount(rec) {
+      if (!rec) return;
+      saveAccounts(loadAccounts().filter((a) => !(a.id === rec.id || samePhone(a.phone, rec.phone))));
+    }
+
     async function syncAccountToRemote(rec) {
       if (!(isFirebaseLive && rtdb && rec && rec.id)) return false;
       const r = ref(rtdb, `e_hatud/customer_accounts/${rec.id}`);
@@ -2078,6 +2115,9 @@
           }
           return true;
         } else if (rec.id === phoneAccountId(normalizePhone(rec.phone))) {
+          // Never resurrect an account the admin deleted (stale local cache / phone lookup).
+          const t = await fetchAccountTombstone(rec.id);
+          if (!t.ok || isTombstoneFor(t.tomb, rec)) return false;
           const { password, syncedAtMs, ...remoteRec } = rec;
           await set(r, remoteRec);
           return true;
@@ -2190,7 +2230,12 @@
         if (remote.rec) rec = remote.rec;
         if (rec && !rec.role) rec = { ...rec, role: "passenger" };
 
-        if (remote.ok && !remote.rec && rec && rec.syncedAtMs) {
+        let deletedByAdmin = false;
+        if (remote.ok && !remote.rec && rec) {
+          const t = await fetchAccountTombstone(rec.id || phoneAccountId(phoneKey));
+          deletedByAdmin = t.ok && isTombstoneFor(t.tomb, rec);
+        }
+        if (remote.ok && !remote.rec && rec && (rec.syncedAtMs || deletedByAdmin)) {
           // was on the server before but is gone now (deleted by admin): do not resurrect
           saveAccounts(loadAccounts().filter((a) => !(a.id === rec.id || samePhone(a.phone, rec.phone))));
           showToast("Account not found. Create an account if new.", "error");
@@ -2317,24 +2362,8 @@
       playTone(1040, 0.06, "sine", 0.3, 0.035);
     };
 
-    function speakRiderAssignedVoice(booking) {
-      if (!soundEnabled || typeof window === "undefined" || !("speechSynthesis" in window)) return;
-      try {
-        window.speechSynthesis.cancel();
-        const isSugo = booking && booking.serviceType === "sugo";
-        const phrase = isSugo
-          ? "A rider has accepted your sugo request and is heading to the pickup location."
-          : "Your rider is on the way! Please get ready near your pickup location.";
-        const utterance = new SpeechSynthesisUtterance(phrase);
-        utterance.lang = "en-US";
-        utterance.rate = 1.0;
-        utterance.pitch = 1.0;
-        setTimeout(() => {
-          if (!soundEnabled || !("speechSynthesis" in window)) return;
-          window.speechSynthesis.speak(utterance);
-        }, 280);
-      } catch (e) {}
-    }
+    // Rider-assigned is signalled by the chime + toast; voice is reserved for meter/trip events.
+    function speakRiderAssignedVoice(booking) {}
 
     function playChimeSound() {
       if (!soundEnabled) return;
@@ -2343,8 +2372,38 @@
       playTone(1318.5, 0.26, "sine", 0.95, 0.24);
     }
 
+    function renderSoundToggleUI() {
+      const icon = document.getElementById("sound-icon");
+      const label = document.getElementById("sound-label");
+      const btn = document.getElementById("btn-sound-toggle");
+      if (!icon || !label || !btn) return;
+      icon.className = soundEnabled ? "fa-solid fa-volume-high text-sm" : "fa-solid fa-volume-xmark text-sm";
+      label.textContent = soundEnabled ? "Sound ON" : "Muted";
+      btn.setAttribute("aria-pressed", soundEnabled ? "true" : "false");
+      btn.className = soundEnabled
+        ? "w-9 h-9 rounded-full bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-emerald-700 flex items-center justify-center transition"
+        : "w-9 h-9 rounded-full bg-slate-100 hover:bg-slate-200 border border-slate-300 text-slate-600 flex items-center justify-center transition";
+    }
+
+    // Meter/trip voice lines: announced once per transition (keyed by its RTDB timestamp) and only
+    // while fresh, so snapshot refreshes and reloads never repeat them.
+    function announceMeterTransitions(booking) {
+      if (!booking || !booking.id) return;
+      const id = String(booking.id);
+      const now = EHatud.now();
+      const fresh = (t) => Number(t) > 0 && Math.abs(now - Number(t)) < 45000;
+      if (booking.meterStartedAtMs && fresh(booking.meterStartedAtMs)) EHatud.voice.meterEvent("started", `${id}:${booking.meterStartedAtMs}`);
+      if (booking.status === "accepted" && booking.meterPaused && fresh(booking.meterPausedAtMs)) EHatud.voice.meterEvent("paused", `${id}:${booking.meterPausedAtMs}`);
+      const seg = Number(booking.meterSegmentStartedAtMs || 0);
+      if (booking.status === "accepted" && !booking.meterPaused && seg && seg !== Number(booking.meterStartedAtMs) && fresh(seg)) EHatud.voice.meterEvent("resumed", `${id}:${seg}`);
+      if (booking.status === "completed" && fresh(booking.completedAtMs)) EHatud.voice.meterEvent("completed", id);
+    }
+
+    renderSoundToggleUI();
+
     window.toggleSoundSystem = function () {
       soundEnabled = !soundEnabled;
+      EHatud.voice.setMuted(!soundEnabled);
       const icon = document.getElementById("sound-icon");
       const label = document.getElementById("sound-label");
       const btn = document.getElementById("btn-sound-toggle");
@@ -2484,8 +2543,9 @@
       return `${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}`;
     }
 
-    // Same computation as the rider app (EHatud.meter in ehatud-core.js): server-anchored time,
-    // pinned route distance (+ any drop-off extension), offline pauses from RTDB.
+    // Same computation as the rider app (EHatud.meter in ehatud-core.js): Base Fare + live GPS
+    // distance confirmed in RTDB + waiting time on the shared server-anchored clock. The meter
+    // keeps running through the rider's dead zones; nothing here pauses it.
     function computeSyncedMeterBreakdown(booking) {
       const m = EHatud.meter.compute(booking, { fareConfig });
       return {
@@ -2512,7 +2572,7 @@
       if (distEl) distEl.textContent = EHatud.meter.distanceLabel(meterCalc.meter);
       if (waitEl) waitEl.textContent = `${meterCalc.elapsedClock}${meterCalc.isPaused ? " (Paused)" : ""} • ₱${meterCalc.waitingCharge}`;
       if (totalEl) totalEl.textContent = `₱${meterCalc.totalFare}`;
-      if (labelEl) labelEl.textContent = meterCalc.isOffline ? "Total (Paused • Rider Offline)" : (meterCalc.isPaused ? "Total (Paused)" : "Total");
+      if (labelEl) labelEl.textContent = meterCalc.isPaused ? "Total (Paused)" : "Total";
       const itemRow = document.getElementById("meter-itemcost-row");
       const dueRow = document.getElementById("meter-totaldue-row");
       if (itemRow) itemRow.classList.toggle("hidden", !isSugo);
@@ -2593,41 +2653,10 @@
       });
     }
 
-    // Street map with building / shop / school / landmark names (OpenStreetMap) so pins can be
-    // checked against real places; Satellite stays one tap away. Falls back to CARTO Voyager if
-    // the street tiles fail to load.
+    // Satellite-only map (Esri imagery + road/place reference labels) with a debounced, cached
+    // POI / landmark label overlay at zoom >= 15 (see EHatud.map in ehatud-core.js).
     function addMapTileLayers(map) {
-      const street = L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
-        maxZoom: 19,
-        keepBuffer: 4,
-        attribution: "&copy; OpenStreetMap contributors"
-      });
-      const fallback = L.tileLayer("https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png", {
-        maxZoom: 19,
-        subdomains: "abcd",
-        attribution: "&copy; OpenStreetMap &copy; CARTO"
-      });
-      const satellite = L.layerGroup([
-        L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}", {
-          maxZoom: 19,
-          keepBuffer: 4,
-          attribution: "Tiles &copy; Esri"
-        }),
-        L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}", {
-          maxZoom: 19,
-          opacity: 0.85
-        })
-      ]);
-      let streetErrors = 0;
-      street.on("tileerror", () => {
-        streetErrors += 1;
-        if (streetErrors === 4 && map.hasLayer(street)) {
-          map.removeLayer(street);
-          fallback.addTo(map);
-        }
-      });
-      street.addTo(map);
-      L.control.layers({ "Street": street, "Satellite": satellite }, null, { position: "topright", collapsed: true }).addTo(map);
+      return EHatud.map.addSatelliteLayers(map);
     }
 
     function refreshMapContainers() {
@@ -2928,9 +2957,10 @@
       if (booking.status === "accepted" && liveRiderCoords && typeof liveRiderCoords.lat === "number" && typeof liveRiderCoords.lng === "number") {
         points.push([liveRiderCoords.lat, liveRiderCoords.lng]);
         L.marker([liveRiderCoords.lat, liveRiderCoords.lng], { icon: createMotoDivIcon(booking.riderName || "Rider") }).addTo(group);
+        const riderSignalWeak = hasPickedUp && !booking.meterPaused && Number(booking.meterHeartbeatAtMs) > 0 && EHatud.now() - Number(booking.meterHeartbeatAtMs) > 25000;
         etaEl.textContent = booking.meterPaused
-          ? (booking.meterPauseReason === "rider_offline" ? "Paused • Rider Offline" : "Paused (Emergency)")
-          : (hasPickedUp ? "Picked Up • Meter Running" : "Rider Assigned");
+          ? "Paused (Emergency)"
+          : (riderSignalWeak ? "Meter Running • Rider reconnecting" : (hasPickedUp ? "Picked Up • Meter Running" : "Rider Assigned"));
       } else if (booking.status === "accepted") {
         etaEl.textContent = hasPickedUp ? "Picked Up • Meter Running" : "Rider Assigned";
       } else {
@@ -3591,7 +3621,7 @@
       updateSelectedRouteUI();
       if (shouldFocusNow) focusMapOnUserGps(lat, lng);
       pushLivePickupCoordinates(lat, lng, nearest);
-      if (showNotice) { EHatud.voice.say(serviceMode === "sugo" ? "Drop-off location locked" : "Pickup location locked"); showToast("Area location locked!", "success"); }
+      if (showNotice) { showToast("Area location locked!", "success"); }
     }
 
     function startWatchingGps(showNotice = false) {
@@ -3691,6 +3721,8 @@
       const isSugo = serviceMode === "sugo";
       const sugoStore = document.getElementById("input-sugo-store").value.trim();
       const sugoMessage = document.getElementById("input-sugo-message").value.trim();
+      const sugoBranchEl = document.getElementById("input-sugo-branch");
+      const sugoBranch = sugoBranchEl ? sugoBranchEl.value.trim().slice(0, 80) : "";
 
       if (isSugo) {
         if (!sugoStore) {
@@ -3763,6 +3795,7 @@
         serviceType: isSugo ? "sugo" : "ride",
         sugoMessage: isSugo ? sugoMessage : "",
         sugoStore: isSugo ? sugoStore : "",
+        sugoBranch: isSugo ? sugoBranch : "",
         passengerAccountId: currentPassengerAccount.id,
         passengerName: currentPassengerAccount.name,
         passengerPhone: currentPassengerAccount.phone,
@@ -3823,6 +3856,7 @@
         if (isSugo) {
           document.getElementById("input-sugo-message").value = "";
           document.getElementById("input-sugo-store").value = "";
+          if (document.getElementById("input-sugo-branch")) document.getElementById("input-sugo-branch").value = "";
         }
 
         lastKnownStatus = "pending";
@@ -3890,9 +3924,19 @@
         setLiveSyncBadge("Cloud Sync Error", "connecting");
         fallbackToLocalSync();
       }));
-      custUnsubs.push(onValue(ref(rtdb, `e_hatud/customer_accounts/${id}`), (snapshot) => {
+      custUnsubs.push(onValue(ref(rtdb, `e_hatud/customer_accounts/${id}`), async (snapshot) => {
         const v = snapshot.val();
-        if (v && typeof v === "object") syncAccountSuspensionFromRecord({ id: v.id || id, ...v });
+        if (v && typeof v === "object") { syncAccountSuspensionFromRecord({ id: v.id || id, ...v }); return; }
+        // Record gone: if the admin deleted it, end this session and drop the cached copy.
+        const acc = currentPassengerAccount;
+        if (!acc || String(acc.id) !== String(id)) return;
+        const t = await fetchAccountTombstone(id);
+        if (t.ok && (isTombstoneFor(t.tomb, acc) || acc.syncedAtMs)) {
+          if (!currentPassengerAccount || String(currentPassengerAccount.id) !== String(id)) return;
+          purgeLocalPassengerAccount(acc);
+          logoutPassengerAccount();
+          showToast("This account was deleted by the admin.", "error");
+        }
       }, () => {}));
     }
     setInterval(() => {
@@ -3908,7 +3952,20 @@
       }
     }, 1500);
 
+    let cancelBookingBusy = false;
     window.cancelActivePassengerBooking = async function () {
+      if (cancelBookingBusy) return;
+      cancelBookingBusy = true;
+      const cancelBtns = document.querySelectorAll('[onclick*="cancelActivePassengerBooking"]');
+      cancelBtns.forEach((b) => { b.disabled = true; b.setAttribute("aria-busy", "true"); });
+      try { await cancelActivePassengerBookingInner(); }
+      finally {
+        cancelBookingBusy = false;
+        cancelBtns.forEach((b) => { b.disabled = false; b.setAttribute("aria-busy", "false"); });
+      }
+    };
+
+    async function cancelActivePassengerBookingInner() {
       if (!passengerActiveBookingId) return;
       const currentBooking = allBookings.find((b) => String(b.id) === String(passengerActiveBookingId));
       if (!currentBooking || currentBooking.status !== "pending") {
@@ -3922,11 +3979,14 @@
       const updatedAtMs = EHatud.now();
       try {
         if (isFirebaseLive && rtdb) {
-          const tx = await runTransaction(ref(rtdb, `e_hatud/bookings/${passengerActiveBookingId}`), (d) => {
-            if (!d) return d;
-            if (d.status !== "pending") return undefined;
-            return { ...d, status: "cancelled", updatedAtMs };
-          });
+          const tx = await Promise.race([
+            runTransaction(ref(rtdb, `e_hatud/bookings/${passengerActiveBookingId}`), (d) => {
+              if (!d) return d;
+              if (d.status !== "pending") return undefined;
+              return { ...d, status: "cancelled", cancelledBy: currentPassengerAccount.id, cancelledAtMs: updatedAtMs, updatedAtMs };
+            }),
+            new Promise((_, rej) => setTimeout(() => rej(new Error("timeout")), 12000))
+          ]);
           if (!tx.committed) {
             showToast("Rider already accepted. Please call your rider to cancel.", "warning");
             renderPassengerView();
@@ -3947,9 +4007,9 @@
         renderPassengerView();
         showToast("Request cancelled.", "info");
       } catch (e) {
-        showToast("Unable to cancel right now.", "error");
+        showToast(navigator.onLine === false ? "You're offline. Reconnect to cancel." : "Unable to cancel right now.", "error");
       }
-    };
+    }
 
     function renderPassengerView() {
       if (!currentPassengerAccount) return;
@@ -3973,6 +4033,7 @@
 
       const booking = allBookings.find((b) => String(b.id) === String(passengerActiveBookingId));
       if (!booking && !bookingsSnapshotReady) return;
+      if (booking) announceMeterTransitions(booking);
       if (!booking || booking.status === "cancelled") {
         stopLiveGpsWatcher();
         passengerActiveBookingId = null;
@@ -4037,6 +4098,11 @@
           sugoStoreEl.classList.remove("hidden");
         } else {
           sugoStoreEl.classList.add("hidden");
+        }
+        const sugoPickupEl = document.getElementById("tracker-sugo-pickup");
+        if (sugoPickupEl) {
+          sugoPickupEl.innerHTML = `<span class="font-bold">Pick up:</span> ${escapeHTML(EHatud.sugoPickupText(booking))}`;
+          sugoPickupEl.classList.remove("hidden");
         }
       } else {
         sugoBox.classList.add("hidden");
