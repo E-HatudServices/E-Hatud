@@ -80,7 +80,7 @@
     var waitingFee = Math.round(Math.floor(elapsedMs / 60000) * r.timeRatePerMin);
     var deliveryFare = Math.round(r.baseFare + distanceFee);
     var total = deliveryFare + waitingFee;
-    var itemCost = b.serviceType === "sugo" ? Math.max(0, Math.round(mNum(b.itemCost))) : 0;
+    var itemCost = b.serviceType === "sugo" ? Math.max(0, Math.round(mNum(b.itemCost != null ? b.itemCost : b.itemsReceiptTotal))) : 0;
     return {
       baseFare: r.baseFare, ratePerKm: r.ratePerKm, timeRatePerMin: r.timeRatePerMin, gps: isGpsMeter(b),
       routeKm: k.routeKm, extraKm: k.extraKm, km: k.km, distanceFee: distanceFee,
@@ -297,13 +297,214 @@
     var area = String(b.pickupName || "").trim();
     var c = b.pickupCoords, coords = c && isFinite(Number(c.lat)) && isFinite(Number(c.lng)) ? Number(c.lat).toFixed(5) + ", " + Number(c.lng).toFixed(5) : "";
     if (branch) return branch + (area && branch.toLowerCase().indexOf(area.toLowerCase()) < 0 ? " \u2014 " + area : "");
-    if (area) return area + (coords ? " (pin " + coords + ")" : "");
-    return coords ? "Pin " + coords : "Not specified";
+    if (area) return cleanPlace(area);
+    return coords ? "Pinned location" : "Not specified";
   }
+
+  /* Display-only: strip raw GPS text such as "(pin 8.55650, 124.52350)" or "(8.5565, 124.5235)"
+     from a pickup/drop-off label. The lat/lng stored in RTDB and used by the map are untouched. */
+  function cleanPlace(text) {
+    return String(text == null ? "" : text)
+      .replace(/\s*\((?:pin\s*)?-?\d+(?:\.\d+)?\s*,\s*-?\d+(?:\.\d+)?\)/gi, "")
+      .replace(/^\s*pin\s+-?\d+(?:\.\d+)?\s*,\s*-?\d+(?:\.\d+)?\s*$/i, "Pinned location")
+      .replace(/\s{2,}/g, " ").trim();
+  }
+
+  /* ---- In-app chat (customer <-> rider), Realtime Database only ----
+     e_hatud/chats/{bookingId}/messages/{pushId} = { senderRole, senderId, text, timestamp }
+     e_hatud/chats/{bookingId}/lastReadAt/{role}  = ms of the newest message that role has seen
+     Each app calls chat.init(firebaseFns, opts) once, then chat.bind(bookingId | null) on every render:
+     binding a new id swaps the listeners, null tears them down and closes the sheet. Text is always
+     rendered with textContent (never innerHTML). */
+  var chat = (function () {
+    var fb = null, opts = null, bookingId = null, unsubs = [], messages = [], lastReadMine = 0;
+    var isOpen = false, sending = false, seenIds = null, sheet = null, listEl = null, inputEl = null, sendBtn = null, titleEl = null, subEl = null;
+    var MAX_LEN = 500;
+
+    function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+    function fmtTime(ms) { try { return new Date(ms).toLocaleTimeString("en-PH", { timeZone: "Asia/Manila", hour: "numeric", minute: "2-digit" }); } catch (e) { return ""; } }
+
+    function buildSheet() {
+      if (sheet || !document.body) return;
+      sheet = el("div", "eh-chat-sheet hidden"); sheet.id = "eh-chat-sheet";
+      sheet.setAttribute("role", "dialog"); sheet.setAttribute("aria-modal", "true"); sheet.setAttribute("aria-labelledby", "eh-chat-title");
+      var panel = el("div", "eh-chat-panel");
+      var head = el("div", "flex items-center justify-between gap-3 px-4 py-3 border-b border-slate-200");
+      head.style.cssText = "display:flex;align-items:center;justify-content:space-between;gap:.75rem;padding:.75rem 1rem;border-bottom:1px solid #e2e8f0";
+      var hl = el("div", ""); hl.style.minWidth = "0";
+      titleEl = el("h3", "", "Messages"); titleEl.id = "eh-chat-title"; titleEl.style.cssText = "font:800 15px/1.2 Inter,system-ui,sans-serif;color:#0f172a;margin:0";
+      subEl = el("p", "", ""); subEl.style.cssText = "font:600 11px/1.3 Inter,system-ui,sans-serif;color:#64748b;margin:.1rem 0 0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis";
+      hl.appendChild(titleEl); hl.appendChild(subEl);
+      var close = el("button", "", "×"); close.type = "button"; close.id = "eh-chat-close"; close.setAttribute("aria-label", "Close chat");
+      close.style.cssText = "width:36px;height:36px;border-radius:9999px;border:1px solid #e2e8f0;background:#f1f5f9;color:#334155;font:700 20px/1 system-ui;flex-shrink:0;cursor:pointer";
+      close.onclick = function () { closeSheet(); };
+      head.appendChild(hl); head.appendChild(close);
+      listEl = el("div", "eh-chat-list"); listEl.id = "eh-chat-list"; listEl.setAttribute("aria-live", "polite");
+      var form = el("form", "eh-chat-form"); form.id = "eh-chat-form";
+      inputEl = el("textarea"); inputEl.id = "eh-chat-input"; inputEl.rows = 1; inputEl.maxLength = MAX_LEN; inputEl.placeholder = "Type a message…"; inputEl.setAttribute("aria-label", "Message");
+      sendBtn = el("button", "", "Send"); sendBtn.type = "submit"; sendBtn.id = "eh-chat-send";
+      form.appendChild(inputEl); form.appendChild(sendBtn);
+      form.addEventListener("submit", function (ev) { ev.preventDefault(); send(); });
+      inputEl.addEventListener("keydown", function (ev) {
+        if (ev.key === "Enter" && !ev.shiftKey && !ev.isComposing) { ev.preventDefault(); send(); }
+      });
+      panel.appendChild(head); panel.appendChild(listEl); panel.appendChild(form);
+      sheet.appendChild(panel);
+      sheet.addEventListener("click", function (ev) { if (ev.target === sheet) closeSheet(); });
+      document.addEventListener("keydown", function (ev) { if (ev.key === "Escape" && isOpen) closeSheet(); });
+      document.body.appendChild(sheet);
+    }
+
+    function unreadCount() {
+      if (!opts) return 0;
+      var n = 0;
+      for (var i = 0; i < messages.length; i++) if (messages[i].senderRole !== opts.role && messages[i].timestamp > lastReadMine) n++;
+      return n;
+    }
+    function updateBadges() {
+      var n = isOpen ? 0 : unreadCount();
+      ((opts && opts.badgeIds) || []).forEach(function (id) {
+        var b = document.getElementById(id); if (!b) return;
+        b.textContent = n > 9 ? "9+" : String(n);
+        b.classList.toggle("hidden", n === 0);
+      });
+      ((opts && opts.buttonIds) || []).forEach(function (id) {
+        var b = document.getElementById(id); if (!b) return;
+        b.disabled = !bookingId;
+        b.classList.toggle("opacity-50", !bookingId);
+        b.setAttribute("aria-label", n ? "Messages, " + n + " unread" : "Messages");
+      });
+    }
+
+    function renderList() {
+      if (!listEl) return;
+      var nearBottom = listEl.scrollHeight - listEl.scrollTop - listEl.clientHeight < 80;
+      listEl.textContent = "";
+      if (!messages.length) {
+        var empty = el("p", "", "No messages yet. Say hi!");
+        empty.style.cssText = "margin:auto;text-align:center;color:#94a3b8;font:600 12px Inter,system-ui,sans-serif";
+        listEl.appendChild(empty);
+      }
+      messages.forEach(function (m) {
+        var mine = m.senderRole === opts.role;
+        var b = el("div", "eh-chat-msg " + (mine ? "is-mine" : "is-theirs"));
+        b.appendChild(document.createTextNode(m.text));
+        var t = el("time", "", (mine ? "You" : (m.senderRole === "rider" ? "Rider" : "Customer")) + " • " + fmtTime(m.timestamp) + (m.pending ? " • sending" : ""));
+        b.appendChild(t);
+        listEl.appendChild(b);
+      });
+      if (isOpen && (nearBottom || listEl.dataset.forceScroll === "1")) {
+        listEl.dataset.forceScroll = "";
+        listEl.scrollTop = listEl.scrollHeight;
+      }
+    }
+
+    function markRead() {
+      if (!fb || !bookingId || !messages.length) return;
+      var newest = 0;
+      messages.forEach(function (m) { if (m.senderRole !== opts.role && m.timestamp > newest) newest = m.timestamp; });
+      if (newest <= lastReadMine) return;
+      lastReadMine = newest;
+      try { fb.set(fb.ref(fb.db(), "e_hatud/chats/" + bookingId + "/lastReadAt/" + opts.role), newest).catch(function () {}); } catch (e) {}
+      updateBadges();
+    }
+
+    function teardown() {
+      unsubs.forEach(function (u) { try { u(); } catch (e) {} });
+      unsubs = []; messages = []; lastReadMine = 0; seenIds = null;
+    }
+
+    function bind(id) {
+      id = id ? String(id) : null;
+      if (id === bookingId) { updateBadges(); return; }
+      teardown();
+      bookingId = id;
+      if (!id) { closeSheet(); updateBadges(); return; }
+      if (!fb || !fb.db()) { bookingId = null; updateBadges(); return; }
+      var base = "e_hatud/chats/" + id;
+      var boundId = id;
+      unsubs.push(fb.onValue(fb.query(fb.ref(fb.db(), base + "/messages"), fb.limitToLast(200)), function (snap) {
+        if (boundId !== bookingId) return;
+        var list = [];
+        snap.forEach(function (c) {
+          var v = c.val();
+          if (v && typeof v.text === "string" && (v.senderRole === "customer" || v.senderRole === "rider")) {
+            list.push({ id: c.key, senderRole: v.senderRole, text: v.text.slice(0, MAX_LEN), timestamp: Number(v.timestamp) || 0 });
+          }
+        });
+        list.sort(function (a, b) { return a.timestamp - b.timestamp || (a.id < b.id ? -1 : 1); });
+        var fresh = [];
+        if (seenIds) list.forEach(function (m) { if (!seenIds[m.id] && m.senderRole !== opts.role) fresh.push(m); });
+        seenIds = {}; list.forEach(function (m) { seenIds[m.id] = 1; });
+        messages = list;
+        renderList();
+        if (isOpen && !document.hidden) markRead();
+        updateBadges();
+        if (fresh.length && !isOpen && typeof opts.onIncoming === "function") { try { opts.onIncoming(fresh[fresh.length - 1]); } catch (e) {} }
+      }, function () {}));
+      unsubs.push(fb.onValue(fb.ref(fb.db(), base + "/lastReadAt/" + opts.role), function (snap) {
+        if (boundId !== bookingId) return;
+        var v = Number(snap.val()) || 0;
+        if (v > lastReadMine) lastReadMine = v;
+        updateBadges();
+      }, function () {}));
+      updateBadges();
+    }
+
+    function openSheet() {
+      if (!bookingId) return;
+      buildSheet();
+      isOpen = true;
+      if (titleEl) titleEl.textContent = (opts.title && opts.title()) || "Messages";
+      if (subEl) subEl.textContent = (opts.subtitle && opts.subtitle()) || "";
+      sheet.classList.remove("hidden");
+      listEl.dataset.forceScroll = "1";
+      renderList();
+      listEl.scrollTop = listEl.scrollHeight;
+      markRead();
+      updateBadges();
+      setTimeout(function () { try { inputEl.focus({ preventScroll: true }); } catch (e) {} }, 60);
+    }
+    function closeSheet() {
+      if (!sheet) { isOpen = false; return; }
+      isOpen = false;
+      sheet.classList.add("hidden");
+      if (inputEl) inputEl.blur();
+      updateBadges();
+    }
+
+    async function send() {
+      if (sending || !fb || !bookingId || !inputEl) return;
+      var text = String(inputEl.value || "").replace(/\r\n?/g, "\n").trim().slice(0, MAX_LEN);
+      if (!text) return;
+      sending = true; if (sendBtn) sendBtn.disabled = true;
+      try {
+        var msg = { senderRole: opts.role, senderId: String((opts.myId && opts.myId()) || ""), text: text, timestamp: now() };
+        var p = fb.push(fb.ref(fb.db(), "e_hatud/chats/" + bookingId + "/messages"), msg);
+        inputEl.value = "";
+        if (listEl) listEl.dataset.forceScroll = "1";
+        // push() fires local listeners at once (also offline); the write itself syncs when online.
+        await Promise.race([p, new Promise(function (r) { setTimeout(r, 8000); })]);
+      } catch (e) {
+        if (typeof opts.onError === "function") opts.onError(e);
+      } finally {
+        sending = false; if (sendBtn) sendBtn.disabled = false;
+        try { inputEl.focus({ preventScroll: true }); } catch (e) {}
+      }
+    }
+
+    document.addEventListener("visibilitychange", function () { if (!document.hidden && isOpen) markRead(); });
+
+    return {
+      init: function (firebaseFns, o) { fb = firebaseFns; opts = o || {}; if (document.body) buildSheet(); else document.addEventListener("DOMContentLoaded", buildSheet); },
+      bind: bind, open: openSheet, close: closeSheet,
+      unread: unreadCount, isOpen: function () { return isOpen; }, boundId: function () { return bookingId; }
+    };
+  })();
 
   /* Safe mode: open any page with ?safe=1 to disable voice/updater/SW and wipe E-Hatud caches (for troubleshooting). */
   if (/[?&]safe=1/.test(location.search)) {
-    W.EHatud = { now: now, trustedNow: now, setServerOffset: setServerOffset, meter: meter, gps: gps, map: mapKit, sugoPickupText: sugoPickupText,
+    W.EHatud = { now: now, trustedNow: now, setServerOffset: setServerOffset, meter: meter, gps: gps, map: mapKit, sugoPickupText: sugoPickupText, cleanPlace: cleanPlace, chat: chat,
       voice: { muted: true, say: function () {}, meterEvent: function () { return false; }, setMuted: function () { return true; }, toggle: function () { return true; } }, updater: { init: function () {}, onRemote: function () {} } };
     if ("serviceWorker" in navigator) navigator.serviceWorker.getRegistrations().then(function (rs) { rs.forEach(function (r) { r.unregister(); }); });
     if (W.caches) caches.keys().then(function (ks) { ks.forEach(function (k) { caches.delete(k); }); });
@@ -413,7 +614,7 @@
   }
 
   W.EHatud = {
-    now: now, trustedNow: now, setServerOffset: setServerOffset, voice: voice, meter: meter, gps: gps, map: mapKit, sugoPickupText: sugoPickupText,
+    now: now, trustedNow: now, setServerOffset: setServerOffset, voice: voice, meter: meter, gps: gps, map: mapKit, sugoPickupText: sugoPickupText, cleanPlace: cleanPlace, chat: chat,
     updater: { init: function (o) { if (o && o.hasActiveTrip) hasActiveTrip = o.hasActiveTrip; buildUI(); }, onRemote: onRemote }
   };
 

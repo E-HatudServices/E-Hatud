@@ -583,18 +583,27 @@
 
         <!-- 2. Active Accepted Ride / Sugo Card -->
         <section id="rider-active-card" class="hidden bg-white rounded-2xl border-2 border-emerald-500 p-4 shadow-md space-y-4">
-          <div class="flex items-center justify-between gap-2 border-b border-slate-100 pb-3">
+          <div class="flex items-center justify-between gap-2 border-b border-slate-100 pb-2.5">
             <div id="rider-active-status-icon" class="w-10 h-10 rounded-full bg-emerald-100 text-emerald-700 flex items-center justify-center shrink-0">
               <i class="fa-solid fa-motorcycle"></i>
             </div>
 
-            <a id="rider-call-passenger" href="tel:" onclick="playTapSound()" title="Call Passenger"
-              class="min-h-[36px] px-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold flex items-center gap-1.5 shadow-xs transition shrink-0">
-              <i class="fa-solid fa-phone"></i>
-              <span>Call Passenger</span>
-            </a>
+            <div class="flex items-center gap-1.5 shrink-0">
+              <button type="button" id="btn-rider-open-chat" onclick="playTapSound(); openTripChat()" title="Message Passenger"
+                class="eh-chat-pill relative min-h-[36px] px-3 rounded-xl bg-white hover:bg-emerald-50 border border-emerald-300 text-emerald-800 text-xs font-extrabold flex items-center gap-1.5 shadow-xs transition shrink-0">
+                <i class="fa-solid fa-comment-dots"></i>
+                <span>Message</span>
+                <span id="rider-chat-unread" class="eh-unread-badge hidden">0</span>
+              </button>
+              <a id="rider-call-passenger" href="tel:" onclick="playTapSound()" title="Call Passenger"
+                class="min-h-[36px] px-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold flex items-center gap-1.5 shadow-xs transition shrink-0">
+                <i class="fa-solid fa-phone"></i>
+                <span>Call Passenger</span>
+              </a>
+            </div>
           </div>
 
+          <!-- Fare breakdown: Base Fare -> Distance -> Waiting Time -> Store Receipt (Sugo) -> Total -->
           <div class="eh-meter rounded-xl border border-emerald-200 bg-emerald-50/60 p-3 space-y-2 text-xs">
             <div class="flex items-center justify-between">
               <span class="text-slate-600 font-medium">Base Fare</span>
@@ -611,44 +620,68 @@
               <span id="rider-meter-time" class="font-bold text-slate-900">00:00 • ₱0</span>
             </div>
 
+            <div id="rider-meter-itemcost-row" class="hidden space-y-1.5">
+              <div class="flex items-center justify-between">
+                <span class="text-slate-600 font-medium">Store Receipt</span>
+                <span id="rider-meter-itemcost" class="font-bold text-slate-900">₱0</span>
+              </div>
+              <div id="rider-sugo-itemcost-box" class="flex items-center gap-1.5">
+                <label for="rider-sugo-itemcost-input" class="sr-only">Amount on store receipt</label>
+                <input type="number" id="rider-sugo-itemcost-input" inputmode="decimal" min="0" step="1" placeholder="₱ amount on receipt"
+                  class="flex-1 min-w-0 min-h-[38px] px-2.5 rounded-lg bg-white border border-emerald-200 focus:border-emerald-500 text-sm text-slate-900 outline-none" />
+                <button type="button" id="btn-rider-save-itemcost" onclick="playTapSound(); saveSugoItemCost()"
+                  class="min-h-[38px] px-3 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold shrink-0 transition">Save</button>
+                <button type="button" id="btn-rider-reset-itemcost" onclick="playTapSound(); resetSugoItemCost()"
+                  class="min-h-[38px] px-3 rounded-lg bg-white hover:bg-slate-100 border border-slate-300 text-slate-700 text-xs font-bold shrink-0 transition">Reset</button>
+              </div>
+            </div>
+
             <div class="border-t border-emerald-200/80 pt-2 flex items-center justify-between">
               <span id="rider-meter-bottom-label" class="font-extrabold text-slate-800">Total</span>
               <span id="rider-meter-bottom-total" class="text-sm font-extrabold text-emerald-700">₱20</span>
             </div>
 
-            <div id="rider-meter-itemcost-row" class="hidden flex items-center justify-between">
-              <span class="text-slate-600 font-medium">Items (store receipt)</span>
-              <span id="rider-meter-itemcost" class="font-bold text-slate-900">₱0</span>
-            </div>
-            <div id="rider-meter-totaldue-row" class="hidden flex items-center justify-between rounded-lg bg-white/80 border border-emerald-200 px-2.5 py-1.5">
-              <span class="font-extrabold text-slate-800">Collect from Customer</span>
-              <span id="rider-meter-totaldue" class="font-extrabold text-slate-900">₱0</span>
+            <!-- Kept for compatibility; the Total row above already includes the store receipt. -->
+            <div id="rider-meter-totaldue-row" class="hidden">
+              <span id="rider-meter-totaldue" class="hidden">₱0</span>
             </div>
           </div>
 
-          <div id="rider-active-sugo-box" class="hidden rounded-xl border border-emerald-200 bg-emerald-50/70 p-3.5 space-y-1.5">
-            <div class="flex items-center justify-between gap-2">
-              <span class="text-[10px] font-extrabold uppercase tracking-wider text-emerald-800 flex items-center gap-1">
-                <i class="fa-solid fa-bag-shopping"></i>
-                <span>Sugo Details</span>
-              </span>
-              <span class="text-[10px] font-extrabold uppercase px-2 py-0.5 rounded bg-emerald-600 text-white">SUGO</span>
+          <!-- Route summary. Sugo order: Pickup Location / Barangay -> Store -> Items -> Drop-off Area -->
+          <div id="rider-route-card" class="bg-slate-50 rounded-xl p-3 space-y-2 border border-slate-200/70">
+            <div id="rider-active-pickup-row" class="flex items-start gap-2.5">
+              <span class="pickup-ring-icon mt-1"></span>
+              <div class="flex-1 min-w-0">
+                <div class="flex items-center gap-1.5 flex-wrap">
+                  <span id="rider-active-pickup-label" class="text-[10px] font-bold uppercase text-slate-400">PICKUP AREA</span>
+                  <span id="rider-active-pickup-badge" class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800">Live GPS</span>
+                </div>
+                <p id="rider-active-pickup" class="text-sm font-bold text-slate-900 mt-0.5 leading-snug">---</p>
+                <p id="rider-active-pickup-note" class="text-xs text-slate-600 mt-0.5 hidden"></p>
+                <div id="rider-active-sugo-box" class="hidden mt-1 space-y-0.5">
+                  <p id="rider-active-sugo-store" class="text-xs font-extrabold text-emerald-900 hidden"></p>
+                  <p id="rider-active-sugo-pickup" class="hidden"></p>
+                  <p id="rider-active-sugo-message" class="text-xs font-bold text-slate-800 whitespace-pre-line leading-snug">---</p>
+                </div>
+              </div>
             </div>
-            <p id="rider-active-sugo-store" class="text-xs font-extrabold text-emerald-900 hidden"></p>
-            <p id="rider-active-sugo-pickup" class="text-xs text-slate-800 hidden"></p>
-            <p id="rider-active-sugo-message" class="text-xs font-bold text-slate-900 whitespace-pre-line leading-relaxed">---</p>
-            <div id="rider-sugo-itemcost-box" class="pt-2.5 mt-1.5 border-t border-emerald-200/80 space-y-1.5">
-              <label for="rider-sugo-itemcost-input" class="text-[11px] font-extrabold text-emerald-900 block">Item cost paid at store (separate from delivery fare)</label>
-              <div class="flex items-center gap-2">
-                <input type="number" id="rider-sugo-itemcost-input" inputmode="decimal" min="0" step="1" placeholder="₱ amount on receipt"
-                  class="flex-1 min-w-0 min-h-[44px] px-3 rounded-xl bg-white border border-emerald-200 focus:border-emerald-500 text-sm text-slate-900 outline-none" />
-                <button type="button" id="btn-rider-save-itemcost" onclick="playTapSound(); saveSugoItemCost()"
-                  class="min-h-[44px] px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold shrink-0 transition">Save</button>
+
+            <div id="rider-route-connector" class="border-l-2 border-dashed border-slate-300 h-2 ml-1.5"></div>
+
+            <div id="rider-active-dropoff-row" class="flex items-start gap-2.5">
+              <i class="fa-solid fa-location-dot text-amber-600 text-xs mt-1 ml-0.5"></i>
+              <div class="flex-1 min-w-0">
+                <div class="flex items-center gap-1.5 flex-wrap">
+                  <span id="rider-active-dropoff-label" class="text-[10px] font-bold uppercase text-slate-400">DROP-OFF BARANGAY</span>
+                  <span id="rider-active-dropoff-badge" class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-100 text-amber-800">Barangay</span>
+                </div>
+                <p id="rider-active-dropoff" class="text-sm font-bold text-slate-900 mt-0.5 leading-snug">---</p>
+                <p id="rider-active-dropoff-note" class="text-xs text-slate-600 mt-0.5 hidden"></p>
               </div>
             </div>
           </div>
 
-          <div class="space-y-1.5">
+          <div id="rider-map-wrap" class="eh-map-wrap space-y-1.5">
             <div class="flex items-center justify-between text-[11px] gap-2">
               <span class="font-bold text-slate-700 flex items-center gap-1.5">
                 <i class="fa-solid fa-route text-emerald-600"></i>
@@ -662,38 +695,15 @@
                 </button>
               </span>
             </div>
-            <div id="rider-live-map" class="w-full h-80 rounded-xl border border-slate-200 overflow-hidden z-10"></div>
-          </div>
-
-          <div class="bg-slate-50 rounded-xl p-3.5 space-y-2.5 border border-slate-200/70">
-            <div id="rider-active-pickup-row" class="flex items-start gap-2.5">
-              <span class="pickup-ring-icon mt-1"></span>
-              <div class="flex-1 min-w-0">
-                <div class="flex items-center gap-1.5 flex-wrap">
-                  <span id="rider-active-pickup-label" class="text-[10px] font-bold uppercase text-slate-400">PICKUP AREA</span>
-                  <span id="rider-active-pickup-badge" class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800">Live GPS</span>
-                </div>
-                <p id="rider-active-pickup" class="text-sm font-bold text-slate-900 mt-0.5">---</p>
-                <p id="rider-active-pickup-note" class="text-xs text-slate-600 mt-0.5 hidden"></p>
-              </div>
-            </div>
-
-            <div id="rider-route-connector" class="border-l-2 border-dashed border-slate-300 h-2.5 ml-1.5"></div>
-
-            <div id="rider-active-dropoff-row" class="flex items-start gap-2.5">
-              <i class="fa-solid fa-location-dot text-amber-600 text-xs mt-1 ml-0.5"></i>
-              <div class="flex-1 min-w-0">
-                <div class="flex items-center gap-1.5 flex-wrap">
-                  <span id="rider-active-dropoff-label" class="text-[10px] font-bold uppercase text-slate-400">DROP-OFF BARANGAY</span>
-                  <span id="rider-active-dropoff-badge" class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-100 text-amber-800">Barangay</span>
-                </div>
-                <p id="rider-active-dropoff" class="text-sm font-bold text-slate-900 mt-0.5">---</p>
-                <p id="rider-active-dropoff-note" class="text-xs text-slate-600 mt-0.5 hidden"></p>
-              </div>
-            </div>
+            <div id="rider-live-map" class="eh-live-map w-full h-80 rounded-xl border border-slate-200 overflow-hidden z-10"></div>
           </div>
 
           <div class="space-y-2 pt-1">
+            <button type="button" id="btn-rider-arrived" data-trip-action onclick="playTapSound(); markArrivedAtCustomer()"
+              class="hidden w-full min-h-[44px] px-4 rounded-xl bg-sky-600 hover:bg-sky-700 text-white font-extrabold text-xs shadow-sm flex items-center justify-center gap-2 transition">
+              <i class="fa-solid fa-location-pin-lock"></i>
+              <span id="btn-rider-arrived-label">Arrived at Customer</span>
+            </button>
             <button type="button" id="btn-rider-pickup" data-trip-action onclick="playTapSound(); startPickupMeter()"
               class="w-full min-h-[44px] px-4 rounded-xl bg-amber-500 hover:bg-amber-600 text-white font-extrabold text-xs shadow-sm flex items-center justify-center gap-2 transition">
               <i class="fa-solid fa-play"></i>
@@ -754,7 +764,7 @@
     import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
     import { getAnalytics } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-analytics.js";
     import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
-    import { getDatabase, ref, set, update, get, onValue, runTransaction, onDisconnect, query, orderByChild, equalTo, limitToLast } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-database.js";
+    import { getDatabase, ref, set, update, get, push, onValue, runTransaction, onDisconnect, query, orderByChild, equalTo, limitToLast } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-database.js";
 
     const firebaseConfig = {
       apiKey: "AIzaSyBNg991PhH-IugnTPbTUS6aBX2az60bLuE",
@@ -900,7 +910,53 @@
       orCr: ""
     };
 
+    // Leaflet measures its container once; when the active card appears, a modal closes, the phone rotates or
+    // the app returns from the background the box changes and tiles render grey/misaligned until the map
+    // re-measures. Re-measure on every such change (rAF + short settle delays + ResizeObserver).
+    let riderMapResizeObserver = null;
+    let riderMapResizeTimers = [];
+    function invalidateRiderMapNow() {
+      if (!riderMap) return;
+      const el = riderMap.getContainer();
+      if (!el || !el.isConnected || el.offsetWidth === 0 || el.offsetHeight === 0) return;
+      try { riderMap.invalidateSize({ animate: false, pan: false }); } catch (e) {}
+    }
+    function scheduleRiderMapResize() {
+      riderMapResizeTimers.forEach(clearTimeout);
+      requestAnimationFrame(() => requestAnimationFrame(invalidateRiderMapNow));
+      riderMapResizeTimers = [120, 350, 800].map((ms) => setTimeout(invalidateRiderMapNow, ms));
+    }
+    window.scheduleRiderMapResize = scheduleRiderMapResize;
+    function observeRiderMapBox(mapEl) {
+      if (!window.ResizeObserver || !mapEl) return;
+      if (riderMapResizeObserver) riderMapResizeObserver.disconnect();
+      let frame = 0;
+      riderMapResizeObserver = new ResizeObserver(() => {
+        cancelAnimationFrame(frame);
+        frame = requestAnimationFrame(invalidateRiderMapNow);
+      });
+      riderMapResizeObserver.observe(mapEl);
+    }
+    window.addEventListener("resize", scheduleRiderMapResize);
+    window.addEventListener("orientationchange", scheduleRiderMapResize);
+    document.addEventListener("visibilitychange", () => { if (!document.hidden) scheduleRiderMapResize(); });
+    window.addEventListener("pageshow", scheduleRiderMapResize);
+    // Any modal / card transition that finishes inside the app can change the map box.
+    document.addEventListener("transitionend", (ev) => {
+      if (riderMap && ev.target && ev.target.contains && ev.target.contains(riderMap.getContainer())) scheduleRiderMapResize();
+    });
+
+    // Modals / sheets opening or closing (settings, confirm, chat) and the active card toggling.
+    new MutationObserver((records) => {
+      if (!riderMap) return;
+      for (const r of records) {
+        const id = (r.target && r.target.id) || "";
+        if (/modal|sheet|rider-active-card/.test(id)) { scheduleRiderMapResize(); return; }
+      }
+    }).observe(document.body || document.documentElement, { attributes: true, attributeFilter: ["class"], subtree: true });
+
     function destroyRiderMap() {
+      if (riderMapResizeObserver) { riderMapResizeObserver.disconnect(); riderMapResizeObserver = null; }
       mapRenderToken += 1;
       if (riderMap) {
         try { riderMap.remove(); } catch (e) {}
@@ -1335,7 +1391,8 @@
     }
 
     function sanitizeLocationText(rawText, fallbackCoords) {
-      const cleaned = String(rawText || "").replace(/\s*\(-?\d+\.\d+,\s*-?\d+\.\d+\)/g, "").trim();
+      const cleaned = (window.EHatud && EHatud.cleanPlace) ? EHatud.cleanPlace(rawText)
+        : String(rawText || "").replace(/\s*\((?:pin\s*)?-?\d+(?:\.\d+)?\s*,\s*-?\d+(?:\.\d+)?\)/gi, "").trim();
       if (cleaned) {
         if (!cleaned.includes(",")) {
           const matchedLoc = LOCATIONS.find(
@@ -2120,7 +2177,7 @@
       }
       if (btn) btn.disabled = true;
       try {
-        const ok = await patchBooking(active.id, { itemCost: val, itemCostUpdatedAtMs: EHatud.now() });
+        const ok = await patchBooking(active.id, { itemCost: val, itemsReceiptTotal: val, itemCostUpdatedAtMs: EHatud.now() }, { guard: true });
         if (ok) {
           input.blur();
           showToast(isRiderOffline()
@@ -2129,6 +2186,58 @@
         }
       } finally {
         if (btn) btn.disabled = false;
+      }
+    };
+
+    // Reset clears the draft and sets the saved store receipt back to ₱0 in RTDB. The meter, waiting time and
+    // arrival step are untouched; the guarded write refuses a trip that is already completed or cancelled.
+    let itemCostResetBusy = false;
+    window.resetSugoItemCost = async function () {
+      if (itemCostResetBusy) return;
+      const active = getMyActiveBooking();
+      if (!active || active.serviceType !== "sugo") return;
+      const input = document.getElementById("rider-sugo-itemcost-input");
+      if (input) { input.value = ""; input.blur(); }
+      if (active.status !== "accepted" || active.completedAtMs || active.fareFinalizedAtMs) {
+        showToast("This trip is already finalized. The store receipt can no longer change.", "warning");
+        return;
+      }
+      const saved = Number(active.itemCost ?? active.itemsReceiptTotal ?? 0) || 0;
+      if (saved === 0) {
+        showToast("Store receipt is already ₱0.", "info");
+        return;
+      }
+      itemCostResetBusy = true;
+      const btn = document.getElementById("btn-rider-reset-itemcost");
+      if (btn) btn.disabled = true;
+      try {
+        const ok = await patchBooking(active.id, { itemCost: 0, itemsReceiptTotal: 0, itemCostUpdatedAtMs: EHatud.now() }, { guard: true });
+        if (ok) showToast(isRiderOffline() ? "Store receipt reset offline. It syncs when you reconnect." : "Store receipt reset to ₱0.", "success");
+      } finally {
+        itemCostResetBusy = false;
+        if (btn) btn.disabled = false;
+      }
+    };
+
+    // Step 1 of an accepted trip: the rider tells the customer they are at the pickup point (or store, for Sugo).
+    // Writes arrivedAtMs once; the shared trip-action lock stops double taps.
+    window.markArrivedAtCustomer = async function () {
+      if (tripActionBusy) return;
+      if (isMaintenanceActiveForRider()) {
+        showToast(maintenanceConfig.message || "Rider actions disabled during maintenance.", "warning");
+        return;
+      }
+      const active = getMyActiveBooking();
+      if (!active || active.arrivedAtMs || active.meterStartedAtMs) return;
+      setTripActionBusy(true);
+      try {
+        const ok = await patchBooking(active.id, { arrivedAtMs: EHatud.now(), riderStage: "arrived" }, { guard: true });
+        if (ok) {
+          const isSugo = active.serviceType === "sugo";
+          showToast(isSugo ? "Marked as arrived at the store. Start the Sugo meter when ready." : "Customer notified that you have arrived. Start the meter on pick up.", "success");
+        }
+      } finally {
+        setTripActionBusy(false);
       }
     };
 
@@ -2401,13 +2510,13 @@
       if (baseEl) baseEl.textContent = `₱${m.baseFare}`;
       if (distEl) distEl.textContent = EHatud.meter.distanceLabel(m);
       if (timeEl) timeEl.textContent = `${m.clock}${m.paused ? " (Paused)" : ""} • ₱${m.waitingFee}`;
-      if (totalEl) totalEl.textContent = `₱${m.total}`;
+      if (totalEl) totalEl.textContent = `₱${m.totalDue}`;
       if (labelEl) labelEl.textContent = m.paused ? "Total (Emergency Pause)" : (isRiderOffline() ? "Total (Offline • Running)" : "Total");
       const isSugo = booking.serviceType === "sugo";
       const itemRow = document.getElementById("rider-meter-itemcost-row");
       const dueRow = document.getElementById("rider-meter-totaldue-row");
       if (itemRow) itemRow.classList.toggle("hidden", !isSugo);
-      if (dueRow) dueRow.classList.toggle("hidden", !isSugo);
+      if (dueRow) dueRow.classList.add("hidden");
       const itemEl = document.getElementById("rider-meter-itemcost");
       const dueEl = document.getElementById("rider-meter-totaldue");
       if (itemEl) itemEl.textContent = `₱${m.itemCost}`;
@@ -2920,6 +3029,8 @@
         }).setView([8.5615, 124.5085], 13);
         addMapTileLayers(riderMap);
         riderMapLayerGroup = L.layerGroup().addTo(riderMap);
+        observeRiderMapBox(mapEl);
+        scheduleRiderMapResize();
       }
 
       requestAnimationFrame(() => {
@@ -3119,6 +3230,7 @@
         return;
       }
       if (!currentRiderAccount) {
+        EHatud.chat.bind(null);
         syncRiderAuthGateUI();
         return;
       }
@@ -3137,9 +3249,13 @@
 
       renderEarningsAndHistory();
 
+      EHatud.chat.bind(active && active.status === "accepted" ? active.id : null);
+
       if (active) {
+        const activeWasHidden = activeCard.classList.contains("hidden");
         activeCard.classList.remove("hidden");
         pendingSection.classList.add("hidden");
+        if (activeWasHidden) scheduleRiderMapResize();
 
         const isSugo = active.serviceType === "sugo";
         const meterStarted = Boolean(active.meterStartedAtMs);
@@ -3171,7 +3287,8 @@
           meterBottomLabel.textContent = "Estimate";
         }
         if (meterBottomTotal) {
-          meterBottomTotal.textContent = `₱${displayTotal}`;
+          // Total = Base Fare + Distance + Waiting Time + Store Receipt (receipt is 0 for rides).
+          meterBottomTotal.textContent = `₱${Number(displayTotal) + calc.meter.itemCost}`;
           meterBottomTotal.className = meterLockedNow
             ? "text-sm font-extrabold text-amber-600"
             : "text-sm font-extrabold text-emerald-700";
@@ -3182,8 +3299,17 @@
         }
         const itemInput = document.getElementById("rider-sugo-itemcost-input");
         if (itemInput && document.activeElement !== itemInput) {
-          itemInput.value = active.itemCost != null && active.itemCost !== "" ? String(active.itemCost) : "";
+          const savedReceipt = Number(active.itemCost ?? active.itemsReceiptTotal);
+          itemInput.value = savedReceipt > 0 ? String(savedReceipt) : "";
         }
+        if (isSugo) document.getElementById("rider-meter-itemcost-row").classList.remove("hidden");
+
+        // Step button: Arrived at Customer/Store -> Pick Up (start meter). Hidden once arrived or the meter runs.
+        const arrivedBtn = document.getElementById("btn-rider-arrived");
+        const arrivedLabel = document.getElementById("btn-rider-arrived-label");
+        const hasArrived = Boolean(active.arrivedAtMs);
+        if (arrivedBtn) arrivedBtn.classList.toggle("hidden", meterStarted || hasArrived);
+        if (arrivedLabel) arrivedLabel.textContent = isSugo ? "Arrived at Store" : "Arrived at Customer";
 
         const emergencyBox = document.getElementById("rider-emergency-meter-box");
         const pauseBtn = document.getElementById("btn-rider-pause-meter");
@@ -3215,9 +3341,13 @@
         const pickupBtnLabel = document.getElementById("btn-rider-pickup-label");
         const completeBtnLabel = document.getElementById("btn-rider-complete-label");
 
+        const pickupLabelEl = document.getElementById("rider-active-pickup-label");
+        const pickupBadgeEl = document.getElementById("rider-active-pickup-badge");
+        pickupRow.classList.remove("hidden");
+        routeConnector.classList.remove("hidden");
         if (isSugo) {
           sugoBox.classList.remove("hidden");
-          const storeText = String(active.sugoStore || "").trim();
+          const storeText = [active.sugoStore, active.sugoBranch].map((v) => String(v || "").trim()).filter(Boolean).join(" — ");
           if (storeText) {
             sugoStoreEl.textContent = `Store: ${storeText}`;
             sugoStoreEl.classList.remove("hidden");
@@ -3225,23 +3355,18 @@
             sugoStoreEl.textContent = "";
             sugoStoreEl.classList.add("hidden");
           }
-          const sugoPickupEl = document.getElementById("rider-active-sugo-pickup");
-          if (sugoPickupEl) {
-            sugoPickupEl.innerHTML = `<span class="font-bold">Pick up:</span> ${escapeHtml(EHatud.sugoPickupText(active))}`;
-            sugoPickupEl.classList.remove("hidden");
-          }
           sugoMsgEl.textContent = active.sugoMessage || active.note || "Errand / Sugo request";
-          pickupRow.classList.add("hidden");
-          routeConnector.classList.add("hidden");
-          dropoffLabel.textContent = "DELIVER TO";
-          dropoffBadge.textContent = "Sugo Drop-off";
+          if (pickupLabelEl) pickupLabelEl.textContent = "PICKUP LOCATION / BARANGAY";
+          if (pickupBadgeEl) pickupBadgeEl.textContent = active.pickupMethod || "Barangay";
+          dropoffLabel.textContent = "DROP-OFF AREA";
+          dropoffBadge.textContent = active.dropoffMethod || "Sugo Drop-off";
           pickupBtn.classList.remove("hidden");
           pickupBtnLabel.textContent = meterStarted ? "Sugo Meter Running" : "Start Sugo Meter";
           completeBtnLabel.textContent = "Complete Sugo";
         } else {
           sugoBox.classList.add("hidden");
-          pickupRow.classList.remove("hidden");
-          routeConnector.classList.remove("hidden");
+          if (pickupLabelEl) pickupLabelEl.textContent = "PICKUP AREA";
+          if (pickupBadgeEl) pickupBadgeEl.textContent = active.pickupMethod || "Live GPS";
           dropoffLabel.textContent = "DROP-OFF BARANGAY";
           dropoffBadge.textContent = "Barangay";
           pickupBtn.classList.remove("hidden");
@@ -3258,8 +3383,9 @@
 
         const pickupNoteEl = document.getElementById("rider-active-pickup-note");
         const dropoffNoteEl = document.getElementById("rider-active-dropoff-note");
-        const formattedPickupNote = formatQuotedNote(active.pickupNote);
-        const formattedDropoffNote = formatQuotedNote(isSugo ? "" : (active.dropoffNote || active.note));
+        // Sugo: the store has its own row, so the "Store: X" pickup note is not repeated; the drop-off note is shown.
+        const formattedPickupNote = formatQuotedNote(isSugo ? "" : active.pickupNote);
+        const formattedDropoffNote = formatQuotedNote(isSugo ? active.dropoffNote : (active.dropoffNote || active.note));
 
         if (pickupNoteEl) {
           pickupNoteEl.textContent = formattedPickupNote;
@@ -3315,7 +3441,8 @@
         const cleanPick = sanitizeLocationText(b.pickupName, b.pickupCoords);
         const cleanDrop = sanitizeLocationText(b.dropoffName, b.dropoffCoords || b.pickupCoords);
         const formattedPickupNote = formatQuotedNote(b.pickupNote);
-        const formattedDropoffNote = formatQuotedNote(isSugo ? "" : (b.dropoffNote || b.note));
+        const formattedDropoffNote = formatQuotedNote(isSugo ? b.dropoffNote : (b.dropoffNote || b.note));
+        const sugoStoreText = [b.sugoStore, b.sugoBranch].map((v) => String(v || "").trim()).filter(Boolean).join(" — ");
 
         return `
           <div class="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-3">
@@ -3336,12 +3463,16 @@
             </div>
 
             ${isSugo ? `
-              <div class="p-3 rounded-xl bg-emerald-50/80 border border-emerald-200 space-y-1">
-                <span class="text-[10px] font-extrabold uppercase text-emerald-800 block">Sugo Details</span>
-                ${String(b.sugoStore || "").trim() ? `<p class="text-xs font-extrabold text-emerald-900">Store: ${escapeHtml(String(b.sugoStore).trim())}</p>` : ""}
-                <p class="text-xs text-slate-800"><span class="font-bold">Pick up:</span> ${escapeHtml(EHatud.sugoPickupText(b))}</p>
-                <p class="text-xs font-bold text-slate-900 whitespace-pre-line">${escapeHtml(b.sugoMessage || b.note || "Errand request")}</p>
-                <p class="text-xs text-slate-700 pt-1"><span class="font-bold">Deliver to:</span> ${escapeHtml(cleanDrop)}</p>
+              <div class="space-y-1.5 text-xs">
+                <div>
+                  <p class="text-slate-700"><span class="font-bold text-emerald-700">Pickup:</span> ${escapeHtml(cleanPick)}</p>
+                  ${sugoStoreText ? `<p class="text-slate-800 font-extrabold pl-3 mt-0.5">Store: ${escapeHtml(sugoStoreText)}</p>` : ""}
+                  <p class="text-slate-800 font-bold pl-3 mt-0.5 whitespace-pre-line">${escapeHtml(b.sugoMessage || b.note || "Errand request")}</p>
+                </div>
+                <div>
+                  <p class="text-slate-700"><span class="font-bold text-amber-700">Drop-off:</span> ${escapeHtml(cleanDrop)}</p>
+                  ${formattedDropoffNote ? `<p class="text-slate-600 pl-3 mt-0.5">${escapeHtml(formattedDropoffNote)}</p>` : ""}
+                </div>
               </div>
             ` : `
               <div class="space-y-1.5 text-xs">
@@ -3575,6 +3706,19 @@
       }, () => {}));
     }
     setInterval(attachRiderBookingListeners, 1500);
+
+    // In-app chat with the passenger of the active trip (RTDB: e_hatud/chats/{bookingId}).
+    EHatud.chat.init({ db: () => rtdb, ref, set, push, onValue, query, limitToLast }, {
+      role: "rider",
+      myId: () => currentRiderAccount && currentRiderAccount.id,
+      badgeIds: ["rider-chat-unread"],
+      buttonIds: ["btn-rider-open-chat"],
+      title: () => { const a = getMyActiveBooking(); return `Message ${(a && a.passengerName) || "Passenger"}`; },
+      subtitle: () => { const a = getMyActiveBooking(); return a ? sanitizeLocationText(a.dropoffName, a.dropoffCoords) : ""; },
+      onIncoming: () => { playTone(880, 0.12, "sine", 0.7, 0); playTone(1174.66, 0.14, "sine", 0.7, 0.12); },
+      onError: () => showToast("Message not sent. Check your connection.", "error")
+    });
+    window.openTripChat = function () { EHatud.chat.open(); };
 
     async function initFirebase() {
       setRiderSyncBadge("Connecting...", "connecting");

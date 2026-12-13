@@ -90,6 +90,42 @@
       "app_version": {
         ".read": "auth != null",
         ".write": "auth.uid === 'HwP4ubLT8Qh4JRJWxgJVwibWNso2' || auth.token.email == 'admin@e-hatud.app'"
+      },
+      "chats": {
+        ".write": "auth.uid === 'HwP4ubLT8Qh4JRJWxgJVwibWNso2'",
+        "$bookingId": {
+          ".read": "auth != null",
+          "messages": {
+            "$msgId": {
+              ".write": "auth != null && !data.exists() && newData.exists() && root.child('e_hatud/bookings/' + $bookingId + '/status').val() === 'accepted'",
+              ".validate": "newData.hasChildren(['senderRole', 'text', 'timestamp']) && newData.child('senderRole').isString() && newData.child('senderRole').val().matches(/^(customer|rider)$/) && newData.child('text').isString() && newData.child('text').val().length > 0 && newData.child('text').val().length <= 500 && newData.child('timestamp').isNumber()",
+              "senderRole": {
+                ".validate": true
+              },
+              "senderId": {
+                ".validate": "newData.isString() && newData.val().length <= 80"
+              },
+              "text": {
+                ".validate": true
+              },
+              "timestamp": {
+                ".validate": true
+              },
+              "$other": {
+                ".validate": false
+              }
+            }
+          },
+          "lastReadAt": {
+            "$role": {
+              ".write": "auth != null && ($role === 'customer' || $role === 'rider')",
+              ".validate": "newData.isNumber()"
+            }
+          },
+          "$other": {
+            ".validate": false
+          }
+        }
       }
     }
   }

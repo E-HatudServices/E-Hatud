@@ -3,7 +3,7 @@
 // Every write below mirrors a real write path in customer.html, rider.html or admin.html.
 import { readFileSync } from "node:fs";
 import { initializeTestEnvironment, assertSucceeds, assertFails } from "@firebase/rules-unit-testing";
-import { ref, get, set, update, remove, runTransaction, query, orderByChild, equalTo, limitToLast } from "firebase/database";
+import { ref, get, set, update, remove, push, runTransaction, query, orderByChild, equalTo, limitToLast } from "firebase/database";
 
 const ADMIN_UID = "HwP4ubLT8Qh4JRJWxgJVwibWNso2";
 const env = await initializeTestEnvironment({
@@ -53,6 +53,32 @@ await check("rider accepts booking (transaction pending -> accepted)", async () 
   if (!tx.committed || tx.snapshot.val().riderId !== RDR) throw new Error("accept transaction did not commit");
 });
 await check("customer pushes live pickup GPS (partial update)", () => assertSucceeds(update(ref(customer, `e_hatud/bookings/${BID}`), { pickupCoords: { lat: 8.561, lng: 124.471 }, updatedAtMs: 1 })));
+await check("rider marks Arrived at Customer", () => assertSucceeds(update(ref(rider, `e_hatud/bookings/${BID}`), { arrivedAtMs: 1797000050000, riderStage: "arrived" })));
+
+console.log("In-app chat");
+const CHAT = `e_hatud/chats/${BID}`;
+const msg = (role, text) => ({ senderRole: role, senderId: role === "rider" ? RDR : PAX, text, timestamp: 1797000055000 });
+await check("rider sends a message on an accepted trip (push)", () => assertSucceeds(push(ref(rider, `${CHAT}/messages`), msg("rider", "Nandito na ako sa gate."))));
+await check("customer replies (push)", () => assertSucceeds(push(ref(customer, `${CHAT}/messages`), msg("customer", "Ok, palabas na."))));
+await check("customer listens to the chat (limitToLast)", () => assertSucceeds(get(query(ref(customer, `${CHAT}/messages`), limitToLast(200)))));
+await check("customer marks chat read (lastReadAt/customer)", () => assertSucceeds(set(ref(customer, `${CHAT}/lastReadAt/customer`), 1797000055000)));
+await check("guest cannot read chat", () => assertFails(get(ref(guest, `${CHAT}/messages`))));
+await check("message with unknown role rejected", () => assertFails(set(ref(rider, `${CHAT}/messages/m-bad-role`), msg("admin", "x"))));
+await check("empty message rejected", () => assertFails(set(ref(rider, `${CHAT}/messages/m-empty`), msg("rider", ""))));
+await check("message over 500 chars rejected", () => assertFails(set(ref(rider, `${CHAT}/messages/m-long`), msg("rider", "x".repeat(501)))));
+await check("extra fields on a message rejected", () => assertFails(set(ref(rider, `${CHAT}/messages/m-extra`), { ...msg("rider", "hi"), html: "<b>x</b>" })));
+await check("messages cannot be edited or deleted by clients", async () => {
+  await assertSucceeds(set(ref(rider, `${CHAT}/messages/m-fixed`), msg("rider", "original")));
+  await assertFails(set(ref(other, `${CHAT}/messages/m-fixed`), msg("rider", "edited")));
+  await assertFails(remove(ref(other, `${CHAT}/messages/m-fixed`)));
+});
+await check("lastReadAt only for customer/rider and numeric", async () => {
+  await assertFails(set(ref(rider, `${CHAT}/lastReadAt/admin`), 1));
+  await assertFails(set(ref(rider, `${CHAT}/lastReadAt/rider`), "soon"));
+});
+await check("no chat on a booking that is not accepted", () => assertFails(push(ref(customer, "e_hatud/chats/BK-NOPE/messages"), msg("customer", "hello?"))));
+await check("admin can clear a chat", () => assertSucceeds(remove(ref(admin, "e_hatud/chats/BK-NOPE"))));
+
 await check("rider starts meter", () => assertSucceeds(update(ref(rider, `e_hatud/bookings/${BID}`), { meterStartedAtMs: 1797000060000, meterSegmentStartedAtMs: 1797000060000, meterAccumulatedMs: 0, meterPaused: false })));
 await check("rider pushes GPS + meter (every 4s)", () => assertSucceeds(update(ref(rider, `e_hatud/bookings/${BID}`), { riderCoords: { lat: 8.57, lng: 124.47 }, meterDistanceKm: 0.42, meterTimeCharge: 1, meterFare: 105 })));
 await check("rider pauses meter", () => assertSucceeds(update(ref(rider, `e_hatud/bookings/${BID}`), { meterPaused: true, meterPauseReason: "emergency", meterAccumulatedMs: 90000, meterSegmentStartedAtMs: null })));
