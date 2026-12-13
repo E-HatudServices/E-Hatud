@@ -1,0 +1,381 @@
+/* =====================================================================
+   E-Hatud shared UI layer (Customer, Rider, Admin)
+   ---------------------------------------------------------------------
+   Visual only: no script reads this file, and every rule targets
+   existing IDs/classes. Rules never set `display` on an element that
+   scripts show/hide with the Tailwind `hidden` class, so all toggles
+   keep working. ID selectors are used where scripts rewrite className
+   at runtime, so the polish survives those rewrites.
+   ===================================================================== */
+
+:root {
+  --eh-brand: #059669;
+  --eh-brand-strong: #047857;
+  --eh-brand-soft: #ecfdf5;
+  --eh-ink: #0f172a;
+  --eh-line: #e2e8f0;
+  --eh-radius-card: 1.125rem;
+  --eh-shadow-card: 0 1px 2px rgba(15, 23, 42, 0.04), 0 6px 20px -10px rgba(15, 23, 42, 0.12);
+  --eh-shadow-card-hover: 0 2px 4px rgba(15, 23, 42, 0.05), 0 12px 28px -12px rgba(15, 23, 42, 0.18);
+  --eh-shadow-live: 0 2px 6px rgba(5, 150, 105, 0.08), 0 16px 36px -16px rgba(5, 150, 105, 0.45);
+  --eh-shadow-cta: 0 1px 2px rgba(4, 120, 87, 0.25), 0 10px 22px -10px rgba(5, 150, 105, 0.65);
+  --eh-safe-top: env(safe-area-inset-top, 0px);
+  --eh-safe-bottom: env(safe-area-inset-bottom, 0px);
+  --eh-safe-left: env(safe-area-inset-left, 0px);
+  --eh-safe-right: env(safe-area-inset-right, 0px);
+}
+
+/* ---------- Base: typography, no sideways scroll, crisp text ---------- */
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+  overflow-x: clip;
+}
+body.eh-app {
+  overflow-x: clip;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  font-feature-settings: "cv11", "ss01";
+  padding-left: var(--eh-safe-left);
+  padding-right: var(--eh-safe-right);
+}
+.eh-app img,
+.eh-app svg,
+.eh-app video,
+.eh-app canvas { max-width: 100%; }
+.eh-app .leaflet-container img { max-width: none !important; }
+
+/* Long names/addresses never push the layout wider than the screen. */
+.eh-app main p,
+.eh-app main h2,
+.eh-app main h3 { overflow-wrap: anywhere; }
+
+/* Clear keyboard focus ring for every interactive element. */
+.eh-app :is(button, a, input, select, textarea, [role="button"]):focus-visible {
+  outline: 2px solid #10b981;
+  outline-offset: 2px;
+}
+
+/* Tactile press feedback on cards' buttons (skips anything positioned with translate). */
+.eh-app button:is(.rounded-xl, .rounded-lg, .rounded-full):not([class*="translate"]):not(:disabled):active {
+  transform: scale(0.98);
+}
+.eh-app button:disabled { cursor: not-allowed; }
+
+/* Numbers that update live never jiggle the layout. */
+.eh-num,
+.eh-app [id^="kpi-"],
+.eh-app [id*="countdown"],
+.eh-app [id*="fare"],
+.eh-app [id*="meter-"] {
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---------- Header: safe-area aware, cleaner glass ---------- */
+.eh-app > div > header.sticky,
+.eh-app header.sticky {
+  padding-top: calc(0.75rem + var(--eh-safe-top));
+  padding-bottom: 0.75rem;
+  box-shadow: 0 1px 0 rgba(15, 23, 42, 0.04), 0 6px 16px -14px rgba(15, 23, 42, 0.35);
+}
+.eh-app header.sticky h1 { letter-spacing: -0.02em; }
+
+/* Toasts clear the notch / status bar on installed PWAs. */
+.eh-app #toast-container { top: calc(1rem + var(--eh-safe-top)); }
+
+/* Bottom breathing room above the home indicator / browser toolbar. */
+.eh-app main { padding-bottom: calc(2rem + var(--eh-safe-bottom)); }
+
+/* ---------- Cards: consistent elevation and radius ---------- */
+.eh-app main section.rounded-2xl {
+  border-radius: var(--eh-radius-card);
+  box-shadow: var(--eh-shadow-card);
+}
+.eh-app main section.rounded-2xl.border-2 { box-shadow: var(--eh-shadow-live); }
+
+/* Inputs: comfortable touch height and calm focus. */
+.eh-app main :is(input[type="text"], input[type="tel"], input[type="password"], input[type="number"], input[type="email"], input[type="url"], select) {
+  min-height: 48px;
+}
+.eh-app main :is(input, textarea, select)::placeholder { color: #94a3b8; }
+
+/* Leaflet controls: bigger tap targets, softer chrome. */
+.eh-app .leaflet-touch .leaflet-bar a {
+  width: 36px;
+  height: 36px;
+  line-height: 36px;
+}
+.eh-app .leaflet-touch .leaflet-bar {
+  border: 0;
+  border-radius: 12px;
+  overflow: hidden;
+  box-shadow: 0 4px 14px rgba(15, 23, 42, 0.28);
+}
+.eh-app .leaflet-control-attribution {
+  border-top-left-radius: 8px;
+  font-size: 9px;
+}
+
+/* =====================================================================
+   CUSTOMER
+   ===================================================================== */
+
+/* Service switcher (Ride / Sugo): big segmented control. */
+#btn-mode-ride,
+#btn-mode-sugo {
+  min-height: 48px;
+  font-size: 0.875rem;
+  border-radius: 0.75rem;
+  letter-spacing: 0.01em;
+}
+#btn-mode-ride i,
+#btn-mode-sugo i { font-size: 1rem; }
+#btn-mode-ride.bg-emerald-600,
+#btn-mode-sugo.bg-emerald-600 {
+  box-shadow: 0 1px 2px rgba(4, 120, 87, 0.3), 0 8px 16px -8px rgba(5, 150, 105, 0.7);
+}
+
+/* Section labels in the booking form. */
+#passenger-form > div > label,
+#passenger-form > div > div > label,
+#gps-section-label { font-size: 0.8125rem; }
+
+/* GPS box (Ride pickup / Sugo drop-off): "Use My GPS" is the primary action. */
+#gps-box-container {
+  min-height: 76px;
+  border-radius: 1rem;
+  padding: 0.75rem;
+}
+#gps-box-container:has(> #btn-use-gps-center:not(.hidden)) {
+  border-style: dashed;
+  border-width: 1.5px;
+  background: linear-gradient(180deg, #f0fdf4 0%, #ecfdf5 100%);
+}
+#btn-use-gps-center {
+  width: 100%;
+  min-height: 52px;
+  border-radius: 0.875rem;
+  font-size: 0.9375rem;
+  letter-spacing: 0.01em;
+  box-shadow: var(--eh-shadow-cta);
+}
+#btn-gps-center-icon { font-size: 1.05rem !important; }
+#btn-use-gps-center:disabled { opacity: 0.9; }
+#pickup-display-name { font-size: 0.9375rem; }
+#btn-refresh-gps {
+  width: 44px;
+  height: 44px;
+  border-radius: 0.875rem;
+}
+
+/* Barangay pickers read as tappable cards. */
+#passenger-form button[onclick*="openLocationModal"] {
+  min-height: 54px;
+  border-radius: 0.875rem;
+}
+#dropoff-action-pill,
+#sugo-pickup-action-pill {
+  min-height: 32px;
+  display: inline-flex;
+  align-items: center;
+  border-radius: 0.625rem;
+}
+
+/* Map previews: rounded, framed, consistent. */
+#booking-preview-map,
+#passenger-live-map,
+#rider-live-map {
+  border-radius: 1rem;
+  box-shadow: inset 0 0 0 1px rgba(15, 23, 42, 0.06);
+}
+
+/* Estimate fare card. */
+#summary-fare {
+  font-size: 1.75rem;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+}
+#summary-distance { font-variant-numeric: tabular-nums; }
+
+/* Primary booking button. */
+#btn-submit-booking {
+  min-height: 56px;
+  border-radius: 1rem;
+  font-size: 1.0625rem;
+  letter-spacing: 0.01em;
+  box-shadow: var(--eh-shadow-cta);
+}
+
+/* Live tracker: status pill and header. */
+#tracker-status-icon,
+#rider-active-status-icon {
+  width: 44px;
+  height: 44px;
+}
+#tracker-status-title { font-size: 0.8125rem; letter-spacing: 0.06em; }
+#tracker-helper-text { line-height: 1.4; }
+#btn-passenger-cancel-ride {
+  min-height: 44px;
+  border-radius: 0.875rem;
+}
+
+/* ---------- Fare meter (Customer + Rider): readable at a glance ---------- */
+.eh-meter {
+  border-radius: 1rem;
+  padding: 0.875rem 1rem;
+  font-variant-numeric: tabular-nums;
+  background: linear-gradient(180deg, #f0fdf4 0%, #ecfdf5 100%);
+}
+.eh-meter > .flex.items-center.justify-between > span:first-child { font-size: 0.8125rem; }
+#meter-base-fare,
+#meter-distance-info,
+#meter-waiting-info,
+#rider-meter-base,
+#rider-meter-distance,
+#rider-meter-time {
+  font-size: 0.875rem;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+#meter-total-label,
+#rider-meter-bottom-label {
+  font-size: 0.75rem;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+#meter-total-fare,
+#rider-meter-bottom-total {
+  font-size: 1.75rem;
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+  min-width: 5ch;
+  text-align: right;
+  white-space: nowrap;
+}
+#meter-rider-photo { width: 44px; height: 44px; }
+#meter-rider-name { font-size: 0.875rem; }
+#meter-call-rider-link { min-height: 40px; }
+
+/* =====================================================================
+   RIDER
+   ===================================================================== */
+#rider-call-passenger {
+  min-height: 44px;
+  padding-left: 1rem;
+  padding-right: 1rem;
+  border-radius: 9999px;
+  font-size: 0.8125rem;
+}
+#btn-rider-pickup {
+  min-height: 54px;
+  border-radius: 1rem;
+  font-size: 0.9375rem;
+  box-shadow: 0 10px 22px -12px rgba(217, 119, 6, 0.7);
+}
+.eh-rider-actions > button {
+  min-height: 54px;
+  border-radius: 1rem;
+  font-size: 0.875rem;
+}
+#btn-rider-pause-meter {
+  min-height: 46px;
+  border-radius: 0.875rem;
+  font-size: 0.8125rem;
+}
+#btn-enable-required-gps,
+#btn-rider-gps { min-height: 40px; }
+
+/* Incoming job cards: white, elevated, accent rail, big Accept button. */
+#rider-pending-list > div.rounded-2xl {
+  background: #ffffff;
+  border-color: var(--eh-line);
+  border-left: 4px solid #10b981;
+  box-shadow: var(--eh-shadow-card);
+}
+#rider-pending-list > div.rounded-2xl:has(button:disabled) { border-left-color: #cbd5e1; }
+#rider-pending-list > div.rounded-2xl .text-base {
+  font-size: 1.25rem;
+  font-variant-numeric: tabular-nums;
+}
+#rider-pending-list button[data-id] {
+  min-height: 52px;
+  border-radius: 0.875rem;
+  font-size: 0.9375rem;
+}
+#rider-pending-list button[data-id]:not(:disabled) { box-shadow: var(--eh-shadow-cta); }
+#pending-count-badge { font-variant-numeric: tabular-nums; min-width: 1.75rem; text-align: center; }
+
+/* =====================================================================
+   ADMIN
+   ===================================================================== */
+.eh-admin [id^="kpi-"] {
+  font-size: 1.5rem;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+}
+@media (min-width: 1024px) {
+  .eh-admin [id^="kpi-"] { font-size: 1.75rem; }
+}
+.eh-admin #admin-app-content > section:first-child > div {
+  border-radius: var(--eh-radius-card);
+  box-shadow: var(--eh-shadow-card);
+}
+
+/* Tab bar: icon over label on phones so nothing truncates. */
+@media (max-width: 1023.98px) {
+  .eh-admin .admin-tab-btn {
+    flex-direction: column;
+    gap: 0.25rem;
+    min-height: 56px;
+    font-size: 10px;
+    padding-left: 0.25rem;
+    padding-right: 0.25rem;
+  }
+  .eh-admin .admin-tab-btn i { font-size: 0.9375rem; }
+}
+
+/* Booking / fleet cards: scannable with hover lift. */
+.eh-admin #admin-bookings-list > div,
+.eh-admin #online-riders-list > div {
+  background: #ffffff;
+  border-radius: 0.875rem;
+  box-shadow: var(--eh-shadow-card);
+  transition: box-shadow 0.2s ease, transform 0.2s ease;
+}
+@media (hover: hover) {
+  .eh-admin #admin-bookings-list > div:hover,
+  .eh-admin #online-riders-list > div:hover {
+    box-shadow: var(--eh-shadow-card-hover);
+    transform: translateY(-1px);
+  }
+}
+.eh-admin #admin-bookings-list button[data-a] { min-height: 36px; padding-left: 0.875rem; padding-right: 0.875rem; }
+.eh-admin #booking-search-input { min-height: 40px; }
+
+/* Floating admin tools: respect safe area and never cover the last card. */
+.eh-admin > div[style*="position:fixed"],
+.eh-admin > div[style*="position: fixed"] {
+  bottom: calc(10px + var(--eh-safe-bottom)) !important;
+  right: calc(10px + var(--eh-safe-right)) !important;
+}
+.eh-admin #admin-app-content:not(.hidden) { padding-bottom: 10.5rem; }
+
+/* Respect reduced-motion preferences. */
+@media (prefers-reduced-motion: reduce) {
+  .eh-app *,
+  .eh-app *::before,
+  .eh-app *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* Admin search + filter chips: full-width search and bigger chips on phones. */
+.eh-admin .b-filter-btn { min-height: 32px; padding-left: 0.75rem; padding-right: 0.75rem; }
+@media (max-width: 639.98px) {
+  .eh-admin #booking-search-input { width: 100%; min-height: 44px; font-size: 0.8125rem; }
+  .eh-admin div.relative:has(> #booking-search-input),
+  .eh-admin div:has(> div.relative > #booking-search-input) { width: 100%; }
+}
