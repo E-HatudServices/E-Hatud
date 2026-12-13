@@ -18,6 +18,7 @@
   <link rel="stylesheet" href="./ehatud-ui.css" />
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="./ehatud-core.js"></script>
 
   <script>
     tailwind.config = {
@@ -586,6 +587,7 @@
 
     let allBookings = [];
     let allAccounts = [];
+    let deletedAccountIds = new Map(); // e_hatud/deleted_accounts tombstones (id -> {deletedAtMs})
     let onlineRidersMap = new Map();
     let riderMapInstance = null;
     let riderMarkersLayer = null;
@@ -1042,69 +1044,103 @@
 
     window.closeDeleteConfirmModal = function (e) {
       if (e && e.target && e.target.id !== "delete-confirm-modal") return;
+      if (deleteInFlight) return;
       pendingDeleteTarget = null;
       const modal = document.getElementById("delete-confirm-modal");
       if (modal) modal.classList.add("hidden");
     };
 
+    function phoneDigits(p) {
+      const d = String(p || "").replace(/\D/g, "");
+      return d.length >= 10 ? d.slice(-10) : d;
+    }
+
+    // Permanent delete: ONE atomic multi-path RTDB update that nulls every path the accounts list
+    // reads for this person (account records in both collections and the legacy "accounts" node,
+    // matched by id and by phone number, plus rider presence, public presence and the active-trip
+    // lock) and writes a tombstone at e_hatud/deleted_accounts/<id> so no app can re-upload it
+    // from a cached copy. The UI changes only after the server confirms; on failure nothing is
+    // removed locally and the error is shown.
+    let deleteInFlight = false;
     async function executeConfirmedAccountDelete() {
-      if (!pendingDeleteTarget) return;
-      const { id: targetId, role: targetRole, name: targetName, orphan: isOrphan } = pendingDeleteTarget;
+      if (!pendingDeleteTarget || deleteInFlight) return;
+      const { id: targetId, role: targetRole, name: targetName, phone: targetPhone } = pendingDeleteTarget;
+      const confirmBtn = document.getElementById("btn-confirm-delete-account");
+      const btnHtml = confirmBtn ? confirmBtn.innerHTML : "";
+      const setBusy = (busy) => {
+        deleteInFlight = busy;
+        if (!confirmBtn) return;
+        confirmBtn.disabled = busy;
+        confirmBtn.classList.toggle("opacity-60", busy);
+        confirmBtn.innerHTML = busy ? `<i class="fa-solid fa-spinner fa-spin"></i><span>Deleting...</span>` : btnHtml;
+      };
+
+      if (!(isFirebaseLive && rtdb)) {
+        showToast("Not connected to the cloud. Connect first so the account is deleted everywhere.", "error");
+        return;
+      }
+
+      const digits = phoneDigits(targetPhone);
+      const ids = new Set([String(targetId)]);
+      (Array.isArray(allAccounts) ? allAccounts : []).forEach((a) => {
+        if (!a || !a.id) return;
+        const sameRole = (String(a.role || "passenger").toLowerCase() === "rider") === (targetRole === "rider");
+        if (sameRole && digits && phoneDigits(a.phone) === digits) ids.add(String(a.id));
+      });
+
+      setBusy(true);
+      try {
+        // Legacy "accounts" node: match by id or phone as well.
+        let legacy = {};
+        try { legacy = (await get(ref(rtdb, "e_hatud/accounts"))).val() || {}; } catch (e) {}
+        const updates = {};
+        const now = Date.now();
+        ids.forEach((id) => {
+          updates[`e_hatud/customer_accounts/${id}`] = targetRole === "rider" ? undefined : null;
+          updates[`e_hatud/rider_accounts/${id}`] = targetRole === "rider" ? null : undefined;
+          updates[`e_hatud/accounts/${id}`] = null;
+          if (targetRole === "rider") {
+            updates[`e_hatud/riders/${id}`] = null;
+            updates[`e_hatud/online_riders/${id}`] = null;
+            updates[`e_hatud/rider_active/${id}`] = null;
+          }
+          updates[`e_hatud/deleted_accounts/${id}`] = { role: targetRole, phoneDigits: digits || null, deletedAtMs: now, deletedBy: "admin" };
+        });
+        Object.entries(legacy).forEach(([k, x]) => {
+          if (x && typeof x === "object" && digits && phoneDigits(x.phone) === digits) updates[`e_hatud/accounts/${k}`] = null;
+        });
+        Object.keys(updates).forEach((k) => { if (updates[k] === undefined) delete updates[k]; });
+        await update(ref(rtdb), updates);
+      } catch (e) {
+        setBusy(false);
+        showToast("Delete failed — nothing was removed: " + (e.code || e.message || e), "error");
+        window.alert(`Could not delete "${targetName}".\n\n${e.code || e.message || e}\n\nNothing was removed. Check your connection / admin sign-in and try again.`);
+        return;
+      }
+
+      // Server confirmed: now update local state and UI.
       pendingDeleteTarget = null;
+      setBusy(false);
       const modal = document.getElementById("delete-confirm-modal");
       if (modal) modal.classList.add("hidden");
-
-      const accounts = loadArrayFromStorage(STORAGE_KEY_ACCOUNTS);
-      const removedAccs = accounts.filter((a) => String(a.id) === targetId);
-      const remainingAccs = accounts.filter((a) => String(a.id) !== targetId);
-
+      ids.forEach((id) => deletedAccountIds.set(id, { role: targetRole, deletedAtMs: Date.now() }));
       try {
-        localStorage.setItem(STORAGE_KEY_ACCOUNTS, JSON.stringify(remainingAccs));
+        const accounts = loadArrayFromStorage(STORAGE_KEY_ACCOUNTS).filter((a) => !ids.has(String(a && a.id)));
+        localStorage.setItem(STORAGE_KEY_ACCOUNTS, JSON.stringify(accounts));
       } catch (e) {}
-
       if (targetRole === "rider") {
-        onlineRidersMap.delete(targetId);
-        removedAccs.forEach((ra) => {
-          if (ra && ra.id) onlineRidersMap.delete(String(ra.id));
-        });
-        if (String(selectedRiderKey) === targetId) {
+        ids.forEach((id) => onlineRidersMap.delete(id));
+        if (ids.has(String(selectedRiderKey))) {
           selectedRiderKey = null;
           renderSelectedRiderCard(null);
         }
       }
-
       if (realtimeChannel) {
-        realtimeChannel.postMessage({
-          type: "ACCOUNTS_DELETED",
-          accountId: targetId,
-          role: targetRole,
-          at: Date.now()
-        });
+        realtimeChannel.postMessage({ type: "ACCOUNTS_DELETED", accountId: targetId, role: targetRole, at: Date.now() });
       }
-
-      let cloudDeleteFailed = false;
-      if (isFirebaseLive && rtdb) {
-        try {
-          if (!isOrphan) {
-            await remove(ref(rtdb, `e_hatud/${targetRole === "rider" ? "rider_accounts" : "customer_accounts"}/${targetId}`));
-          }
-          if (targetRole === "rider") {
-            await remove(ref(rtdb, `e_hatud/riders/${targetId}`));
-            try { await remove(ref(rtdb, `e_hatud/online_riders/${targetId}`)); } catch (e2) {}
-          }
-        } catch (e) {
-          showToast("Cloud delete failed: " + (e.code || e.message || e), "error");
-          cloudDeleteFailed = true;
-        }
-      }
-      if (cloudDeleteFailed) { renderAdminView(); return; }
-
-      allAccounts = allAccounts.filter((a) => String(a.id) !== targetId);
+      allAccounts = allAccounts.filter((a) => !ids.has(String(a.id)));
       renderAdminView();
-      showToast(
-        `${targetRole === "rider" ? "Rider" : "Passenger"} "${targetName}" deleted.`,
-        "info"
-      );
+      showToast(`${targetRole === "rider" ? "Rider" : "Passenger"} "${targetName}" permanently deleted.`, "success");
     }
 
     window.adminCancelBooking = async function (bookingId) {
@@ -1199,10 +1235,11 @@
         const mtr = b.meterStartedAtMs && window.EHatud && EHatud.meter ? EHatud.meter.compute(b, {}) : null;
         const fareLine = mtr ? `
             <p class="text-[11px] text-slate-600 flex flex-wrap gap-x-2 gap-y-0.5">
-              <span><strong>Route:</strong> ${escapeHTML(EHatud.meter.distanceLabel(mtr))}</span>
+              <span><strong>Distance:</strong> ${escapeHTML(EHatud.meter.distanceLabel(mtr))}</span>
               <span><strong>Waiting:</strong> ${escapeHTML(mtr.clock)} • ₱${mtr.waitingFee}</span>
               ${isSugo ? `<span class="text-emerald-800"><strong>Items:</strong> ₱${mtr.itemCost}</span>` : ""}
-              ${b.status === "accepted" && mtr.offline ? `<span class="px-1.5 rounded bg-red-100 text-red-700 font-extrabold">PAUSED • RIDER OFFLINE</span>` : ""}
+              <span><strong>Total:</strong> ₱${mtr.total}</span>
+              ${b.status === "accepted" && mtr.paused ? `<span class="px-1.5 rounded bg-red-100 text-red-700 font-extrabold">PAUSED (EMERGENCY)</span>` : ""}
             </p>` : "";
 
         return `
@@ -1473,11 +1510,18 @@
         setAdminSyncBadge("LIVE RTDB", "live");
 
         let cloudAccounts = {}, presence = {};
+        // A tombstoned id never comes back into the list (a stale client re-creating presence or
+        // its account is ignored); a genuinely new registration (created after the delete) shows.
+        const isDeletedRec = (id, rec) => {
+          const t = deletedAccountIds.get(String(id));
+          return Boolean(t) && !(Number(rec && rec.createdAtMs) > Number(t.deletedAtMs || 0));
+        };
         const rebuildAccounts = () => {
           const list = [], online = new Map(), now = Date.now();
           Object.entries(cloudAccounts).forEach(([k, x]) => {
             if (!x || typeof x !== "object") return;
             const id = String(x.id || k);
+            if (isDeletedRec(id, x) || isDeletedRec(k, x)) return;
             const isRider = String(x.role || "").toLowerCase() === "rider";
             const acc = { ...x, id, name: isRider ? cleanRiderName(x.name) : x.name, role: isRider ? "rider" : "passenger" };
             if (isRider) {
@@ -1491,7 +1535,7 @@
             list.push(acc);
           });
           Object.entries(presence).forEach(([pid, p]) => {
-            if (!p || typeof p !== "object" || cloudAccounts[pid]) return;
+            if (!p || typeof p !== "object" || cloudAccounts[pid] || deletedAccountIds.has(String(pid))) return;
             list.push({
               id: String(pid),
               role: "rider",
@@ -1521,6 +1565,10 @@
         if (isAdminLoggedIn) onValue(ref(rtdb, "e_hatud/customer_accounts"), (s) => { custAcc = s.val() || {}; mergeCloud(); }, accErr);
         if (isAdminLoggedIn) onValue(ref(rtdb, "e_hatud/rider_accounts"), (s) => { ridAcc = s.val() || {}; mergeCloud(); }, accErr);
         if (isAdminLoggedIn) onValue(ref(rtdb, "e_hatud/riders"), (s) => { presence = s.val() || {}; rebuildAccounts(); }, () => {});
+        if (isAdminLoggedIn) onValue(ref(rtdb, "e_hatud/deleted_accounts"), (s) => {
+          deletedAccountIds = new Map(Object.entries(s.val() || {}).map(([k, v]) => [String(k), v || {}]));
+          rebuildAccounts();
+        }, () => {});
         setInterval(rebuildAccounts, 30000);
         if (isAdminLoggedIn) onValue(ref(rtdb, "e_hatud/feedbacks"), (s) => { window.__fb = s.val() || {}; if (window.__fbBadge) window.__fbBadge(); }, () => {});
         onValue(ref(rtdb, "e_hatud/maintenance"), (s) => { window.__mt = s.val() || {}; if (window.__mtBadge) window.__mtBadge(); }, () => {});
@@ -1991,8 +2039,7 @@
       const box = document.createElement("div");
       box.style.cssText = "position:fixed;right:10px;bottom:10px;z-index:60;display:none;flex-direction:column;gap:6px;align-items:flex-end";
       const mk = (id) => { const b = document.createElement("button"); b.id = id; b.type = "button"; b.style.cssText = "padding:8px 12px;border-radius:12px;font:700 11px sans-serif;color:#fff;background:#0f172a;box-shadow:0 2px 8px rgba(0,0,0,.25);cursor:pointer"; box.appendChild(b); return b; };
-      const mt = mk("x-mt"), fb = mk("x-fb"), mg = mk("x-mg");
-      mg.textContent = "Migrate old accounts (one-time)"; mg.style.background = "#475569";
+      const mt = mk("x-mt"), fb = mk("x-fb");
       const who = document.createElement("div"); who.style.cssText = "font:600 9px monospace;background:#fff;border:1px solid #e2e8f0;border-radius:8px;padding:4px 6px;max-width:260px;word-break:break-all;color:#334155"; box.appendChild(who);
       document.body.appendChild(box);
       const mtOn = () => Boolean(window.__mt && window.__mt.enabled);
@@ -2033,32 +2080,9 @@
         ov.appendChild(card); ov.onclick = (e) => { if (e.target === ov) ov.remove(); };
         document.body.appendChild(ov);
       };
-      mg.onclick = async () => {
-        if (!(isFirebaseLive && rtdb)) { showToast("Not connected to cloud.", "error"); return; }
-        try {
-          const old = (await get(ref(rtdb, "e_hatud/accounts"))).val() || {};
-          const ids = Object.keys(old);
-          if (!ids.length) { showToast("Walay daan nga accounts nga i-migrate.", "info"); return; }
-          if (!window.confirm("I-move ang " + ids.length + " ka account ngadto sa customer_accounts / rider_accounts ug i-delete ang daan nga 'accounts'?")) return;
-          const updates = {};
-          ids.forEach((k) => { const x = old[k]; if (!x || typeof x !== "object") return; const isR = String(x.role || "").toLowerCase() === "rider"; updates["e_hatud/" + (isR ? "rider_accounts/" : "customer_accounts/") + k] = x; });
-          await update(ref(rtdb), updates);
-          await remove(ref(rtdb, "e_hatud/accounts"));
-          showToast("Na-migrate ang " + Object.keys(updates).length + " ka account \u2713", "success");
-        } catch (e) { showToast("Migration failed: " + (e.code || e.message || e), "error"); }
-      };
       setInterval(() => { box.style.display = isAdminLoggedIn ? "flex" : "none"; who.textContent = (currentUser ? ("Signed in: " + (currentUser.email || "ANONYMOUS") + " | UID: " + currentUser.uid) : "Not signed in") + " | Cloud accounts: " + allAccounts.length + " (riders: " + allAccounts.filter((x) => x.role === "rider").length + ")"; }, 1000);
     })();
   </script>
 
-  <script>
-    if ("serviceWorker" in navigator) {
-      window.addEventListener("load", () => {
-        navigator.serviceWorker.register("./sw.js", { scope: "./", updateViaCache: "none" }).then((reg) => {
-          document.addEventListener("visibilitychange", () => { if (!document.hidden) reg.update().catch(() => {}); });
-        }).catch(() => {});
-      });
-    }
-  </script>
 </body>
 </html>

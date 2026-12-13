@@ -65,6 +65,13 @@
           }
         }
       },
+      "deleted_accounts": {
+        ".read": "auth.uid === 'HwP4ubLT8Qh4JRJWxgJVwibWNso2'",
+        "$id": {
+          ".read": "auth != null",
+          ".write": "auth.uid === 'HwP4ubLT8Qh4JRJWxgJVwibWNso2'"
+        }
+      },
       "rider_accounts": {
         ".read": "auth != null",
         "$id": {
