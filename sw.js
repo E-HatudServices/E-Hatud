@@ -1,10 +1,10 @@
 /* E-Hatud unified service worker: Rider + Customer + Admin (one scope). Bump VERSION each deploy. */
-const VERSION = "v8";
+const VERSION = "v9";
 const PREFIX = "e-hatud-";
 const SHELL = `${PREFIX}shell-${VERSION}`;
 const LIBS = `${PREFIX}lib-v1`;
 const SHELL_ASSETS = [
-  "./index.html", "./rider.html", "./customer.html", "./admin.html", "./ehatud-core.js",
+  "./index.html", "./rider.html", "./customer.html", "./admin.html", "./ehatud-core.js", "./ehatud-ui.css",
   "./rider-manifest.json", "./customer-manifest.json", "./admin-manifest.json",
   "./rider-icon-192.png", "./rider-icon-512.png", "./rider-maskable-192.png", "./rider-maskable-512.png",
   "./customer-icon-192.png", "./customer-icon-512.png", "./customer-maskable-192.png", "./customer-maskable-512.png",
@@ -42,10 +42,10 @@ self.addEventListener("message", (event) => {
 
 function isAppCode(req, url) {
   if (req.mode === "navigate" || req.destination === "document") return true;
-  return /\.(html|js|mjs|json|webmanifest)$/i.test(url.pathname) || url.pathname.endsWith("/");
+  return /\.(html|js|mjs|css|json|webmanifest)$/i.test(url.pathname) || url.pathname.endsWith("/");
 }
 
-// Network-first for app code (HTML/JS/manifests): online users always get the latest deploy,
+// Network-first for app code (HTML/JS/CSS/manifests): online users always get the latest deploy,
 // offline users fall back to the last cached copy.
 async function networkFirst(event, cacheName) {
   const req = event.request;

@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <title>E-Hatud | Admin Console</title>
   <link rel="manifest" href="./admin-manifest.json" />
   <meta name="theme-color" content="#0f172a" />
@@ -15,6 +15,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
+  <link rel="stylesheet" href="./ehatud-ui.css" />
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 
@@ -65,7 +66,7 @@
     }
   </style>
 </head>
-<body class="min-h-screen bg-slate-100 text-slate-900 flex flex-col items-center">
+<body class="eh-app eh-admin min-h-screen bg-slate-100 text-slate-900 flex flex-col items-center">
 
   <div id="toast-container" class="fixed top-4 left-1/2 -translate-x-1/2 z-[60] w-[92%] max-w-[460px] pointer-events-none flex flex-col gap-2"></div>
 
@@ -137,8 +138,8 @@
             <i class="fa-solid fa-shield-halved text-lg"></i>
           </div>
           <div class="min-w-0">
-            <div class="flex items-center gap-1.5">
-              <h1 class="font-extrabold text-base lg:text-lg tracking-tight truncate">E-Hatud Admin</h1>
+            <div class="flex items-center gap-1.5 flex-wrap">
+              <h1 class="font-extrabold text-base lg:text-lg tracking-tight shrink-0">E-Hatud Admin</h1>
               <span class="text-[10px] font-extrabold px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 shrink-0">ADMIN</span>
               <span id="admin-live-badge" class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-slate-800 text-slate-300 border border-slate-700 shrink-0">Connecting...</span>
               <span id="header-release-version" class="text-[10px] font-extrabold px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 shrink-0">v1.0.1</span>

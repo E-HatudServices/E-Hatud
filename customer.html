@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <title>E-Hatud | Online Ride & Sugo Booking</title>
   <link rel="manifest" href="./customer-manifest.json" />
   <meta name="theme-color" content="#059669" />
@@ -17,6 +17,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
+  <link rel="stylesheet" href="./ehatud-ui.css" />
 
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
@@ -160,7 +161,7 @@
     }
   </style>
 </head>
-<body class="min-h-screen bg-slate-100 text-slate-900 flex flex-col items-center">
+<body class="eh-app eh-customer min-h-screen bg-slate-100 text-slate-900 flex flex-col items-center">
 
   <div id="toast-container" class="fixed top-4 left-1/2 -translate-x-1/2 z-50 w-[92%] max-w-[440px] pointer-events-none flex flex-col gap-2"></div>
 
@@ -770,7 +771,7 @@
             </div>
           </div>
 
-          <div id="tracker-meter-box" class="hidden rounded-xl border border-emerald-200 bg-emerald-50/60 p-3 space-y-2 text-xs">
+          <div id="tracker-meter-box" class="eh-meter hidden rounded-xl border border-emerald-200 bg-emerald-50/60 p-3 space-y-2 text-xs">
             <div id="meter-rider-header" class="hidden flex items-center justify-between gap-2 pb-2 mb-1 border-b border-emerald-200/80">
               <button type="button" id="meter-rider-profile-btn" onclick="playTapSound(); openRiderPhotoPreview()" title="View Rider Profile Picture"
                 class="flex items-center justify-start gap-2 min-w-0 text-left group cursor-pointer">
