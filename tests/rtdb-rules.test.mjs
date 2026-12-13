@@ -1,0 +1,127 @@
+// RTDB security-rules tests for E-Hatud (Customer / Rider / Admin).
+// Run with:  npm test   (starts the Auth + Database emulators and executes this file)
+// Every write below mirrors a real write path in customer.html, rider.html or admin.html.
+import { readFileSync } from "node:fs";
+import { initializeTestEnvironment, assertSucceeds, assertFails } from "@firebase/rules-unit-testing";
+import { ref, get, set, update, remove, runTransaction, query, orderByChild, equalTo, limitToLast } from "firebase/database";
+
+const ADMIN_UID = "HwP4ubLT8Qh4JRJWxgJVwibWNso2";
+const env = await initializeTestEnvironment({
+  projectId: "e-hatud-8e84a",
+  database: {
+    host: "127.0.0.1",
+    port: 9000,
+    rules: readFileSync(new URL("../database.rules.json", import.meta.url), "utf8")
+  }
+});
+
+let passed = 0, failed = 0;
+async function check(name, fn) {
+  try { await fn(); passed++; console.log("  ok   " + name); }
+  catch (e) { failed++; console.log("  FAIL " + name + "\n       " + (e && e.message || e)); }
+}
+
+const customer = env.authenticatedContext("anon-customer").database();
+const rider = env.authenticatedContext("anon-rider").database();
+const other = env.authenticatedContext("anon-other").database();
+const admin = env.authenticatedContext(ADMIN_UID, { email: "admin@e-hatud.app" }).database();
+const guest = env.unauthenticatedContext().database();
+
+const BID = "BK-1797000000000-123";
+const PAX = "PAX-9171234567";
+const RDR = "RDR-1797000000000";
+const booking = {
+  id: BID, refNo: "BK-000000", serviceType: "ride", passengerAccountId: PAX, passengerName: "Test",
+  passengerPhone: "09171234567", pickupCoords: { lat: 8.56, lng: 124.47 }, dropoffCoords: { lat: 8.58, lng: 124.46 },
+  distanceKm: 2.5, estimateFare: 125, fare: 125, meterStartedAtMs: null, meterAccumulatedMs: 0,
+  meterPaused: false, meterDistanceKm: 0, meterTimeCharge: 0, meterFare: 100, status: "pending",
+  riderId: null, createdAtMs: 1797000000000, updatedAtMs: 1797000000000
+};
+
+console.log("Booking lifecycle");
+await check("customer creates booking (set full record)", () => assertSucceeds(set(ref(customer, `e_hatud/bookings/${BID}`), booking)));
+await check("guest cannot read bookings", () => assertFails(get(ref(guest, "e_hatud/bookings"))));
+await check("rider listens to pending bookings (indexed query)", () => assertSucceeds(get(query(ref(rider, "e_hatud/bookings"), orderByChild("status"), equalTo("pending")))));
+await check("customer listens to own bookings (indexed query)", () => assertSucceeds(get(query(ref(customer, "e_hatud/bookings"), orderByChild("passengerAccountId"), equalTo(PAX), limitToLast(30)))));
+await check("rider takes rider_active lock (transaction)", () => assertSucceeds(runTransaction(ref(rider, `e_hatud/rider_active/${RDR}`), (c) => (c ? undefined : BID))));
+await check("rider accepts booking (transaction pending -> accepted)", async () => {
+  const tx = await assertSucceeds(runTransaction(ref(rider, `e_hatud/bookings/${BID}`), (d) => {
+    if (!d) return d;
+    if (d.status !== "pending") return undefined;
+    return { ...d, status: "accepted", riderId: RDR, riderName: "R", rateSnapshot: { baseFare: 100, ratePerKm: 10, timeRatePerMin: 1 } };
+  }));
+  if (!tx.committed || tx.snapshot.val().riderId !== RDR) throw new Error("accept transaction did not commit");
+});
+await check("customer pushes live pickup GPS (partial update)", () => assertSucceeds(update(ref(customer, `e_hatud/bookings/${BID}`), { pickupCoords: { lat: 8.561, lng: 124.471 }, updatedAtMs: 1 })));
+await check("rider starts meter", () => assertSucceeds(update(ref(rider, `e_hatud/bookings/${BID}`), { meterStartedAtMs: 1797000060000, meterSegmentStartedAtMs: 1797000060000, meterAccumulatedMs: 0, meterPaused: false })));
+await check("rider pushes GPS + meter (every 4s)", () => assertSucceeds(update(ref(rider, `e_hatud/bookings/${BID}`), { riderCoords: { lat: 8.57, lng: 124.47 }, meterDistanceKm: 0.42, meterTimeCharge: 1, meterFare: 105 })));
+await check("rider pauses meter", () => assertSucceeds(update(ref(rider, `e_hatud/bookings/${BID}`), { meterPaused: true, meterPauseReason: "emergency", meterAccumulatedMs: 90000, meterSegmentStartedAtMs: null })));
+await check("rider resumes meter", () => assertSucceeds(update(ref(rider, `e_hatud/bookings/${BID}`), { meterPaused: false, meterPauseReason: null, meterSegmentStartedAtMs: 1797000200000 })));
+await check("rider completes trip", () => assertSucceeds(update(ref(rider, `e_hatud/bookings/${BID}`), { status: "completed", fare: 112, meterFare: 112, completedAtMs: 1797000600000 })));
+await check("rider releases rider_active lock", () => assertSucceeds(set(ref(rider, `e_hatud/rider_active/${RDR}`), null)));
+
+console.log("Stub / malformed booking protection (new .validate rule)");
+await check("update on non-existent booking is rejected (no stub record)", () => assertFails(update(ref(rider, "e_hatud/bookings/BK-missing"), { status: "cancelled" })));
+await check("write to bookings/null is rejected", () => assertFails(update(ref(customer, "e_hatud/bookings/null"), { status: "cancelled" })));
+await check("id must equal key", () => assertFails(set(ref(customer, "e_hatud/bookings/BK-x"), { ...booking, id: "BK-y" })));
+await check("unknown status rejected", () => assertFails(update(ref(customer, `e_hatud/bookings/${BID}`), { status: "weird" })));
+
+console.log("Cancellations");
+const BID2 = "BK-1797000000001-456";
+await check("customer creates second booking", () => assertSucceeds(set(ref(customer, `e_hatud/bookings/${BID2}`), { ...booking, id: BID2 })));
+await check("customer cancels pending (transaction)", () => assertSucceeds(runTransaction(ref(customer, `e_hatud/bookings/${BID2}`), (d) => (d ? { ...d, status: "cancelled", updatedAtMs: 2 } : d))));
+const BID3 = "BK-1797000000002-789";
+await check("admin cancels accepted booking (transaction)", async () => {
+  await set(ref(customer, `e_hatud/bookings/${BID3}`), { ...booking, id: BID3, status: "accepted", riderId: RDR });
+  await assertSucceeds(runTransaction(ref(admin, `e_hatud/bookings/${BID3}`), (d) => (d ? { ...d, status: "cancelled", cancelledBy: "admin" } : d)));
+});
+
+console.log("Presence");
+await check("rider writes private presence", () => assertSucceeds(set(ref(rider, `e_hatud/riders/${RDR}`), { id: RDR, isOnline: true, coords: { lat: 8.5, lng: 124.5 }, lastSeenMs: 1 })));
+await check("rider writes public presence", () => assertSucceeds(set(ref(rider, `e_hatud/online_riders/${RDR}`), { id: RDR, isOnline: true, lastSeenMs: 1 })));
+await check("customer reads online riders (indexed query)", () => assertSucceeds(get(query(ref(customer, "e_hatud/online_riders"), orderByChild("isOnline"), equalTo(true)))));
+await check("customer cannot read private rider presence", () => assertFails(get(ref(customer, "e_hatud/riders"))));
+await check("admin reads private rider presence", () => assertSucceeds(get(ref(admin, "e_hatud/riders"))));
+
+console.log("Accounts");
+const pax = { id: PAX, role: "passenger", status: "active", suspended: false, name: "P", phone: "09171234567", passHash: "x", passSalt: "y", passAlgo: "pbkdf2" };
+await check("customer registers (transaction create)", () => assertSucceeds(runTransaction(ref(customer, `e_hatud/customer_accounts/${PAX}`), (c) => (c ? undefined : pax))));
+await check("customer reads own account", () => assertSucceeds(get(ref(customer, `e_hatud/customer_accounts/${PAX}`))));
+await check("customer cannot list all customer accounts", () => assertFails(get(ref(customer, "e_hatud/customer_accounts"))));
+await check("customer updates photo field", () => assertSucceeds(update(ref(customer, `e_hatud/customer_accounts/${PAX}`), { photo: "data:", photoUrl: "data:" })));
+await check("customer scrubs legacy plaintext password", () => assertSucceeds(update(ref(customer, `e_hatud/customer_accounts/${PAX}`), { passHash: "h", passSalt: "s", passAlgo: "a", password: null })));
+await check("customer cannot unsuspend self", () => assertFails(update(ref(customer, `e_hatud/customer_accounts/${PAX}`), { suspended: false })));
+await check("admin suspends customer", () => assertSucceeds(update(ref(admin, `e_hatud/customer_accounts/${PAX}`), { suspended: true, accountStatus: "suspended", suspendedAtMs: 3 })));
+const rdr = { id: RDR, role: "rider", name: "R", phone: "0917", motor: "M", plate: "P", approvalStatus: "pending", suspended: false };
+await check("rider registers (pending)", () => assertSucceeds(set(ref(rider, `e_hatud/rider_accounts/${RDR}`), rdr)));
+await check("rider cannot register pre-approved", () => assertFails(set(ref(other, "e_hatud/rider_accounts/RDR-2"), { ...rdr, id: "RDR-2", approvalStatus: "approved" })));
+await check("rider updates own profile field (multi-path)", () => assertSucceeds(update(ref(rider), { [`e_hatud/rider_accounts/${RDR}/avatar`]: "data:" })));
+await check("rider cannot self-approve", () => assertFails(update(ref(rider, `e_hatud/rider_accounts/${RDR}`), { approvalStatus: "approved" })));
+await check("admin approves rider", () => assertSucceeds(update(ref(admin, `e_hatud/rider_accounts/${RDR}`), { approvalStatus: "approved", approvalUpdatedAtMs: 4 })));
+await check("admin deletes rider account + presence", async () => {
+  await assertSucceeds(remove(ref(admin, `e_hatud/rider_accounts/${RDR}`)));
+  await assertSucceeds(remove(ref(admin, `e_hatud/riders/${RDR}`)));
+  await assertSucceeds(remove(ref(admin, `e_hatud/online_riders/${RDR}`)));
+});
+
+console.log("Admin controls");
+await check("non-admin cannot change fares", () => assertFails(set(ref(customer, "e_hatud/fareConfig"), { baseFare: 1 })));
+await check("admin changes fares", () => assertSucceeds(set(ref(admin, "e_hatud/fareConfig"), { baseFare: 100, ratePerKm: 10, timeRatePerMin: 1 })));
+await check("admin toggles maintenance", () => assertSucceeds(set(ref(admin, "e_hatud/maintenance"), { enabled: false, updatedAtMs: 5 })));
+await check("admin publishes release + bumps app_version", async () => {
+  await assertSucceeds(set(ref(admin, "e_hatud/appRelease"), { version: "v1.0.17", target: "all", resetId: "r", updatedAtMs: 6, clearCaches: true }));
+  await assertSucceeds(runTransaction(ref(admin, "e_hatud/app_version"), (v) => (Number(v) || 0) + 1));
+});
+await check("clients read app_version / maintenance / fareConfig", async () => {
+  await assertSucceeds(get(ref(rider, "e_hatud/app_version")));
+  await assertSucceeds(get(ref(customer, "e_hatud/maintenance")));
+  await assertSucceeds(get(ref(customer, "e_hatud/fareConfig")));
+});
+await check("customer sends feedback (create only)", () => assertSucceeds(set(ref(customer, "e_hatud/feedbacks/FB-1"), { type: "Suggestion", message: "hi", status: "unread" })));
+await check("customer cannot overwrite feedback", () => assertFails(set(ref(other, "e_hatud/feedbacks/FB-1"), { message: "x" })));
+await check("customer cannot read feedback", () => assertFails(get(ref(customer, "e_hatud/feedbacks"))));
+await check("admin marks feedback read", () => assertSucceeds(update(ref(admin, "e_hatud/feedbacks/FB-1"), { status: "read" })));
+
+await env.cleanup();
+console.log(`\n${passed} passed, ${failed} failed`);
+process.exit(failed ? 1 : 0);

@@ -1,0 +1,89 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+    "e_hatud": {
+      "fareConfig": {
+        ".read": "auth != null",
+        ".write": "auth.uid === 'HwP4ubLT8Qh4JRJWxgJVwibWNso2'"
+      },
+      "appRelease": {
+        ".read": "auth != null",
+        ".write": "auth.uid === 'HwP4ubLT8Qh4JRJWxgJVwibWNso2'"
+      },
+      "maintenance": {
+        ".read": "auth != null",
+        ".write": "auth.uid === 'HwP4ubLT8Qh4JRJWxgJVwibWNso2'"
+      },
+      "feedbacks": {
+        ".read": "auth.uid === 'HwP4ubLT8Qh4JRJWxgJVwibWNso2'",
+        "$id": {
+          ".write": "auth.uid === 'HwP4ubLT8Qh4JRJWxgJVwibWNso2' || (auth != null && !data.exists())"
+        }
+      },
+      "bookings": {
+        ".read": "auth != null",
+        ".indexOn": [
+          "status",
+          "riderId",
+          "passengerAccountId"
+        ],
+        "$id": {
+          ".write": "auth != null",
+          ".validate": "newData.hasChildren(['id', 'status', 'passengerAccountId']) && newData.child('id').val() === $id && newData.child('status').isString() && newData.child('status').val().matches(/^(pending|accepted|completed|cancelled|suspended)$/)"
+        }
+      },
+      "riders": {
+        ".read": "auth.uid === 'HwP4ubLT8Qh4JRJWxgJVwibWNso2'",
+        ".indexOn": [
+          "isOnline"
+        ],
+        "$id": {
+          ".write": "auth != null"
+        }
+      },
+      "online_riders": {
+        ".read": "auth != null",
+        ".indexOn": [
+          "isOnline"
+        ],
+        "$id": {
+          ".write": "auth != null"
+        }
+      },
+      "accounts": {
+        ".read": "auth.uid === 'HwP4ubLT8Qh4JRJWxgJVwibWNso2'",
+        ".write": "auth.uid === 'HwP4ubLT8Qh4JRJWxgJVwibWNso2'"
+      },
+      "customer_accounts": {
+        ".read": "auth.uid === 'HwP4ubLT8Qh4JRJWxgJVwibWNso2'",
+        "$id": {
+          ".read": "auth != null",
+          ".write": "auth.uid === 'HwP4ubLT8Qh4JRJWxgJVwibWNso2' || (auth != null && !data.exists() && newData.child('suspended').val() !== true && newData.child('accountStatus').val() !== 'suspended')",
+          "$field": {
+            ".write": "auth.uid === 'HwP4ubLT8Qh4JRJWxgJVwibWNso2' || (auth != null && $field !== 'suspended' && $field !== 'accountStatus' && $field !== 'suspendedAtMs')"
+          }
+        }
+      },
+      "rider_accounts": {
+        ".read": "auth != null",
+        "$id": {
+          ".write": "auth.uid === 'HwP4ubLT8Qh4JRJWxgJVwibWNso2' || (auth != null && !data.exists() && newData.child('suspended').val() !== true && (!newData.hasChild('approvalStatus') || newData.child('approvalStatus').val() === 'pending'))",
+          "$field": {
+            ".write": "auth.uid === 'HwP4ubLT8Qh4JRJWxgJVwibWNso2' || (auth != null && $field !== 'approvalStatus' && $field !== 'suspended' && $field !== 'accountStatus' && $field !== 'suspendedAtMs')"
+          }
+        }
+      },
+      "rider_active": {
+        "$riderId": {
+          ".read": "auth != null",
+          ".write": "auth != null"
+        }
+      },
+      "app_version": {
+        ".read": "auth != null",
+        ".write": "auth.uid === 'HwP4ubLT8Qh4JRJWxgJVwibWNso2' || auth.token.email == 'admin@e-hatud.app'"
+      }
+    }
+  }
+}

@@ -67,8 +67,11 @@
   /* ---- Manual updater driven by e_hatud/app_version ---- */
   function onRemote(n) {
     remoteVersion = Number(n) || 0;
-    var applied = 0; try { applied = Number(localStorage.getItem(AKEY)) || 0; } catch (e) {}
-    if (!applied) { try { localStorage.setItem(AKEY, String(remoteVersion)); } catch (e) {} return; }
+    // First run on this device = adopt the current version silently. Check for a missing key,
+    // not a falsy value: "0" is a valid stored version and must not re-trigger first-run forever.
+    var stored = null; try { stored = localStorage.getItem(AKEY); } catch (e) {}
+    if (stored === null) { try { localStorage.setItem(AKEY, String(remoteVersion)); } catch (e) {} return; }
+    var applied = Number(stored) || 0;
     buildUI();
     var show = remoteVersion > applied;
     updBtn.style.display = show ? "block" : "none";
@@ -102,5 +105,10 @@
   }, true);
 
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", buildUI); else buildUI();
-  if ("serviceWorker" in navigator) W.addEventListener("load", function () { navigator.serviceWorker.register("./sw.js").catch(function () {}); });
+  if ("serviceWorker" in navigator) W.addEventListener("load", function () {
+    navigator.serviceWorker.register("./sw.js", { scope: "./", updateViaCache: "none" }).then(function (reg) {
+      // Re-check for a new deploy whenever the app comes back to the foreground (installed PWAs rarely reload).
+      document.addEventListener("visibilitychange", function () { if (!document.hidden) reg.update().catch(function () {}); });
+    }).catch(function () {});
+  });
 })();
