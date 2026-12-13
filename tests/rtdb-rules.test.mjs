@@ -15,6 +15,8 @@ const env = await initializeTestEnvironment({
   }
 });
 
+await env.clearDatabase(); // start clean so create-once checks are repeatable on a long-running emulator
+
 let passed = 0, failed = 0;
 async function check(name, fn) {
   try { await fn(); passed++; console.log("  ok   " + name); }
@@ -110,12 +112,14 @@ await check("customer cannot read private rider presence", () => assertFails(get
 await check("admin reads private rider presence", () => assertSucceeds(get(ref(admin, "e_hatud/riders"))));
 
 console.log("Accounts");
-const pax = { id: PAX, role: "passenger", status: "active", suspended: false, name: "P", phone: "09171234567", passHash: "x", passSalt: "y", passAlgo: "pbkdf2" };
+const pax = { id: PAX, role: "passenger", status: "active", suspended: false, name: "P", phone: "09171234567" };
 await check("customer registers (transaction create)", () => assertSucceeds(runTransaction(ref(customer, `e_hatud/customer_accounts/${PAX}`), (c) => (c ? undefined : pax))));
 await check("customer reads own account", () => assertSucceeds(get(ref(customer, `e_hatud/customer_accounts/${PAX}`))));
 await check("customer cannot list all customer accounts", () => assertFails(get(ref(customer, "e_hatud/customer_accounts"))));
 await check("customer updates photo field", () => assertSucceeds(update(ref(customer, `e_hatud/customer_accounts/${PAX}`), { photo: "data:", photoUrl: "data:" })));
-await check("customer scrubs legacy plaintext password", () => assertSucceeds(update(ref(customer, `e_hatud/customer_accounts/${PAX}`), { passHash: "h", passSalt: "s", passAlgo: "a", password: null })));
+await check("customer scrubs legacy password fields (null writes)", () => assertSucceeds(update(ref(customer, `e_hatud/customer_accounts/${PAX}`), { passHash: null, passSalt: null, passAlgo: null, password: null })));
+await check("customer cannot store password data on the account record", () => assertFails(update(ref(customer, `e_hatud/customer_accounts/${PAX}`), { passHash: "h" })));
+await check("customer account create with a password field is rejected", () => assertFails(set(ref(other, "e_hatud/customer_accounts/PAX-9170000009"), { ...pax, id: "PAX-9170000009", password: "secret" })));
 await check("customer cannot unsuspend self", () => assertFails(update(ref(customer, `e_hatud/customer_accounts/${PAX}`), { suspended: false })));
 await check("admin suspends customer", () => assertSucceeds(update(ref(admin, `e_hatud/customer_accounts/${PAX}`), { suspended: true, accountStatus: "suspended", suspendedAtMs: 3 })));
 const rdr = { id: RDR, role: "rider", name: "R", phone: "0917", motor: "M", plate: "P", approvalStatus: "pending", suspended: false };
@@ -154,6 +158,29 @@ await check("non-admin multi-path delete is rejected atomically", () => assertFa
   [`e_hatud/customer_accounts/${PAX}`]: null,
   [`e_hatud/deleted_accounts/${PAX}`]: { deletedAtMs: 9 }
 })));
+
+console.log("Credentials");
+const H = "A".repeat(43) + "=", S = "B".repeat(22) + "==", ALG = "pbkdf2-sha256-120k";
+const cred = (extra = {}) => ({ role: "passenger", passHash: H, passSalt: S, passAlgo: ALG, mustChange: false, updatedAtMs: 1, ...extra });
+await check("client creates its hashed credential once", () => assertSucceeds(set(ref(customer, `e_hatud/credentials/${PAX}`), cred())));
+await check("client reads one credential by id", () => assertSucceeds(get(ref(customer, `e_hatud/credentials/${PAX}`))));
+await check("clients cannot list credentials", () => assertFails(get(ref(customer, "e_hatud/credentials"))));
+await check("guest cannot read a credential", () => assertFails(get(ref(guest, `e_hatud/credentials/${PAX}`))));
+await check("another client cannot overwrite an existing credential", () => assertFails(set(ref(other, `e_hatud/credentials/${PAX}`), cred({ passHash: "C".repeat(43) + "=" }))));
+await check("credential must be a PBKDF2 hash (no plain text)", () => assertFails(set(ref(other, "e_hatud/credentials/PAX-1"), { role: "passenger", passHash: "hunter2", passSalt: S, passAlgo: ALG })));
+await check("credential rejects extra fields", () => assertFails(set(ref(other, "e_hatud/credentials/PAX-2"), { ...cred(), password: "x" })));
+await check("client cannot issue itself a temp-password marker", () => assertFails(set(ref(other, "e_hatud/credentials/PAX-3"), cred({ tempIssuedAtMs: 1 }))));
+await check("admin issues a temporary password (mustChange) + audit", async () => {
+  await assertSucceeds(set(ref(admin, `e_hatud/credentials/${PAX}`), cred({ mustChange: true, tempIssuedAtMs: 2, tempIssuedBy: ADMIN_UID })));
+  await assertSucceeds(push(ref(admin, "e_hatud/admin_audit"), { action: "password_reset", accountId: PAX, role: "passenger", atMs: 2, by: ADMIN_UID }));
+});
+await check("clients cannot read the admin audit", () => assertFails(get(ref(customer, "e_hatud/admin_audit"))));
+await check("user replaces the temporary password (mustChange true -> false)", () => assertSucceeds(set(ref(customer, `e_hatud/credentials/${PAX}`), cred({ passHash: "D".repeat(43) + "=" }))));
+await check("after that the credential is locked again", () => assertFails(set(ref(other, `e_hatud/credentials/${PAX}`), cred({ passHash: "E".repeat(43) + "=" }))));
+await check("admin reads all credentials (migration)", () => assertSucceeds(get(ref(admin, "e_hatud/credentials"))));
+await check("rider account cannot hold a plain-text password", () => assertFails(update(ref(rider, `e_hatud/rider_accounts/${RDR}`), { password: "1234" })));
+await check("rider legacy password can be removed (null)", () => assertSucceeds(update(ref(rider, `e_hatud/rider_accounts/${RDR}`), { password: null })));
+await check("admin moves a legacy password into credentials (multi-path)", () => assertSucceeds(update(ref(admin), { [`e_hatud/credentials/${RDR}`]: cred({ role: "rider" }), [`e_hatud/rider_accounts/${RDR}/password`]: null })));
 
 console.log("Admin controls");
 await check("non-admin cannot change fares", () => assertFails(set(ref(customer, "e_hatud/fareConfig"), { baseFare: 1 })));

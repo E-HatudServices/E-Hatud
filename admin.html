@@ -68,6 +68,12 @@
   </style>
 </head>
 <body class="eh-app eh-admin min-h-screen bg-slate-100 text-slate-900 flex flex-col items-center">
+  <!-- Startup splash: brand background + rounded logo frame (never blocks input; auto-hides). -->
+  <div id="eh-splash" class="eh-splash" aria-hidden="true">
+    <div class="eh-splash-logo"><img src="./admin-icon-192.png" alt="" width="112" height="112" decoding="async" /></div>
+    <p class="eh-splash-name">E-Hatud</p>
+    <p class="eh-splash-sub">Admin Console</p>
+  </div>
 
   <div id="toast-container" class="fixed top-4 left-1/2 -translate-x-1/2 z-[60] w-[92%] max-w-[460px] pointer-events-none flex flex-col gap-2"></div>
 
@@ -500,7 +506,7 @@
     import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
     import { getAnalytics } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-analytics.js";
     import { getAuth, signInAnonymously, signInWithCustomToken, signInWithEmailAndPassword, signOut } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
-    import { getDatabase, ref, set, update, remove, get, onValue, runTransaction } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-database.js";
+    import { getDatabase, ref, set, update, remove, get, push, onValue, runTransaction } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-database.js";
 
     const firebaseConfig = {
       apiKey: "AIzaSyBNg991PhH-IugnTPbTUS6aBX2az60bLuE",
@@ -1001,6 +1007,109 @@
 
     let pendingDeleteTarget = null;
 
+    // ---- Passwords ----
+    // There is no Firebase Auth: accounts are custom RTDB records, and passwords are stored only as
+    // PBKDF2 hashes at e_hatud/credentials/{id}. A hash cannot be turned back into the password, so the
+    // admin cannot view passwords; instead the admin issues a one-time temporary password (shown once,
+    // masked by default) that forces the user to choose a new one at the next log in. Every reset is
+    // written to e_hatud/admin_audit.
+    let resetInFlight = false;
+    window.adminResetPassword = async function (accountId, role) {
+      if (resetInFlight) return;
+      const acc = (Array.isArray(allAccounts) ? allAccounts : []).find((a) => a && String(a.id) === String(accountId));
+      if (!acc) { showToast("Account not found.", "error"); return; }
+      if (!(isFirebaseLive && rtdb && isAdminLoggedIn)) { showToast("Connect to the cloud first.", "error"); return; }
+      const who = `${acc.name || (role === "rider" ? "Rider" : "Passenger")} (${acc.phone || acc.id})`;
+      if (!window.confirm(`Reset the password for ${who}?\n\nA temporary password will be shown once. They must set a new password at their next log in. Their current password stops working now.`)) return;
+      resetInFlight = true;
+      try {
+        const temp = EHatud.creds.tempPassword();
+        const hashed = await EHatud.creds.hash(temp);
+        const now = Date.now();
+        const accNode = role === "rider" ? "rider_accounts" : "customer_accounts";
+        const updates = {};
+        updates[`e_hatud/credentials/${acc.id}`] = {
+          role: role === "rider" ? "rider" : "passenger", ...hashed, mustChange: true, updatedAtMs: now,
+          tempIssuedAtMs: now, tempIssuedBy: (currentUser && currentUser.uid) || "admin"
+        };
+        ["password", "passHash", "passSalt", "passAlgo"].forEach((f) => { updates[`e_hatud/${accNode}/${acc.id}/${f}`] = null; });
+        await update(ref(rtdb), updates);
+        try {
+          await push(ref(rtdb, "e_hatud/admin_audit"), { action: "password_reset", accountId: String(acc.id), role, atMs: now, by: (currentUser && currentUser.uid) || "admin" });
+        } catch (e) {}
+        showTempPasswordModal(who, temp);
+      } catch (e) {
+        showToast("Reset failed: " + (e.code || e.message || e), "error");
+      } finally {
+        resetInFlight = false;
+      }
+    };
+
+    function showTempPasswordModal(who, temp) {
+      const ov = document.createElement("div");
+      ov.id = "temp-password-modal";
+      ov.style.cssText = "position:fixed;inset:0;z-index:90;background:rgba(15,23,42,.6);display:flex;align-items:center;justify-content:center;padding:16px";
+      ov.innerHTML = `
+        <div style="background:#fff;border-radius:18px;max-width:400px;width:100%;padding:18px;font:500 13px/1.45 Inter,system-ui,sans-serif;color:#0f172a">
+          <h3 style="margin:0 0 4px;font:800 16px Inter,system-ui,sans-serif">Temporary password</h3>
+          <p id="temp-password-who" style="margin:0 0 10px;color:#475569"></p>
+          <div style="display:flex;gap:6px;align-items:center">
+            <input id="temp-password-value" type="password" readonly style="flex:1;min-width:0;min-height:44px;padding:0 12px;border:1px solid #cbd5e1;border-radius:12px;font:700 16px ui-monospace,monospace;letter-spacing:.06em" />
+            <button type="button" id="temp-password-toggle" style="min-height:44px;padding:0 12px;border-radius:12px;border:1px solid #cbd5e1;background:#f8fafc;font-weight:700;cursor:pointer">Show</button>
+            <button type="button" id="temp-password-copy" style="min-height:44px;padding:0 12px;border-radius:12px;border:0;background:#059669;color:#fff;font-weight:800;cursor:pointer">Copy</button>
+          </div>
+          <p style="margin:10px 0 12px;color:#64748b;font-size:12px">Shown only now: it is stored as a hash and cannot be viewed again. Give it to the user directly; they must set a new password at their next log in.</p>
+          <button type="button" id="temp-password-done" style="width:100%;min-height:44px;border-radius:12px;border:0;background:#0f172a;color:#fff;font-weight:800;cursor:pointer">Done</button>
+        </div>`;
+      document.body.appendChild(ov);
+      ov.querySelector("#temp-password-who").textContent = who;
+      const input = ov.querySelector("#temp-password-value");
+      input.value = temp;
+      ov.querySelector("#temp-password-toggle").onclick = (e) => {
+        const show = input.type === "password";
+        input.type = show ? "text" : "password";
+        e.currentTarget.textContent = show ? "Hide" : "Show";
+      };
+      ov.querySelector("#temp-password-copy").onclick = async (e) => {
+        try { await navigator.clipboard.writeText(temp); e.currentTarget.textContent = "Copied"; } catch (err) { input.type = "text"; input.select(); }
+      };
+      ov.querySelector("#temp-password-done").onclick = () => { input.value = ""; ov.remove(); };
+    }
+
+    // One-time clean-up for accounts created before e_hatud/credentials existed: plain-text rider passwords
+    // and customer hashes stored on the account record are moved to a hashed credential and removed.
+    const migratedCredIds = new Set();
+    let credMigrationBusy = false;
+    async function migrateLegacyCredentials(custAcc, ridAcc) {
+      if (credMigrationBusy || !(isFirebaseLive && rtdb && isAdminLoggedIn)) return;
+      const todo = [];
+      Object.entries(ridAcc || {}).forEach(([id, x]) => { if (x && (typeof x.password === "string" || x.passHash) && !migratedCredIds.has(id)) todo.push([id, x, "rider", "rider_accounts"]); });
+      Object.entries(custAcc || {}).forEach(([id, x]) => { if (x && (typeof x.password === "string" || x.passHash) && !migratedCredIds.has(id)) todo.push([id, x, "passenger", "customer_accounts"]); });
+      if (!todo.length) return;
+      credMigrationBusy = true;
+      try {
+        let existing = {};
+        try { existing = (await get(ref(rtdb, "e_hatud/credentials"))).val() || {}; } catch (e) { return; }
+        const updates = {};
+        for (const [id, x, role, node] of todo) {
+          migratedCredIds.add(id);
+          if (!existing[id]) {
+            let hashed = null;
+            if (x.passHash && x.passSalt && x.passAlgo === EHatud.creds.ALGO) hashed = { passHash: x.passHash, passSalt: x.passSalt, passAlgo: x.passAlgo };
+            else if (typeof x.password === "string" && x.password) hashed = await EHatud.creds.hash(x.password);
+            if (!hashed) continue;
+            updates[`e_hatud/credentials/${id}`] = { role, ...hashed, mustChange: false, updatedAtMs: Date.now() };
+          }
+          ["password", "passHash", "passSalt", "passAlgo"].forEach((f) => { updates[`e_hatud/${node}/${id}/${f}`] = null; });
+        }
+        if (Object.keys(updates).length) await update(ref(rtdb), updates);
+      } catch (e) {
+        console.error("credential migration failed", e);
+      } finally {
+        credMigrationBusy = false;
+      }
+    }
+
     window.promptDeleteAccount = function (accountId, expectedRole = "") {
       const docModal = document.getElementById("doc-lightbox-modal");
       if (docModal && !docModal.classList.contains("hidden")) {
@@ -1117,6 +1226,7 @@
           updates[`e_hatud/customer_accounts/${id}`] = targetRole === "rider" ? undefined : null;
           updates[`e_hatud/rider_accounts/${id}`] = targetRole === "rider" ? null : undefined;
           updates[`e_hatud/accounts/${id}`] = null;
+          updates[`e_hatud/credentials/${id}`] = null;
           if (targetRole === "rider") {
             updates[`e_hatud/riders/${id}`] = null;
             updates[`e_hatud/online_riders/${id}`] = null;
@@ -1421,6 +1531,12 @@
                     ${status === "approved" ? "Revoke / Suspend" : "Reject"}
                   </button>
                 ` : ""}
+                ${!acc.orphan ? `
+                  <button type="button" data-a="${escapeHTML(String(acc.id))}" onclick="adminResetPassword(this.dataset.a, 'rider')"
+                    class="px-3 py-1.5 rounded-lg bg-white hover:bg-slate-100 border border-slate-300 text-slate-800 font-bold text-[11px] transition cursor-pointer">
+                    <i class="fa-solid fa-key mr-1"></i>Reset Password
+                  </button>
+                ` : ""}
                 <button type="button" data-a="${escapeHTML(String(acc.id))}" onclick="promptDeleteAccount(this.dataset.a, 'rider')"
                   class="ml-auto px-3 py-1.5 rounded-lg bg-red-600 hover:bg-red-700 text-white font-extrabold text-[11px] transition flex items-center gap-1 cursor-pointer">
                   <i class="fa-solid fa-trash-can"></i>
@@ -1467,6 +1583,10 @@
                     <i class="fa-solid fa-ban mr-1"></i>Suspend Passenger
                   </button>
                 `}
+                <button type="button" data-a="${escapeHTML(String(acc.id))}" onclick="adminResetPassword(this.dataset.a, 'passenger')"
+                  class="px-3 py-1.5 rounded-lg bg-white hover:bg-slate-100 border border-slate-300 text-slate-800 font-bold text-[11px] transition cursor-pointer">
+                  <i class="fa-solid fa-key mr-1"></i>Reset Password
+                </button>
                 <button type="button" data-a="${escapeHTML(String(acc.id))}" onclick="promptDeleteAccount(this.dataset.a, 'passenger')"
                   class="ml-auto px-3 py-1.5 rounded-lg bg-red-600 hover:bg-red-700 text-white font-extrabold text-[11px] transition flex items-center gap-1 cursor-pointer">
                   <i class="fa-solid fa-trash-can"></i>
@@ -1574,9 +1694,11 @@
         };
         let custAcc = {}, ridAcc = {};
         const mergeCloud = () => {
+          migrateLegacyCredentials(custAcc, ridAcc);
           cloudAccounts = {};
-          Object.entries(custAcc).forEach(([k, x]) => { if (x && typeof x === "object") cloudAccounts[k] = { ...x, role: "passenger" }; });
-          Object.entries(ridAcc).forEach(([k, x]) => { if (x && typeof x === "object") cloudAccounts[k] = { ...x, role: "rider" }; });
+          // Account records never carry password data into the admin UI or its local cache.
+          Object.entries(custAcc).forEach(([k, x]) => { if (x && typeof x === "object") cloudAccounts[k] = { ...EHatud.creds.strip(x), role: "passenger" }; });
+          Object.entries(ridAcc).forEach(([k, x]) => { if (x && typeof x === "object") cloudAccounts[k] = { ...EHatud.creds.strip(x), role: "rider" }; });
           rebuildAccounts();
         };
         const accErr = (err) => { showToast("Cannot read accounts: " + (err.code || err.message), "error"); };

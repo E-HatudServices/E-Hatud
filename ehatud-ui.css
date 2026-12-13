@@ -613,3 +613,189 @@ body.eh-trip-active #customer-footer { padding-top: .35rem; padding-bottom: calc
   #admin-sidebar > button { flex-direction: column; gap: 3px; padding: .5rem .25rem; font-size: 10px; line-height: 1.15; min-width: 0; }
   #admin-sidebar > button > span:not(.eh-nav-pill):not(.eh-unread-badge) { max-width: 100%; }
 }
+
+/* ---- v13: Sugo Store box + Sugo Message box (customer + rider) ---- */
+.eh-sugo-boxes { display: flex; flex-direction: column; gap: 6px; margin-top: 6px; min-width: 0; }
+.eh-sugo-boxes.hidden { display: none; }
+.eh-store-box {
+  margin: 0; padding: 6px 10px; border-radius: 10px; border: 1px solid #a7f3d0; background: #ecfdf5;
+  color: #064e3b; font-weight: 800; font-size: clamp(13px, 3.7vw, 15px); line-height: 1.3;
+  overflow-wrap: anywhere; word-break: break-word; min-width: 0;
+}
+.eh-store-box.hidden { display: none; }
+.eh-sugo-msg-box {
+  padding: 6px 10px; border-radius: 10px; border: 1px solid #fde68a; background: #fffbeb; min-width: 0;
+}
+.eh-sugo-msg-box .eh-box-label {
+  display: block; font-size: 10px; font-weight: 800; letter-spacing: .05em; text-transform: uppercase; color: #92400e; line-height: 1.2;
+}
+.eh-sugo-msg-box .eh-box-text {
+  display: block; margin-top: 2px; font-size: clamp(12.5px, 3.5vw, 14px); font-weight: 700; color: #0f172a; line-height: 1.35;
+  white-space: pre-line; overflow-wrap: anywhere; word-break: break-word;
+}
+.eh-store-box.is-compact { padding: 3px 8px; font-size: 12px; border-radius: 8px; }
+.eh-sugo-msg-box.is-compact { padding: 3px 8px; border-radius: 8px; }
+.eh-sugo-msg-box.is-compact .eh-box-text { font-size: 12px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.eh-sugo-boxes .eh-store-box + .eh-sugo-msg-box { margin-top: 0; }
+
+/* ---- v13: customer default (booking form) screen fits 100dvh ----
+   Same shell as the trip screen: header + main (flex) + footer. The booking card is a flex column, the
+   preview map takes the remaining height (min 120px), and the card scrolls internally only when the
+   keyboard or a very short phone needs it. No transform scaling: touch targets and inputs keep their size. */
+body.eh-customer.eh-book-fit { height: 100vh; height: 100dvh; min-height: 0; overflow: hidden; }
+body.eh-book-fit #customer-shell { height: 100vh; height: 100dvh; min-height: 0; overflow: hidden; }
+body.eh-book-fit #customer-shell > .eh-header { padding-top: .45rem; padding-bottom: .45rem; flex-shrink: 0; }
+body.eh-book-fit #customer-shell > .eh-header .eh-brand-mark { width: 34px; height: 34px; border-radius: 10px; }
+body.eh-book-fit #customer-shell > #maintenance-warning-banner { flex-shrink: 0; }
+body.eh-book-fit #customer-shell > main { flex: 1 1 auto; min-height: 0; overflow: hidden; padding: .5rem .625rem; display: flex; flex-direction: column; }
+body.eh-book-fit #customer-shell > main > *,
+body.eh-book-fit #passenger-app-content > * { margin-top: 0 !important; }
+body.eh-book-fit #passenger-app-content { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; gap: .5rem; }
+body.eh-book-fit #passenger-booking-card {
+  flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; gap: clamp(.35rem, 1.1vh, .6rem);
+  padding: clamp(.5rem, 1.4vh, .8rem) .7rem; border-radius: 1rem;
+  overflow-y: auto; overscroll-behavior: contain; scroll-padding-block: 12px;
+}
+body.eh-book-fit #passenger-booking-card > * { margin-top: 0 !important; flex-shrink: 0; }
+body.eh-book-fit #booking-card-title { font-size: clamp(.95rem, 2.2vh, 1.1rem); line-height: 1.2; }
+body.eh-book-fit #booking-card-subtitle { display: none; }
+body.eh-book-fit #btn-mode-ride, body.eh-book-fit #btn-mode-sugo { padding-top: .4rem; padding-bottom: .4rem; }
+body.eh-book-fit #passenger-form { flex: 1 0 auto; min-height: 0; display: flex; flex-direction: column; gap: clamp(.35rem, 1.1vh, .6rem); }
+body.eh-book-fit #passenger-form > * { margin-top: 0 !important; flex-shrink: 0; }
+body.eh-book-fit #passenger-form > .hidden { display: none !important; }
+body.eh-book-fit #sugo-fields-box { padding: .5rem .6rem; border-radius: .9rem; }
+body.eh-book-fit #sugo-fields-box > * + * { margin-top: .35rem !important; }
+body.eh-book-fit #sugo-fields-box label { margin-bottom: .2rem; }
+body.eh-book-fit #passenger-form input[type="text"] { min-height: clamp(36px, 4.8vh, 44px); padding-top: .3rem; padding-bottom: .3rem; }
+body.eh-book-fit #input-sugo-message { height: clamp(44px, 7vh, 72px); min-height: 44px; padding-top: .4rem; padding-bottom: .4rem; }
+body.eh-book-fit #passenger-form [id$="-section"] > * + * { margin-top: .3rem !important; }
+body.eh-book-fit #passenger-form [id$="-section"] > button { min-height: clamp(38px, 5vh, 50px); padding-top: .3rem; padding-bottom: .3rem; }
+body.eh-book-fit #gps-box-container { min-height: clamp(44px, 6vh, 64px); padding-top: .35rem; padding-bottom: .35rem; }
+body.eh-book-fit #btn-use-gps-center { min-height: clamp(46px, 6.4vh, 54px); }
+body.eh-book-fit #booking-map-wrap { flex: 1 1 auto; min-height: 150px; display: flex; flex-direction: column; }
+body.eh-book-fit #booking-map-wrap > * + * { margin-top: .3rem !important; }
+body.eh-book-fit #booking-preview-map { flex: 1 1 auto; height: auto !important; min-height: 120px; }
+body.eh-book-fit #booking-estimate-box { padding: .4rem .7rem; border-radius: .9rem; }
+body.eh-book-fit #summary-fare { font-size: 1.3rem; }
+body.eh-book-fit #btn-submit-booking { min-height: 46px; font-size: .95rem; }
+body.eh-book-fit #customer-footer { padding-top: .3rem; padding-bottom: calc(.3rem + env(safe-area-inset-bottom, 0px)); flex-shrink: 0; }
+@media (max-height: 740px) {
+  body.eh-book-fit #customer-shell > .eh-header { padding-top: .3rem; padding-bottom: .3rem; }
+  body.eh-book-fit #customer-shell > .eh-header .eh-brand-mark { width: 30px; height: 30px; }
+  body.eh-book-fit #booking-card-title { display: none; }
+  body.eh-book-fit #booking-estimate-box [id="summary-fare-rule"],
+  body.eh-book-fit #booking-estimate-box .text-right > span + span { display: none; }
+  body.eh-book-fit #booking-map-wrap { min-height: 132px; }
+  body.eh-book-fit #booking-preview-map { min-height: 110px; }
+  body.eh-book-fit #customer-footer { font-size: 10px; }
+}
+
+/* ---- v13: Start Meter reveal after "Arrived" ---- */
+@keyframes eh-reveal-in { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+.eh-reveal { animation: eh-reveal-in .28s ease-out both; }
+@media (prefers-reduced-motion: reduce) { .eh-reveal { animation: none; } }
+/* Sugo mode carries two extra fields: drop the duplicate title, keep the estimate to one row. */
+body.eh-book-fit #btn-mode-ride, body.eh-book-fit #btn-mode-sugo { min-height: 36px !important; height: 36px; }
+body.eh-book-fit #passenger-booking-card:has(#sugo-fields-box:not(.hidden)) #booking-card-title { display: none; }
+body.eh-book-fit #summary-fare-rule,
+body.eh-book-fit #booking-estimate-box .text-right > span + span { display: none; }
+body.eh-book-fit #booking-estimate-box .mt-1 { margin-top: .1rem; }
+body.eh-book-fit #sugo-fields-box label { font-size: 11.5px; }
+body.eh-book-fit #sugo-fields-box > .flex:first-child { margin-bottom: -.1rem; }
+body.eh-book-fit #input-sugo-message { height: clamp(42px, 5.6vh, 64px); }
+body.eh-book-fit #passenger-form [id$="-section"] label { font-size: 11.5px; line-height: 1.2; }
+
+/* ===== v13: Rider active-trip one-screen layout (100dvh, no page scroll) ===== */
+body.eh-rider-trip { height: 100vh; height: 100dvh; overflow: hidden; }
+body.eh-rider-trip #rider-shell { height: 100vh; height: 100dvh; min-height: 0; overflow: hidden; }
+body.eh-rider-trip #rider-shell > header { position: relative; padding-top: clamp(6px, 1.2vh, 12px); padding-bottom: clamp(6px, 1.2vh, 12px); }
+body.eh-rider-trip #rider-main-content {
+  flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column;
+  padding: clamp(6px, 1.4vh, 12px) clamp(8px, 2.4vw, 14px); gap: clamp(6px, 1vh, 10px);
+}
+body.eh-rider-trip #rider-main-content > *, body.eh-rider-trip #rider-app-content > * { margin-top: 0 !important; }
+body.eh-rider-trip #rider-app-content { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; gap: clamp(6px, 1vh, 10px); }
+body.eh-rider-trip #rider-pending-section { display: none !important; }
+body.eh-rider-trip:not(.eh-rider-gps-warn) #rider-status-section { display: none !important; }
+body.eh-rider-trip #rider-status-section { flex: 0 0 auto; padding: 8px 10px; }
+body.eh-rider-trip #rider-footer { padding-top: 4px; padding-bottom: calc(4px + env(safe-area-inset-bottom)); font-size: 10px; }
+body.eh-rider-trip #rider-active-card {
+  flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column;
+  overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch;
+  padding: clamp(8px, 1.6vh, 14px) clamp(8px, 2.6vw, 14px); gap: clamp(5px, 0.9vh, 10px);
+}
+body.eh-rider-trip #rider-active-card > * { margin-top: 0 !important; flex-shrink: 0; }
+body.eh-rider-trip #rider-active-card > :first-child { padding-bottom: clamp(4px, 0.8vh, 10px); }
+body.eh-rider-trip #rider-active-status-icon { width: 2rem; height: 2rem; }
+body.eh-rider-trip #rider-route-card { padding: clamp(6px, 1vh, 10px); }
+body.eh-rider-trip #rider-route-card > * + * { margin-top: 0 !important; }
+body.eh-rider-trip #rider-route-connector { height: 4px; }
+body.eh-rider-trip #rider-active-card #rider-map-wrap {
+  flex: 1 1 auto; min-height: clamp(110px, 16vh, 180px); display: flex; flex-direction: column; gap: 4px;
+}
+body.eh-rider-trip #rider-map-wrap > * { margin-top: 0 !important; }
+body.eh-rider-trip #rider-live-map { flex: 1 1 auto; height: auto !important; min-height: 100px; }
+/* Action buttons stay pinned at the bottom of the card even if content must scroll internally. */
+body.eh-rider-trip #rider-trip-actions {
+  position: sticky; bottom: calc(-1 * clamp(8px, 1.6vh, 14px)); z-index: 20; background: #fff;
+  padding-top: 6px; padding-bottom: clamp(2px, 0.6vh, 6px); box-shadow: 0 -8px 12px -10px rgba(15, 23, 42, .25);
+}
+body.eh-rider-trip #rider-trip-actions > * + * { margin-top: 6px !important; }
+body.eh-rider-trip #rider-meter-box { padding: clamp(6px, 1vh, 12px) clamp(8px, 2.4vw, 12px); }
+body.eh-rider-trip #rider-meter-box > * + * { margin-top: clamp(3px, 0.6vh, 8px) !important; }
+body.eh-rider-trip #rider-meter-box input { padding-top: 6px; padding-bottom: 6px; }
+body.eh-rider-trip #rider-meter-box button { padding-top: 6px; padding-bottom: 6px; }
+body.eh-rider-trip #rider-active-card [data-trip-action] { min-height: 44px; padding-top: clamp(8px, 1.3vh, 12px); padding-bottom: clamp(8px, 1.3vh, 12px); }
+@media (max-height: 740px) {
+  body.eh-rider-trip #rider-shell > header { padding-top: 4px; padding-bottom: 4px; }
+  body.eh-rider-trip .eh-store-box { padding: 5px 9px; }
+  body.eh-rider-trip .eh-sugo-msg-box { padding: 5px 9px; }
+  body.eh-rider-trip #rider-active-card .eh-box-text { -webkit-line-clamp: 3; display: -webkit-box; -webkit-box-orient: vertical; overflow: hidden; }
+}
+/* Meter rows side by side during an active trip (saves vertical space). */
+body.eh-rider-trip #rider-meter-box { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); column-gap: 8px; }
+body.eh-rider-trip #rider-meter-box > * { margin-top: 0 !important; }
+body.eh-rider-trip #rider-meter-box > :nth-child(-n+3) { flex-direction: column; align-items: flex-start; justify-content: flex-start; gap: 1px; min-width: 0; }
+body.eh-rider-trip #rider-meter-box > :nth-child(-n+3) > span:first-child { font-size: 10px; text-transform: uppercase; letter-spacing: .03em; }
+body.eh-rider-trip #rider-meter-box > :nth-child(-n+3) > span:last-child { font-size: clamp(11px, 3.2vw, 13px); overflow-wrap: anywhere; }
+body.eh-rider-trip #rider-meter-box > :nth-child(n+4) { grid-column: 1 / -1; margin-top: clamp(4px, 0.8vh, 8px) !important; }
+body.eh-rider-trip #rider-meter-box > :nth-child(n+4).hidden { display: none !important; }
+@media (max-height: 740px) {
+  body.eh-rider-trip #rider-active-card > :first-child a,
+  body.eh-rider-trip #rider-active-card > :first-child button { min-height: 36px; padding-top: 4px; padding-bottom: 4px; }
+  body.eh-rider-trip #rider-active-card [data-trip-action] { min-height: 40px; padding-top: 6px; padding-bottom: 6px; }
+  body.eh-rider-trip #rider-trip-actions > * + * { margin-top: 4px !important; }
+  body.eh-rider-trip #rider-route-card .text-sm { font-size: 13px; }
+  body.eh-rider-trip #rider-active-card .eh-sugo-boxes { gap: 4px; margin-top: 4px; }
+  body.eh-rider-trip #rider-active-card #rider-map-wrap { min-height: 120px; }
+}
+@media (max-height: 740px) {
+  body.eh-rider-trip #rider-meter-bottom-total { font-size: 1.35rem; line-height: 1.1; }
+  body.eh-rider-trip #rider-meter-box > :nth-child(n+4) { padding-top: 4px; }
+  body.eh-rider-trip #rider-map-wrap > :first-child { min-height: 0; }
+  body.eh-rider-trip #rider-map-wrap > :first-child button { min-height: 28px; padding-top: 2px; padding-bottom: 2px; }
+  body.eh-rider-trip #rider-active-pickup-note:not(.hidden),
+  body.eh-rider-trip #rider-active-dropoff-note:not(.hidden) { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+}
+
+/* ===== v13: Startup splash (matches manifest background_color #f1f5f9; no black box) ===== */
+.eh-splash {
+  position: fixed; inset: 0; z-index: 9999; pointer-events: none;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px;
+  background: radial-gradient(circle at 50% 42%, #ffffff 0%, #f1f5f9 62%);
+  transition: opacity .35s ease, visibility .35s ease;
+  /* Safety net: fades out even if the hide script never runs. */
+  animation: eh-splash-out .35s ease 3.2s forwards;
+}
+.eh-splash.is-done { opacity: 0; visibility: hidden; }
+.eh-splash-logo {
+  width: clamp(112px, 34vw, 148px); height: clamp(112px, 34vw, 148px);
+  border-radius: 32px; background: #ffffff; padding: 6px;
+  box-shadow: 0 10px 30px -12px rgba(5, 150, 105, .35), 0 0 0 1px rgba(16, 185, 129, .18);
+  display: flex; align-items: center; justify-content: center;
+}
+.eh-splash-logo img { width: 100%; height: 100%; object-fit: contain; background: transparent; }
+.eh-splash-name { font-weight: 800; font-size: 1.25rem; letter-spacing: -.01em; color: #065f46; margin: 0; }
+.eh-splash-sub { font-size: .75rem; font-weight: 600; color: #64748b; margin: -6px 0 0; text-transform: uppercase; letter-spacing: .08em; }
+@keyframes eh-splash-out { to { opacity: 0; visibility: hidden; } }
+@media (prefers-reduced-motion: reduce) { .eh-splash { transition: none; } }

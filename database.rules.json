@@ -62,6 +62,22 @@
           ".write": "auth.uid === 'HwP4ubLT8Qh4JRJWxgJVwibWNso2' || (auth != null && !data.exists() && newData.child('suspended').val() !== true && newData.child('accountStatus').val() !== 'suspended')",
           "$field": {
             ".write": "auth.uid === 'HwP4ubLT8Qh4JRJWxgJVwibWNso2' || (auth != null && $field !== 'suspended' && $field !== 'accountStatus' && $field !== 'suspendedAtMs')"
+          },
+          "password": {
+            ".write": "auth.uid === 'HwP4ubLT8Qh4JRJWxgJVwibWNso2' || (auth != null && !newData.exists())",
+            ".validate": "auth.uid === 'HwP4ubLT8Qh4JRJWxgJVwibWNso2'"
+          },
+          "passHash": {
+            ".write": "auth.uid === 'HwP4ubLT8Qh4JRJWxgJVwibWNso2' || (auth != null && !newData.exists())",
+            ".validate": "auth.uid === 'HwP4ubLT8Qh4JRJWxgJVwibWNso2'"
+          },
+          "passSalt": {
+            ".write": "auth.uid === 'HwP4ubLT8Qh4JRJWxgJVwibWNso2' || (auth != null && !newData.exists())",
+            ".validate": "auth.uid === 'HwP4ubLT8Qh4JRJWxgJVwibWNso2'"
+          },
+          "passAlgo": {
+            ".write": "auth.uid === 'HwP4ubLT8Qh4JRJWxgJVwibWNso2' || (auth != null && !newData.exists())",
+            ".validate": "auth.uid === 'HwP4ubLT8Qh4JRJWxgJVwibWNso2'"
           }
         }
       },
@@ -78,6 +94,22 @@
           ".write": "auth.uid === 'HwP4ubLT8Qh4JRJWxgJVwibWNso2' || (auth != null && !data.exists() && newData.child('suspended').val() !== true && (!newData.hasChild('approvalStatus') || newData.child('approvalStatus').val() === 'pending'))",
           "$field": {
             ".write": "auth.uid === 'HwP4ubLT8Qh4JRJWxgJVwibWNso2' || (auth != null && $field !== 'approvalStatus' && $field !== 'suspended' && $field !== 'accountStatus' && $field !== 'suspendedAtMs')"
+          },
+          "password": {
+            ".write": "auth.uid === 'HwP4ubLT8Qh4JRJWxgJVwibWNso2' || (auth != null && !newData.exists())",
+            ".validate": "auth.uid === 'HwP4ubLT8Qh4JRJWxgJVwibWNso2'"
+          },
+          "passHash": {
+            ".write": "auth.uid === 'HwP4ubLT8Qh4JRJWxgJVwibWNso2' || (auth != null && !newData.exists())",
+            ".validate": "auth.uid === 'HwP4ubLT8Qh4JRJWxgJVwibWNso2'"
+          },
+          "passSalt": {
+            ".write": "auth.uid === 'HwP4ubLT8Qh4JRJWxgJVwibWNso2' || (auth != null && !newData.exists())",
+            ".validate": "auth.uid === 'HwP4ubLT8Qh4JRJWxgJVwibWNso2'"
+          },
+          "passAlgo": {
+            ".write": "auth.uid === 'HwP4ubLT8Qh4JRJWxgJVwibWNso2' || (auth != null && !newData.exists())",
+            ".validate": "auth.uid === 'HwP4ubLT8Qh4JRJWxgJVwibWNso2'"
           }
         }
       },
@@ -126,6 +158,45 @@
             ".validate": false
           }
         }
+      },
+      "credentials": {
+        ".read": "auth.uid === 'HwP4ubLT8Qh4JRJWxgJVwibWNso2'",
+        "$id": {
+          ".read": "auth != null",
+          ".write": "auth.uid === 'HwP4ubLT8Qh4JRJWxgJVwibWNso2' || (auth != null && newData.exists() && (!data.exists() || (data.child('mustChange').val() === true && newData.child('mustChange').val() === false)))",
+          ".validate": "newData.hasChildren(['passHash', 'passSalt', 'passAlgo']) && newData.child('passHash').isString() && newData.child('passHash').val().length === 44 && newData.child('passSalt').isString() && newData.child('passSalt').val().length === 24 && newData.child('passAlgo').val() === 'pbkdf2-sha256-120k'",
+          "role": {
+            ".validate": "newData.isString() && newData.val().matches(/^(rider|passenger)$/)"
+          },
+          "mustChange": {
+            ".validate": "newData.isBoolean()"
+          },
+          "updatedAtMs": {
+            ".validate": "newData.isNumber()"
+          },
+          "tempIssuedAtMs": {
+            ".validate": "auth.uid === 'HwP4ubLT8Qh4JRJWxgJVwibWNso2'"
+          },
+          "tempIssuedBy": {
+            ".validate": "auth.uid === 'HwP4ubLT8Qh4JRJWxgJVwibWNso2'"
+          },
+          "passHash": {
+            ".validate": true
+          },
+          "passSalt": {
+            ".validate": true
+          },
+          "passAlgo": {
+            ".validate": true
+          },
+          "$other": {
+            ".validate": false
+          }
+        }
+      },
+      "admin_audit": {
+        ".read": "auth.uid === 'HwP4ubLT8Qh4JRJWxgJVwibWNso2'",
+        ".write": "auth.uid === 'HwP4ubLT8Qh4JRJWxgJVwibWNso2'"
       }
     }
   }
