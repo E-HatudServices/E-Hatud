@@ -429,22 +429,24 @@
   <!-- Main Customer Container -->
   <div class="w-full max-w-[480px] min-h-screen bg-slate-50 shadow-xl border-x border-slate-200/80 flex flex-col">
 
-    <header class="sticky top-0 z-30 bg-white/95 backdrop-blur-md border-b border-slate-200/80 px-4 py-3.5">
-      <div class="flex items-center justify-between gap-2">
+    <header class="eh-header sticky top-0 z-30 bg-white/95 backdrop-blur-md border-b border-slate-200/80 px-4 py-3">
+      <div class="flex items-center justify-between gap-3">
         <div class="flex items-center gap-2.5 min-w-0">
-          <div class="w-10 h-10 rounded-xl bg-emerald-600 text-white flex items-center justify-center shadow-sm shadow-emerald-600/20 shrink-0">
+          <div class="eh-brand-mark w-10 h-10 rounded-xl bg-emerald-600 text-white flex items-center justify-center shadow-sm shadow-emerald-600/20 shrink-0">
             <i class="fa-solid fa-motorcycle text-lg"></i>
           </div>
           <div class="min-w-0">
-            <div class="flex items-center gap-1.5 flex-wrap">
-              <h1 class="font-extrabold text-base tracking-tight text-slate-900 truncate">E-Hatud</h1>
-              <span class="text-[10px] font-bold px-1.5 py-0.5 rounded-md bg-emerald-50 text-emerald-700 border border-emerald-200 shrink-0">PASSENGER</span>
+            <div class="eh-title-row flex items-center gap-1.5 min-w-0">
+              <h1 class="font-extrabold text-base tracking-tight text-slate-900 shrink-0">E-Hatud</h1>
+              <span class="eh-role-pill text-[10px] font-bold px-1.5 py-0.5 rounded-md bg-emerald-50 text-emerald-700 border border-emerald-200 shrink-0">PASSENGER</span>
               <span id="header-suspended-badge" class="hidden text-[10px] font-extrabold uppercase px-1.5 py-0.5 rounded-md bg-red-100 text-red-700 border border-red-300 shrink-0">SUSPENDED</span>
+            </div>
+            <div class="eh-status-row flex items-center gap-1 flex-wrap">
+              <span id="live-sync-badge" class="text-[10px] font-bold px-1.5 py-0.5 rounded-md bg-slate-100 text-slate-500 border border-slate-200 shrink-0">Connecting...</span>
               <span id="online-riders-badge" class="text-[10px] font-extrabold px-1.5 py-0.5 rounded-md bg-emerald-100 text-emerald-800 border border-emerald-200 shrink-0 inline-flex items-center gap-1">
                 <i class="fa-solid fa-motorcycle text-[9px]"></i>
                 <span id="online-riders-count">0</span> online
               </span>
-              <span id="live-sync-badge" class="text-[10px] font-bold px-1.5 py-0.5 rounded-md bg-slate-100 text-slate-500 border border-slate-200 shrink-0">Connecting...</span>
               <span id="customer-header-version" class="text-[10px] font-extrabold px-1.5 py-0.5 rounded-md bg-emerald-500/15 text-emerald-700 border border-emerald-500/30 shrink-0">v1.0.1</span>
             </div>
             <span id="passenger-account-subtitle" class="hidden"></span>
@@ -621,19 +623,19 @@
                 <ol class="px-4 pb-4 pt-1 space-y-2.5 text-xs text-slate-600 leading-relaxed">
                   <li class="step-anim-item flex items-start gap-2.5">
                     <span class="w-5 h-5 rounded-full bg-emerald-600 text-white text-[10px] font-extrabold flex items-center justify-center shrink-0 mt-0.5">1</span>
-                    <span><strong class="text-slate-800">Log In or Create Account:</strong> Sign in with your mobile number and password/PIN to access booking and sugo.</span>
+                    <span><strong class="text-slate-800">Log In or Create Account:</strong> Sign in with your mobile number and password/PIN to book a Ride or Sugo.</span>
                   </li>
                   <li class="step-anim-item flex items-start gap-2.5">
                     <span class="w-5 h-5 rounded-full bg-emerald-600 text-white text-[10px] font-extrabold flex items-center justify-center shrink-0 mt-0.5">2</span>
-                    <span><strong class="text-slate-800">Choose Ride or Sugo:</strong> Select <strong>Ride</strong> for passenger trips, or <strong>Sugo</strong> for store errands and deliveries.</span>
+                    <span><strong class="text-slate-800">Pin Your Trip:</strong> For a <strong>Ride</strong>, tap <strong>Use My GPS</strong> to lock your pickup, then choose your drop-off barangay. For <strong>Sugo</strong>, choose the store's barangay and tap <strong>Use My GPS</strong> to lock where we deliver. Add a clear note or purok.</span>
                   </li>
                   <li class="step-anim-item flex items-start gap-2.5">
                     <span class="w-5 h-5 rounded-full bg-emerald-600 text-white text-[10px] font-extrabold flex items-center justify-center shrink-0 mt-0.5">3</span>
-                    <span><strong class="text-slate-800">Lock GPS & Set Barangay:</strong> Tap <strong>Use My GPS</strong>, select your barangay, and enter a clear note or purok.</span>
+                    <span><strong class="text-slate-800">See the Distance Upfront:</strong> The route distance between your pins is computed when you book and shown in your fare from the start, so it never resets to 0 km even if signal drops during the trip.</span>
                   </li>
                   <li class="step-anim-item flex items-start gap-2.5">
                     <span class="w-5 h-5 rounded-full bg-emerald-600 text-white text-[10px] font-extrabold flex items-center justify-center shrink-0 mt-0.5">4</span>
-                    <span><strong class="text-slate-800">Track Live & Settle Fare:</strong> Monitor your assigned rider on the map, then pay upon arrival.</span>
+                    <span><strong class="text-slate-800">Track Live &amp; Pay the Synced Meter:</strong> Follow your rider on the street map. You and your rider see the same meter (base fare + route distance + waiting time). For Sugo, the store item cost is shown on its own line.</span>
                   </li>
                 </ol>
               </div>
@@ -649,7 +651,7 @@
                 </div>
                 <div>
                   <h3 class="text-sm font-extrabold text-slate-900 leading-tight">Service Rules</h3>
-                  <span class="text-[11px] text-slate-400">Fare, cancellation & safety guidelines</span>
+                  <span class="text-[11px] text-slate-400">Fare, synced meter, drop-off &amp; Sugo items</span>
                 </div>
               </div>
               <div class="w-7 h-7 rounded-full bg-slate-100 text-slate-500 flex items-center justify-center shrink-0">
@@ -662,7 +664,19 @@
                 <ul class="px-4 pb-4 pt-1 space-y-2.5 text-xs text-slate-600 leading-relaxed">
                   <li class="step-anim-item flex items-start gap-2">
                     <i class="fa-solid fa-circle-check text-emerald-600 text-[11px] mt-1 shrink-0"></i>
-                    <span><strong class="text-slate-800">Fare Starts on Pick Up:</strong> Fare calculation begins only when the rider taps Pick Up (base fare + distance + waiting time).</span>
+                    <span><strong class="text-slate-800">Meter Starts on Pick Up:</strong> Base fare and the pinned route distance apply when the rider taps Pick Up; waiting time then runs by the minute on the server clock.</span>
+                  </li>
+                  <li class="step-anim-item flex items-start gap-2">
+                    <i class="fa-solid fa-circle-check text-emerald-600 text-[11px] mt-1 shrink-0"></i>
+                    <span><strong class="text-slate-800">Actual Drop-off Adjustment:</strong> If the trip ends more than 200&nbsp;m from your pinned drop-off (wrong pin or an extended stop), only the extra distance is added at the normal per-km rate and shown before the rider completes.</span>
+                  </li>
+                  <li class="step-anim-item flex items-start gap-2">
+                    <i class="fa-solid fa-circle-check text-emerald-600 text-[11px] mt-1 shrink-0"></i>
+                    <span><strong class="text-slate-800">Meter Locks When Offline:</strong> If the rider loses internet the meter pauses on both phones at the same time and amount, and Start, Pause, Resume and Complete are blocked until the rider is back online. Offline time is never charged.</span>
+                  </li>
+                  <li class="step-anim-item flex items-start gap-2">
+                    <i class="fa-solid fa-circle-check text-emerald-600 text-[11px] mt-1 shrink-0"></i>
+                    <span><strong class="text-slate-800">Sugo Item Cost Is Separate:</strong> What the rider pays at the store (from the receipt) is listed separately from the delivery fare and waiting fee. You pay the item cost plus the fare on delivery.</span>
                   </li>
                   <li class="step-anim-item flex items-start gap-2">
                     <i class="fa-solid fa-circle-check text-emerald-600 text-[11px] mt-1 shrink-0"></i>
@@ -670,11 +684,7 @@
                   </li>
                   <li class="step-anim-item flex items-start gap-2">
                     <i class="fa-solid fa-circle-check text-emerald-600 text-[11px] mt-1 shrink-0"></i>
-                    <span><strong class="text-slate-800">Accurate Pin & Notes:</strong> Provide your exact GPS pin, active mobile number, and clear notes to avoid delays.</span>
-                  </li>
-                  <li class="step-anim-item flex items-start gap-2">
-                    <i class="fa-solid fa-circle-check text-emerald-600 text-[11px] mt-1 shrink-0"></i>
-                    <span><strong class="text-slate-800">Respectful Conduct:</strong> Treat riders and store staff courteously, and report any issue via Settings &gt; Feedback.</span>
+                    <span><strong class="text-slate-800">Accurate Pin &amp; Respect:</strong> Keep your GPS pin, mobile number and notes accurate, treat riders and store staff courteously, and report issues via Settings &gt; Feedback.</span>
                   </li>
                 </ul>
               </div>
@@ -690,7 +700,7 @@
                 </div>
                 <div>
                   <h3 class="text-sm font-extrabold text-slate-900 leading-tight">Why Book Direct (Anti-Scam)</h3>
-                  <span class="text-[11px] text-slate-400">Verified rides &amp; transparent fares</span>
+                  <span class="text-[11px] text-slate-400">Verified riders &amp; one shared meter</span>
                 </div>
               </div>
               <div class="w-7 h-7 rounded-full bg-slate-100 text-slate-500 flex items-center justify-center shrink-0">
@@ -707,15 +717,19 @@
                   </li>
                   <li class="step-anim-item flex items-start gap-2">
                     <i class="fa-solid fa-shield-check text-emerald-600 text-[11px] mt-1 shrink-0"></i>
-                    <span><strong class="text-slate-800">No Hidden or Fake Fees:</strong> Fares follow clear in-app rates—avoid outside chats or unofficial "rush/booking fee" requests.</span>
+                    <span><strong class="text-slate-800">One Synced Meter, No Surprises:</strong> Your phone shows the exact same running meter as the rider's, computed from the same server record. A rider cannot run the meter offline or change it outside the app.</span>
                   </li>
                   <li class="step-anim-item flex items-start gap-2">
                     <i class="fa-solid fa-shield-check text-emerald-600 text-[11px] mt-1 shrink-0"></i>
-                    <span><strong class="text-slate-800">Tracked Trips &amp; Support:</strong> Every booking stays in your account history, and you can report issues directly through Feedback.</span>
+                    <span><strong class="text-slate-800">Transparent Adjustments Only:</strong> Distance is fixed from your pins at booking; the only change is a drop-off beyond 200&nbsp;m from your pin, shown as "+ extra km" on your meter. Refuse any other "rush" or "booking" fee.</span>
                   </li>
                   <li class="step-anim-item flex items-start gap-2">
                     <i class="fa-solid fa-shield-check text-emerald-600 text-[11px] mt-1 shrink-0"></i>
-                    <span><strong class="text-slate-800">Safe Payment:</strong> Settle only after verified service—never send advance payments to strangers outside the app.</span>
+                    <span><strong class="text-slate-800">Receipt-Based Sugo Items:</strong> Sugo item cost is entered from the store receipt and kept apart from the delivery fare. Ask to see the receipt before paying.</span>
+                  </li>
+                  <li class="step-anim-item flex items-start gap-2">
+                    <i class="fa-solid fa-shield-check text-emerald-600 text-[11px] mt-1 shrink-0"></i>
+                    <span><strong class="text-slate-800">Tracked Trips &amp; Safe Payment:</strong> Every booking stays in your history; settle only after the service and never send advance payments outside the app.</span>
                   </li>
                 </ul>
               </div>
@@ -813,6 +827,14 @@
               <span id="meter-total-label" class="font-extrabold text-slate-800">Total</span>
               <span id="meter-total-fare" class="text-sm font-extrabold text-emerald-700">₱20</span>
             </div>
+            <div id="meter-itemcost-row" class="hidden flex items-center justify-between">
+              <span class="text-slate-600 font-medium">Sugo Items (store receipt)</span>
+              <span id="meter-itemcost" class="font-bold text-slate-900">₱0</span>
+            </div>
+            <div id="meter-totaldue-row" class="hidden flex items-center justify-between rounded-lg bg-white/80 border border-emerald-200 px-2.5 py-1.5">
+              <span class="font-extrabold text-slate-800">Total to Pay (Fare + Items)</span>
+              <span id="meter-totaldue" class="font-extrabold text-slate-900">₱0</span>
+            </div>
           </div>
 
           <div id="tracker-sugo-box" class="hidden rounded-xl border border-emerald-200 bg-emerald-50/70 p-3.5 space-y-1.5">
@@ -833,7 +855,13 @@
                 <i class="fa-solid fa-route text-emerald-600"></i>
                 <span>Live Map</span>
               </span>
-              <span id="passenger-rider-eta" class="font-bold text-emerald-700 whitespace-nowrap">Live GPS</span>
+              <span class="flex items-center gap-2 min-w-0">
+                <span id="passenger-rider-eta" class="font-bold text-emerald-700 whitespace-nowrap truncate">Live GPS</span>
+                <button type="button" id="btn-tracker-fit-route" onclick="playTapSound(); fitTrackerMap()" title="Fit route on map"
+                  class="text-[10px] font-bold text-emerald-700 bg-emerald-50 hover:bg-emerald-100 px-2 py-0.5 rounded-full border border-emerald-200 shrink-0 whitespace-nowrap transition">
+                  <i class="fa-solid fa-expand mr-1"></i>Fit
+                </button>
+              </span>
             </div>
             <div id="passenger-live-map" class="w-full h-80 rounded-xl border border-slate-200 overflow-hidden z-10"></div>
           </div>
@@ -2449,59 +2477,6 @@
       return EHatud.now();
     }
 
-    const meterClockAnchorByBooking = new Map();
-
-    function getSanitizedWaitingElapsedMs(booking) {
-      if (!booking || !isBookingMeterActive(booking)) return 0;
-      const bookingKey = String(booking.id || "active");
-      const rawAcc = Number(booking.meterAccumulatedMs ?? 0);
-      const accumulatedMs = Number.isFinite(rawAcc) && rawAcc > 0 && rawAcc <= MAX_VALID_ELAPSED_MS ? rawAcc : 0;
-      if (booking.meterPaused === true) {
-        meterClockAnchorByBooking.set(bookingKey, {
-          paused: true,
-          accumulatedMs,
-          baseElapsedMs: accumulatedMs,
-          anchoredAtLocalMs: EHatud.now()
-        });
-        return accumulatedMs;
-      }
-
-      const segmentStart = Number(booking.meterSegmentStartedAtMs || booking.meterStartedAtMs || 0);
-      if (!Number.isFinite(segmentStart) || segmentStart <= 0) return accumulatedMs;
-
-      const nowMs = getLiveMeterReferenceNowMs(booking);
-      const activeDiff = Math.max(0, nowMs - segmentStart);
-      const remoteElapsedMs = activeDiff > MAX_VALID_ELAPSED_MS
-        ? accumulatedMs
-        : Math.min(MAX_VALID_ELAPSED_MS, accumulatedMs + activeDiff);
-
-      const localNow = EHatud.now();
-      const prevAnchor = meterClockAnchorByBooking.get(bookingKey);
-      if (!prevAnchor || prevAnchor.paused) {
-        meterClockAnchorByBooking.set(bookingKey, {
-          paused: false,
-          baseElapsedMs: remoteElapsedMs,
-          anchoredAtLocalMs: localNow
-        });
-        return remoteElapsedMs;
-      }
-
-      const localDeltaMs = Math.max(0, localNow - prevAnchor.anchoredAtLocalMs);
-      const smoothElapsedMs = Math.min(MAX_VALID_ELAPSED_MS, prevAnchor.baseElapsedMs + localDeltaMs);
-
-      // Snap only if rider/server pushed a real forward jump (> 2.5s ahead) or reset/pause rollback
-      if (remoteElapsedMs > smoothElapsedMs + 2500 || remoteElapsedMs + 1500 < smoothElapsedMs) {
-        meterClockAnchorByBooking.set(bookingKey, {
-          paused: false,
-          baseElapsedMs: remoteElapsedMs,
-          anchoredAtLocalMs: localNow
-        });
-        return remoteElapsedMs;
-      }
-
-      return smoothElapsedMs;
-    }
-
     function formatElapsedClock(elapsedMs) {
       const totalSec = Math.max(0, Math.floor(elapsedMs / 1000));
       const mins = Math.floor(totalSec / 60);
@@ -2509,37 +2484,43 @@
       return `${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}`;
     }
 
+    // Same computation as the rider app (EHatud.meter in ehatud-core.js): server-anchored time,
+    // pinned route distance (+ any drop-off extension), offline pauses from RTDB.
     function computeSyncedMeterBreakdown(booking) {
-      const cfg = (booking && booking.rateSnapshot) || fareConfig;
-      const baseFare = Math.max(0, Number(cfg.baseFare ?? DEFAULT_FARE_CONFIG.baseFare));
-      const ratePerKm = Math.max(0, Number(cfg.ratePerKm ?? DEFAULT_FARE_CONFIG.ratePerKm));
-      const timeRatePerMin = Math.max(0, Number(cfg.timeRatePerMin ?? DEFAULT_FARE_CONFIG.timeRatePerMin));
-
-      const isPaused = booking && booking.meterPaused === true;
-      const mDist = Math.max(0, Number(booking.meterDistanceKm ?? booking.distanceKm ?? 0));
-      const elapsedMs = getSanitizedWaitingElapsedMs(booking);
-      const completedMins = Math.floor(elapsedMs / 60000);
-      const distanceCharge = Math.round(mDist * ratePerKm);
-      const liveWaitingCharge = Math.round(completedMins * timeRatePerMin);
-
-      const rawRiderTimeCharge = Number(booking.meterTimeCharge);
-      const hasRiderTimeCharge = Number.isFinite(rawRiderTimeCharge) && rawRiderTimeCharge >= 0;
-      const waitingCharge = hasRiderTimeCharge ? Math.max(liveWaitingCharge, Math.round(rawRiderTimeCharge)) : liveWaitingCharge;
-
-      const computedTotal = Math.max(baseFare, Math.round(baseFare + distanceCharge + waitingCharge));
-      const rawRiderFare = Number(booking.meterFare);
-      const hasRiderFare = Number.isFinite(rawRiderFare) && rawRiderFare > 0;
-      const totalFare = hasRiderFare ? Math.max(baseFare, Math.round(rawRiderFare), computedTotal) : computedTotal;
-
+      const m = EHatud.meter.compute(booking, { fareConfig });
       return {
-        baseFare,
-        mDist,
-        isPaused,
-        elapsedClock: formatElapsedClock(elapsedMs),
-        distanceCharge,
-        waitingCharge,
-        totalFare
+        baseFare: m.baseFare,
+        mDist: m.km,
+        isPaused: m.paused,
+        isOffline: m.offline,
+        elapsedClock: m.clock,
+        distanceCharge: m.distanceFee,
+        waitingCharge: m.waitingFee,
+        totalFare: m.total,
+        itemCost: m.itemCost,
+        totalDue: m.totalDue,
+        meter: m
       };
+    }
+
+    function applyMeterTexts(booking, meterCalc) {
+      const isSugo = booking.serviceType === "sugo";
+      const distEl = document.getElementById("meter-distance-info");
+      const waitEl = document.getElementById("meter-waiting-info");
+      const totalEl = document.getElementById("meter-total-fare");
+      const labelEl = document.getElementById("meter-total-label");
+      if (distEl) distEl.textContent = EHatud.meter.distanceLabel(meterCalc.meter);
+      if (waitEl) waitEl.textContent = `${meterCalc.elapsedClock}${meterCalc.isPaused ? " (Paused)" : ""} • ₱${meterCalc.waitingCharge}`;
+      if (totalEl) totalEl.textContent = `₱${meterCalc.totalFare}`;
+      if (labelEl) labelEl.textContent = meterCalc.isOffline ? "Total (Paused • Rider Offline)" : (meterCalc.isPaused ? "Total (Paused)" : "Total");
+      const itemRow = document.getElementById("meter-itemcost-row");
+      const dueRow = document.getElementById("meter-totaldue-row");
+      if (itemRow) itemRow.classList.toggle("hidden", !isSugo);
+      if (dueRow) dueRow.classList.toggle("hidden", !isSugo);
+      const itemEl = document.getElementById("meter-itemcost");
+      const dueEl = document.getElementById("meter-totaldue");
+      if (itemEl) itemEl.textContent = meterCalc.itemCost > 0 ? `₱${meterCalc.itemCost}` : "Waiting for receipt";
+      if (dueEl) dueEl.textContent = `₱${meterCalc.totalDue}`;
     }
 
     // De-duplicate concurrent lookups: the tracker redraws every second, so without this a slow
@@ -2612,27 +2593,41 @@
       });
     }
 
-    function addEsriTileLayer(map) {
-      const primaryLayer = L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}", {
+    // Street map with building / shop / school / landmark names (OpenStreetMap) so pins can be
+    // checked against real places; Satellite stays one tap away. Falls back to CARTO Voyager if
+    // the street tiles fail to load.
+    function addMapTileLayers(map) {
+      const street = L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
         maxZoom: 19,
-        crossOrigin: true,
-        attribution: "Tiles &copy; Esri"
+        keepBuffer: 4,
+        attribution: "&copy; OpenStreetMap contributors"
       });
-      const fallbackLayer = L.tileLayer("https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png", {
+      const fallback = L.tileLayer("https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png", {
         maxZoom: 19,
         subdomains: "abcd",
-        crossOrigin: true,
         attribution: "&copy; OpenStreetMap &copy; CARTO"
       });
-      let fallbackSwitched = false;
-      primaryLayer.on("tileerror", () => {
-        if (!fallbackSwitched && map && !map.hasLayer(fallbackLayer)) {
-          fallbackSwitched = true;
-          try { map.removeLayer(primaryLayer); } catch (e) {}
-          fallbackLayer.addTo(map);
+      const satellite = L.layerGroup([
+        L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}", {
+          maxZoom: 19,
+          keepBuffer: 4,
+          attribution: "Tiles &copy; Esri"
+        }),
+        L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}", {
+          maxZoom: 19,
+          opacity: 0.85
+        })
+      ]);
+      let streetErrors = 0;
+      street.on("tileerror", () => {
+        streetErrors += 1;
+        if (streetErrors === 4 && map.hasLayer(street)) {
+          map.removeLayer(street);
+          fallback.addTo(map);
         }
       });
-      primaryLayer.addTo(map);
+      street.addTo(map);
+      L.control.layers({ "Street": street, "Satellite": satellite }, null, { position: "topright", collapsed: true }).addTo(map);
     }
 
     function refreshMapContainers() {
@@ -2651,12 +2646,12 @@
     function initMapsIfNeeded() {
       if (typeof L === "undefined" || !currentPassengerAccount) return;
       if (!bookingPreviewMap && document.getElementById("booking-preview-map")) {
-        bookingPreviewMap = L.map("booking-preview-map", { zoomControl: true }).setView([8.5675, 124.4750], 13);
-        addEsriTileLayer(bookingPreviewMap);
+        bookingPreviewMap = L.map("booking-preview-map", { zoomControl: true, touchZoom: true, dragging: true, doubleClickZoom: true, bounceAtZoomLimits: false }).setView([8.5675, 124.4750], 13);
+        addMapTileLayers(bookingPreviewMap);
       }
       if (!passengerLiveMap && document.getElementById("passenger-live-map")) {
-        passengerLiveMap = L.map("passenger-live-map", { zoomControl: true }).setView([8.5675, 124.4750], 13);
-        addEsriTileLayer(passengerLiveMap);
+        passengerLiveMap = L.map("passenger-live-map", { zoomControl: true, touchZoom: true, dragging: true, doubleClickZoom: true, bounceAtZoomLimits: false }).setView([8.5675, 124.4750], 13);
+        addMapTileLayers(passengerLiveMap);
       }
       refreshMapContainers();
     }
@@ -2885,6 +2880,11 @@
       }
     };
 
+    window.fitTrackerMap = function () {
+      const b = allBookings.find((x) => String(x.id) === String(passengerActiveBookingId));
+      if (b) updatePassengerTrackerMap(b, true);
+    };
+
     async function updatePassengerTrackerMap(booking, forceFit = false) {
       initMapsIfNeeded();
       if (!passengerLiveMap || !booking) return;
@@ -2925,32 +2925,11 @@
       const etaEl = document.getElementById("passenger-rider-eta");
       const riderRec = findRiderRecordById(booking.riderId);
       const liveRiderCoords = booking.riderCoords || riderRec?.coords || null;
-      if (riderRec && typeof riderRec === "object") {
-        if (Number(riderRec.meterDistanceKm) > Number(booking.meterDistanceKm || 0)) {
-          booking.meterDistanceKm = Number(riderRec.meterDistanceKm);
-        }
-        if (Number(riderRec.meterTimeCharge) > Number(booking.meterTimeCharge || 0)) {
-          booking.meterTimeCharge = Number(riderRec.meterTimeCharge);
-        }
-        if (Number(riderRec.meterFare) > Number(booking.meterFare || 0)) {
-          booking.meterFare = Number(riderRec.meterFare);
-        }
-        if (Number(riderRec.meterAccumulatedMs) > Number(booking.meterAccumulatedMs || 0)) {
-          booking.meterAccumulatedMs = Number(riderRec.meterAccumulatedMs);
-        }
-        if (Number(riderRec.meterSegmentStartedAtMs) > Number(booking.meterSegmentStartedAtMs || 0)) {
-          booking.meterSegmentStartedAtMs = Number(riderRec.meterSegmentStartedAtMs);
-        }
-        if (typeof riderRec.meterPaused === "boolean") {
-          booking.meterPaused = riderRec.meterPaused;
-        }
-      }
-
       if (booking.status === "accepted" && liveRiderCoords && typeof liveRiderCoords.lat === "number" && typeof liveRiderCoords.lng === "number") {
         points.push([liveRiderCoords.lat, liveRiderCoords.lng]);
         L.marker([liveRiderCoords.lat, liveRiderCoords.lng], { icon: createMotoDivIcon(booking.riderName || "Rider") }).addTo(group);
         etaEl.textContent = booking.meterPaused
-          ? "Paused (Emergency)"
+          ? (booking.meterPauseReason === "rider_offline" ? "Paused • Rider Offline" : "Paused (Emergency)")
           : (hasPickedUp ? "Picked Up • Meter Running" : "Rider Assigned");
       } else if (booking.status === "accepted") {
         etaEl.textContent = hasPickedUp ? "Picked Up • Meter Running" : "Rider Assigned";
@@ -2958,7 +2937,9 @@
         etaEl.textContent = "Searching nearby riders";
       }
 
-      const stageKey = `${booking.id}:${booking.status}:${hasPickedUp ? "picked" : "waiting"}`;
+      // Auto-fit once per trip; afterwards the customer's own zoom/pan is never overridden by
+      // the 1-second meter/GPS refresh (the map's fit button re-frames on demand).
+      const stageKey = String(booking.id);
       if (forceFit || (!trackerUserInteracted && stageKey !== trackerAutoFitKey)) {
         trackerAutoFitKey = stageKey;
         trackerUserInteracted = false;
@@ -3026,6 +3007,8 @@
               <span class="text-xs font-extrabold text-slate-900 shrink-0">₱${escapeHTML(String(amount))}</span>
             </div>
             <p class="text-xs font-bold text-slate-800 truncate">${escapeHTML(routeSummary)}</p>
+            ${isSugo && Number(item.itemCost) > 0 ? `<p class="text-[10px] font-semibold text-emerald-800">+ Items ₱${escapeHTML(String(Math.round(Number(item.itemCost))))} (store receipt) • Total paid ₱${escapeHTML(String(Number(amount) + Math.round(Number(item.itemCost))))}</p>` : ""}
+            ${Number(item.meterExtraKm) > 0 ? `<p class="text-[10px] font-semibold text-amber-700">Includes +${escapeHTML(Number(item.meterExtraKm).toFixed(1))} km past the pinned drop-off</p>` : ""}
             <p class="text-[10px] text-slate-400">${escapeHTML(dateStr)}</p>
           </div>
         `;
@@ -3794,6 +3777,7 @@
         dropoffCoords: route.dropoffCoords ? { lat: Number(route.dropoffCoords.lat), lng: Number(route.dropoffCoords.lng) } : null,
         distance: route.distance,
         distanceKm: route.distance,
+        routeDistanceKm: route.distance,
         estimateFare: route.fare,
         fare: route.fare,
         meterStartedAtMs: null,
@@ -3990,7 +3974,6 @@
       const booking = allBookings.find((b) => String(b.id) === String(passengerActiveBookingId));
       if (!booking && !bookingsSnapshotReady) return;
       if (!booking || booking.status === "cancelled") {
-        meterClockAnchorByBooking.clear();
         stopLiveGpsWatcher();
         passengerActiveBookingId = null;
         lastKnownStatus = null;
@@ -4006,7 +3989,6 @@
       }
 
       if (booking.status === "completed") {
-        meterClockAnchorByBooking.clear();
         stopLiveGpsWatcher();
         passengerActiveBookingId = null;
         lastKnownStatus = null;
@@ -4017,7 +3999,8 @@
         if (!suspended) updateBookingPreviewMap();
         playChimeSound();
         const finalFare = booking.meterFare ?? booking.fare ?? booking.estimateFare ?? 0;
-        showToast(`Completed! Final fare: ₱${finalFare}.`, "success");
+        const items = booking.serviceType === "sugo" ? Math.round(Number(booking.itemCost) || 0) : 0;
+        showToast(items > 0 ? `Completed! Fare ₱${finalFare} + items ₱${items} = ₱${Number(finalFare) + items}.` : `Completed! Final fare: ₱${finalFare}.`, "success");
         return;
       }
 
@@ -4106,18 +4089,14 @@
       if (meterStarted) {
         meterBox.classList.remove("hidden");
         if (meterCalc.isPaused) {
-          meterBox.className = "rounded-xl border border-red-300 bg-red-50/70 p-3 space-y-2 text-xs";
+          meterBox.className = "eh-meter rounded-xl border border-red-300 bg-red-50/70 p-3 space-y-2 text-xs";
           if (meterPausedBanner) meterPausedBanner.classList.remove("hidden");
-          if (meterTotalLabel) meterTotalLabel.textContent = "Total (Paused)";
         } else {
-          meterBox.className = "rounded-xl border border-emerald-200 bg-emerald-50/60 p-3 space-y-2 text-xs";
+          meterBox.className = "eh-meter rounded-xl border border-emerald-200 bg-emerald-50/60 p-3 space-y-2 text-xs";
           if (meterPausedBanner) meterPausedBanner.classList.add("hidden");
-          if (meterTotalLabel) meterTotalLabel.textContent = "Total";
         }
         document.getElementById("meter-base-fare").textContent = `₱${meterCalc.baseFare}`;
-        document.getElementById("meter-distance-info").textContent = `${meterCalc.mDist.toFixed(1)} km • ₱${meterCalc.distanceCharge}`;
-        document.getElementById("meter-waiting-info").textContent = `${meterCalc.elapsedClock}${meterCalc.isPaused ? " (Paused)" : ""} • ₱${meterCalc.waitingCharge}`;
-        document.getElementById("meter-total-fare").textContent = `₱${meterCalc.totalFare}`;
+        applyMeterTexts(booking, meterCalc);
       } else {
         meterBox.classList.add("hidden");
       }
@@ -4207,12 +4186,15 @@
     function updateMeterDisplayOnly(booking) {
       if (!booking || !isBookingMeterActive(booking)) return;
       const meterCalc = computeSyncedMeterBreakdown(booking);
-      const distEl = document.getElementById("meter-distance-info");
-      const waitEl = document.getElementById("meter-waiting-info");
-      const totalEl = document.getElementById("meter-total-fare");
-      if (distEl) distEl.textContent = `${meterCalc.mDist.toFixed(1)} km • ₱${meterCalc.distanceCharge}`;
-      if (waitEl) waitEl.textContent = `${meterCalc.elapsedClock}${meterCalc.isPaused ? " (Paused)" : ""} • ₱${meterCalc.waitingCharge}`;
-      if (totalEl) totalEl.textContent = `₱${meterCalc.totalFare}`;
+      const meterBox = document.getElementById("tracker-meter-box");
+      const pausedBanner = document.getElementById("meter-paused-banner");
+      if (meterBox && meterBox.classList.contains("border-red-300") !== meterCalc.isPaused) {
+        meterBox.className = meterCalc.isPaused
+          ? "eh-meter rounded-xl border border-red-300 bg-red-50/70 p-3 space-y-2 text-xs"
+          : "eh-meter rounded-xl border border-emerald-200 bg-emerald-50/60 p-3 space-y-2 text-xs";
+        if (pausedBanner) pausedBanner.classList.toggle("hidden", !meterCalc.isPaused);
+      }
+      applyMeterTexts(booking, meterCalc);
     }
 
     setInterval(() => {
@@ -4232,12 +4214,6 @@
       if (b) {
         const riderRec = findRiderRecordById(b.riderId);
         if (riderRec && typeof riderRec === "object") {
-          if (Number(riderRec.meterDistanceKm) > Number(b.meterDistanceKm || 0)) b.meterDistanceKm = Number(riderRec.meterDistanceKm);
-          if (Number(riderRec.meterTimeCharge) > Number(b.meterTimeCharge || 0)) b.meterTimeCharge = Number(riderRec.meterTimeCharge);
-          if (Number(riderRec.meterFare) > Number(b.meterFare || 0)) b.meterFare = Number(riderRec.meterFare);
-          if (Number(riderRec.meterAccumulatedMs) > Number(b.meterAccumulatedMs || 0)) b.meterAccumulatedMs = Number(riderRec.meterAccumulatedMs);
-          if (Number(riderRec.meterSegmentStartedAtMs) > Number(b.meterSegmentStartedAtMs || 0)) b.meterSegmentStartedAtMs = Number(riderRec.meterSegmentStartedAtMs);
-          if (typeof riderRec.meterPaused === "boolean") b.meterPaused = riderRec.meterPaused;
           if (riderRec.coords && typeof riderRec.coords.lat === "number" && typeof riderRec.coords.lng === "number") {
             b.riderCoords = riderRec.coords;
           }

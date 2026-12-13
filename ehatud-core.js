@@ -3,21 +3,117 @@
   "use strict";
   var W = window, VKEY = "ehatud_voice_muted", AKEY = "ehatud_applied_version";
 
-  /* Safe mode: open any page with ?safe=1 to disable voice/updater/SW and wipe E-Hatud caches (for troubleshooting). */
-  if (/[?&]safe=1/.test(location.search)) {
-    W.EHatud = { now: function () { return Date.now(); }, trustedNow: function () { return Date.now(); }, setServerOffset: function () {},
-      voice: { muted: true, say: function () {}, toggle: function () {} }, updater: { init: function () {}, onRemote: function () {} } };
-    if ("serviceWorker" in navigator) navigator.serviceWorker.getRegistrations().then(function (rs) { rs.forEach(function (r) { r.unregister(); }); });
-    if (W.caches) caches.keys().then(function (ks) { ks.forEach(function (k) { caches.delete(k); }); });
-    return;
-  }
-
   /* ---- Trusted clock: server-anchored, monotonic via performance.now() ---- */
   var offsetMs = 0, anchorWall = Date.now(), anchorPerf = performance.now();
   function now() { return Math.round(anchorWall + offsetMs + (performance.now() - anchorPerf)); }
   function setServerOffset(ms) {
     var n = Number(ms); if (!isFinite(n)) return;
     anchorWall = Date.now(); anchorPerf = performance.now(); offsetMs = n;
+  }
+
+  /* ---- Shared fare meter (Customer + Rider compute from the same RTDB fields) ----
+     Time is server-anchored: segment starts, heartbeats and pauses are server-clock ms, and
+     "now" is EHatud.now() (device clock + /.info/serverTimeOffset). No local tick counters.
+       elapsed = meterAccumulatedMs + (end - meterSegmentStartedAtMs)
+       end     = now while running; while the rider is offline the meter is frozen at the
+                 rider's last confirmed heartbeat (meterHeartbeatAtMs), or at the server's
+                 onDisconnect pause (meterPausedAtMs) if that is earlier.
+     Distance = route distance pinned at booking + any drop-off extension added on completion. */
+  var METER_MAX_MS = 12 * 3600 * 1000, DROPOFF_GRACE_M = 200, ROAD_FACTOR = 1.3;
+  function mNum(v) { v = Number(v); return isFinite(v) ? v : 0; }
+  function haversineKm(a, b) {
+    if (!a || !b) return 0;
+    var R = 6371, dLat = (b.lat - a.lat) * Math.PI / 180, dLng = (b.lng - a.lng) * Math.PI / 180;
+    var x = Math.sin(dLat / 2) * Math.sin(dLat / 2) + Math.cos(a.lat * Math.PI / 180) * Math.cos(b.lat * Math.PI / 180) * Math.sin(dLng / 2) * Math.sin(dLng / 2);
+    return 2 * R * Math.atan2(Math.sqrt(x), Math.sqrt(1 - x));
+  }
+  function offlineCutMs(b) {
+    var hb = mNum(b.meterHeartbeatAtMs), pa = mNum(b.meterPausedAtMs);
+    if (hb > 0 && pa > 0) return Math.min(hb, pa);
+    return hb > 0 ? hb : pa;
+  }
+  function meterElapsedMs(b, opts) {
+    opts = opts || {};
+    if (!b || !mNum(b.meterStartedAtMs)) return 0;
+    var acc = mNum(b.meterAccumulatedMs);
+    if (acc < 0 || acc > METER_MAX_MS) acc = 0;
+    var seg = mNum(b.meterSegmentStartedAtMs);
+    if (b.meterPaused) {
+      if (b.meterPauseReason === "rider_offline" && seg > 0) {
+        var cut = offlineCutMs(b);
+        if (cut > 0) return Math.min(METER_MAX_MS, acc + Math.max(0, cut - seg));
+      }
+      return acc;
+    }
+    if (!seg) seg = mNum(b.meterStartedAtMs);
+    var end = opts.now != null ? opts.now : now();
+    if (opts.offline) {
+      var c = mNum(b.meterHeartbeatAtMs) || mNum(opts.offlineSinceMs);
+      if (c > 0) end = Math.min(end, c);
+    }
+    var d = end - seg;
+    if (d > METER_MAX_MS) return acc;
+    return Math.min(METER_MAX_MS, acc + Math.max(0, d));
+  }
+  function meterRates(b, fallback) {
+    var c = (b && b.rateSnapshot) || fallback || {};
+    return { baseFare: Math.max(0, mNum(c.baseFare)), ratePerKm: Math.max(0, mNum(c.ratePerKm)), timeRatePerMin: Math.max(0, mNum(c.timeRatePerMin)) };
+  }
+  function routeKmOf(b) {
+    var k = b.routeDistanceKm != null ? b.routeDistanceKm : b.distanceKm;
+    return Math.max(0, Math.round(mNum(k) * 10) / 10);
+  }
+  function meterCompute(b, opts) {
+    opts = opts || {};
+    b = b || {};
+    var r = meterRates(b, opts.fareConfig);
+    var routeKm = routeKmOf(b), extraKm = Math.max(0, Math.round(mNum(b.meterExtraKm) * 10) / 10);
+    var km = Math.round((routeKm + extraKm) * 10) / 10;
+    var distanceFee = Math.round(km * r.ratePerKm);
+    var elapsedMs = meterElapsedMs(b, opts);
+    var waitingFee = Math.round(Math.floor(elapsedMs / 60000) * r.timeRatePerMin);
+    var deliveryFare = Math.round(r.baseFare + distanceFee);
+    var total = Math.max(r.baseFare, deliveryFare + waitingFee);
+    var itemCost = b.serviceType === "sugo" ? Math.max(0, Math.round(mNum(b.itemCost))) : 0;
+    var offline = Boolean(opts.offline && !b.meterPaused) || (Boolean(b.meterPaused) && b.meterPauseReason === "rider_offline");
+    return {
+      baseFare: r.baseFare, ratePerKm: r.ratePerKm, timeRatePerMin: r.timeRatePerMin,
+      routeKm: routeKm, extraKm: extraKm, km: km, distanceFee: distanceFee,
+      elapsedMs: elapsedMs, clock: meterClock(elapsedMs), waitingFee: waitingFee,
+      deliveryFare: deliveryFare, total: total, itemCost: itemCost, totalDue: total + itemCost,
+      paused: Boolean(b.meterPaused) || offline, offline: offline
+    };
+  }
+  function meterClock(ms) {
+    var t = Math.max(0, Math.floor(ms / 1000)), m = Math.floor(t / 60), s = t % 60;
+    return (m < 10 ? "0" : "") + m + ":" + (s < 10 ? "0" : "") + s;
+  }
+  function meterDistanceLabel(c) {
+    return c.km.toFixed(1) + " km" + (c.extraKm > 0 ? " (+" + c.extraKm.toFixed(1) + " extra)" : "") + " • ₱" + c.distanceFee;
+  }
+  /* Drop-off protection: extra km to charge when the rider ends the trip away from the pinned
+     drop-off. Inside the grace radius nothing is added; beyond it, the whole extension is charged
+     (road distance when known, else straight line x road factor), rounded to 0.1 km. */
+  function dropoffExtraKm(pinned, actual, roadKm) {
+    if (!pinned || !actual) return 0;
+    var straightKm = haversineKm(pinned, actual);
+    if (straightKm * 1000 <= DROPOFF_GRACE_M) return 0;
+    var km = roadKm != null && isFinite(roadKm) && roadKm > 0 ? Math.max(roadKm, straightKm) : straightKm * ROAD_FACTOR;
+    return Math.round(km * 10) / 10;
+  }
+  var meter = {
+    elapsedMs: meterElapsedMs, compute: meterCompute, clock: meterClock, distanceLabel: meterDistanceLabel,
+    dropoffExtraKm: dropoffExtraKm, haversineKm: haversineKm, offlineCutMs: offlineCutMs, routeKm: routeKmOf,
+    DROPOFF_GRACE_M: DROPOFF_GRACE_M
+  };
+
+  /* Safe mode: open any page with ?safe=1 to disable voice/updater/SW and wipe E-Hatud caches (for troubleshooting). */
+  if (/[?&]safe=1/.test(location.search)) {
+    W.EHatud = { now: now, trustedNow: now, setServerOffset: setServerOffset, meter: meter,
+      voice: { muted: true, say: function () {}, toggle: function () {} }, updater: { init: function () {}, onRemote: function () {} } };
+    if ("serviceWorker" in navigator) navigator.serviceWorker.getRegistrations().then(function (rs) { rs.forEach(function (r) { r.unregister(); }); });
+    if (W.caches) caches.keys().then(function (ks) { ks.forEach(function (k) { caches.delete(k); }); });
+    return;
   }
 
   /* ---- Voice cues (speechSynthesis) with persistent mute ---- */
@@ -90,7 +186,7 @@
   }
 
   W.EHatud = {
-    now: now, trustedNow: now, setServerOffset: setServerOffset, voice: voice,
+    now: now, trustedNow: now, setServerOffset: setServerOffset, voice: voice, meter: meter,
     updater: { init: function (o) { if (o && o.hasActiveTrip) hasActiveTrip = o.hasActiveTrip; buildUI(); }, onRemote: onRemote }
   };
 

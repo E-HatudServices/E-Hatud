@@ -309,17 +309,21 @@
   <div class="w-full max-w-[480px] min-h-screen bg-slate-50 shadow-xl border-x border-slate-200/80 flex flex-col">
 
     <!-- Minimalist Brand + Duty Header -->
-    <header class="sticky top-0 z-30 bg-white/95 backdrop-blur-md border-b border-slate-200/80 px-4 py-3.5">
-      <div class="flex items-center justify-between gap-2">
+    <header class="eh-header sticky top-0 z-30 bg-white/95 backdrop-blur-md border-b border-slate-200/80 px-4 py-3">
+      <div class="flex items-center justify-between gap-3">
         <div class="flex items-center gap-2.5 min-w-0">
-          <div class="w-10 h-10 rounded-xl bg-emerald-600 text-white flex items-center justify-center shadow-sm shadow-emerald-600/20 shrink-0">
+          <div class="eh-brand-mark w-10 h-10 rounded-xl bg-emerald-600 text-white flex items-center justify-center shadow-sm shadow-emerald-600/20 shrink-0">
             <i class="fa-solid fa-helmet-safety text-lg"></i>
           </div>
-          <div class="flex items-center gap-1.5 min-w-0 flex-wrap">
-            <h1 class="font-extrabold text-base tracking-tight text-slate-900 shrink-0">E-Hatud</h1>
-            <span class="text-[10px] font-bold px-1.5 py-0.5 rounded-md bg-emerald-600 text-white shrink-0">RIDER</span>
-            <span id="rider-live-badge" class="text-[10px] font-bold px-1.5 py-0.5 rounded-md bg-slate-100 text-slate-500 border border-slate-200 shrink-0">Connecting...</span>
-            <span id="rider-header-version" class="text-[10px] font-extrabold px-1.5 py-0.5 rounded-md bg-emerald-500/15 text-emerald-700 border border-emerald-500/30 shrink-0">v1.0.1</span>
+          <div class="min-w-0">
+            <div class="eh-title-row flex items-center gap-1.5 min-w-0">
+              <h1 class="font-extrabold text-base tracking-tight text-slate-900 shrink-0">E-Hatud</h1>
+              <span class="eh-role-pill text-[10px] font-bold px-1.5 py-0.5 rounded-md bg-emerald-600 text-white shrink-0">RIDER</span>
+            </div>
+            <div class="eh-status-row flex items-center gap-1 flex-wrap">
+              <span id="rider-live-badge" class="text-[10px] font-bold px-1.5 py-0.5 rounded-md bg-slate-100 text-slate-500 border border-slate-200 shrink-0">Connecting...</span>
+              <span id="rider-header-version" class="text-[10px] font-extrabold px-1.5 py-0.5 rounded-md bg-emerald-500/15 text-emerald-700 border border-emerald-500/30 shrink-0">v1.0.1</span>
+            </div>
           </div>
         </div>
 
@@ -596,6 +600,15 @@
               <span id="rider-meter-bottom-label" class="font-extrabold text-slate-800">Total</span>
               <span id="rider-meter-bottom-total" class="text-sm font-extrabold text-emerald-700">₱20</span>
             </div>
+
+            <div id="rider-meter-itemcost-row" class="hidden flex items-center justify-between">
+              <span class="text-slate-600 font-medium">Items (store receipt)</span>
+              <span id="rider-meter-itemcost" class="font-bold text-slate-900">₱0</span>
+            </div>
+            <div id="rider-meter-totaldue-row" class="hidden flex items-center justify-between rounded-lg bg-white/80 border border-emerald-200 px-2.5 py-1.5">
+              <span class="font-extrabold text-slate-800">Collect from Customer</span>
+              <span id="rider-meter-totaldue" class="font-extrabold text-slate-900">₱0</span>
+            </div>
           </div>
 
           <div id="rider-active-sugo-box" class="hidden rounded-xl border border-emerald-200 bg-emerald-50/70 p-3.5 space-y-1.5">
@@ -608,6 +621,15 @@
             </div>
             <p id="rider-active-sugo-store" class="text-xs font-extrabold text-emerald-900 hidden"></p>
             <p id="rider-active-sugo-message" class="text-xs font-bold text-slate-900 whitespace-pre-line leading-relaxed">---</p>
+            <div id="rider-sugo-itemcost-box" class="pt-2.5 mt-1.5 border-t border-emerald-200/80 space-y-1.5">
+              <label for="rider-sugo-itemcost-input" class="text-[11px] font-extrabold text-emerald-900 block">Item cost paid at store (separate from delivery fare)</label>
+              <div class="flex items-center gap-2">
+                <input type="number" id="rider-sugo-itemcost-input" inputmode="decimal" min="0" step="1" placeholder="₱ amount on receipt"
+                  class="flex-1 min-w-0 min-h-[44px] px-3 rounded-xl bg-white border border-emerald-200 focus:border-emerald-500 text-sm text-slate-900 outline-none" />
+                <button type="button" id="btn-rider-save-itemcost" onclick="playTapSound(); saveSugoItemCost()"
+                  class="min-h-[44px] px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold shrink-0 transition">Save</button>
+              </div>
+            </div>
           </div>
 
           <div class="space-y-1.5">
@@ -616,7 +638,13 @@
                 <i class="fa-solid fa-route text-emerald-600"></i>
                 <span>Live Map</span>
               </span>
-              <span id="rider-route-caption" class="font-bold text-emerald-700 whitespace-nowrap">Picked Up</span>
+              <span class="flex items-center gap-2 min-w-0">
+                <span id="rider-route-caption" class="font-bold text-emerald-700 whitespace-nowrap truncate">Picked Up</span>
+                <button type="button" id="btn-rider-fit-route" onclick="playTapSound(); fitRiderMapRoute()" title="Fit route on map"
+                  class="text-[10px] font-bold text-emerald-700 bg-emerald-50 hover:bg-emerald-100 px-2 py-0.5 rounded-full border border-emerald-200 shrink-0 whitespace-nowrap transition">
+                  <i class="fa-solid fa-expand mr-1"></i>Fit
+                </button>
+              </span>
             </div>
             <div id="rider-live-map" class="w-full h-80 rounded-xl border border-slate-200 overflow-hidden z-10"></div>
           </div>
@@ -710,7 +738,7 @@
     import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
     import { getAnalytics } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-analytics.js";
     import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
-    import { getDatabase, ref, set, update, get, onValue, runTransaction, onDisconnect, query, orderByChild, equalTo, limitToLast } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-database.js";
+    import { getDatabase, ref, set, update, get, onValue, runTransaction, onDisconnect, serverTimestamp, query, orderByChild, equalTo, limitToLast } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-database.js";
 
     const firebaseConfig = {
       apiKey: "AIzaSyBNg991PhH-IugnTPbTUS6aBX2az60bLuE",
@@ -1454,6 +1482,8 @@
         el.className = "text-[10px] font-bold px-1.5 py-0.5 rounded-md bg-emerald-100 text-emerald-800 border border-emerald-300 shrink-0";
       } else if (state === "local") {
         el.className = "text-[10px] font-bold px-1.5 py-0.5 rounded-md bg-amber-50 text-amber-700 border border-amber-200 shrink-0";
+      } else if (state === "offline") {
+        el.className = "text-[10px] font-extrabold px-1.5 py-0.5 rounded-md bg-red-100 text-red-700 border border-red-300 shrink-0";
       } else {
         el.className = "text-[10px] font-bold px-1.5 py-0.5 rounded-md bg-slate-100 text-slate-500 border border-slate-200 shrink-0";
       }
@@ -1911,28 +1941,150 @@
       }
     }
 
+    // ---- Online-required meter ----
+    // .info/connected drives the lock: while this phone is offline the meter display freezes at
+    // the last confirmed heartbeat (the same instant the customer sees) and every trip mutation
+    // is refused, so nothing is queued offline and replayed later.
+    let riderConnected = null;
+    let offlineFrozenCutMs = 0;
+    let armedDisconnectFor = null;
+    let meterReconciling = false; // stays locked until the reconnect transaction has landed
+
+    function riderMeterLocked() {
+      return Boolean(isFirebaseLive && (riderConnected === false || meterReconciling));
+    }
+
+    function requireOnline(actionText) {
+      if (isFirebaseLive && (riderConnected !== true || meterReconciling)) {
+        showToast(`You're offline — the meter is locked. Reconnect to ${actionText}.`, "warning");
+        return false;
+      }
+      return true;
+    }
+
     function getActiveElapsedMs(booking) {
-      const savedMs = Math.max(0, Number(booking.meterAccumulatedMs || 0));
-      if (!booking.meterStartedAtMs) return 0;
-      if (booking.meterPaused) return savedMs;
-      const segmentStart = Number(booking.meterSegmentStartedAtMs || booking.meterStartedAtMs);
-      return savedMs + Math.max(0, EHatud.now() - segmentStart);
+      return EHatud.meter.elapsedMs(booking, { offline: riderMeterLocked(), offlineSinceMs: offlineFrozenCutMs });
     }
 
     function computeExactMeter(booking) {
-      const cfg = booking.rateSnapshot || fareConfig;
-      const baseFare = Math.max(0, Number(cfg.baseFare ?? DEFAULT_FARE_CONFIG.baseFare));
-      const ratePerKm = Math.max(0, Number(cfg.ratePerKm ?? DEFAULT_FARE_CONFIG.ratePerKm));
-      const timeRatePerMin = Math.max(0, Number(cfg.timeRatePerMin ?? DEFAULT_FARE_CONFIG.timeRatePerMin));
-
-      const mDist = Math.max(0, Number(booking.meterDistanceKm || 0));
-      const elapsedMs = getActiveElapsedMs(booking);
-      const elapsedMins = Math.floor(elapsedMs / 60000);
-      const distanceCharge = Math.round(mDist * ratePerKm);
-      const timeCharge = Math.round(elapsedMins * timeRatePerMin);
-      const total = Math.round(baseFare + distanceCharge + timeCharge);
-      return { baseFare, mDist, elapsedMs, distanceCharge, timeCharge, total };
+      const m = EHatud.meter.compute(booking, { fareConfig, offline: riderMeterLocked(), offlineSinceMs: offlineFrozenCutMs });
+      return { baseFare: m.baseFare, mDist: m.km, elapsedMs: m.elapsedMs, distanceCharge: m.distanceFee, timeCharge: m.waitingFee, total: m.total, meter: m };
     }
+
+    // While the meter runs, ask the server to pause it the moment this connection drops.
+    async function armMeterOnDisconnect() {
+      if (!(isFirebaseLive && rtdb && currentUser && riderConnected === true)) return;
+      const a = getMyActiveBooking();
+      const want = a && a.meterStartedAtMs && !a.meterPaused && finalizingBookingId !== String(a.id) ? String(a.id) : null;
+      if (want === armedDisconnectFor) return;
+      const prev = armedDisconnectFor;
+      armedDisconnectFor = want;
+      try {
+        if (prev) await onDisconnect(ref(rtdb, `e_hatud/bookings/${prev}`)).cancel();
+        if (want) {
+          await onDisconnect(ref(rtdb, `e_hatud/bookings/${want}`)).update({
+            meterPaused: true,
+            meterPauseReason: "rider_offline",
+            meterPausedAtMs: serverTimestamp()
+          });
+        }
+      } catch (e) {
+        armedDisconnectFor = prev === want ? want : null;
+      }
+    }
+
+    // After a dead zone: remove the offline window from the meter (cut at the last heartbeat
+    // the customer also saw) and resume, in one transaction on the booking.
+    async function reconcileMeterAfterReconnect() {
+      const localCut = offlineFrozenCutMs;
+      offlineFrozenCutMs = 0;
+      const active = getMyActiveBooking();
+      if (!active || !active.meterStartedAtMs || !currentRiderAccount || !(isFirebaseLive && rtdb && currentUser)) return;
+      const me = currentRiderAccount.id;
+      try {
+        await runTransaction(ref(rtdb, `e_hatud/bookings/${active.id}`), (d) => {
+          if (!d || d.status !== "accepted" || d.riderId !== me || !d.meterStartedAtMs) return undefined;
+          const serverPaused = d.meterPaused === true && d.meterPauseReason === "rider_offline";
+          if (d.meterPaused && !serverPaused) return undefined; // the rider's own pause stays as is
+          const serverCut = serverPaused ? EHatud.meter.offlineCutMs(d) : 0;
+          const cut = localCut > 0 && serverCut > 0 ? Math.min(localCut, serverCut) : (localCut || serverCut);
+          if (!cut) return undefined;
+          const nowMs = EHatud.now();
+          const seg = Number(d.meterSegmentStartedAtMs || d.meterStartedAtMs || 0);
+          const acc = Math.max(0, Number(d.meterAccumulatedMs || 0)) + (seg > 0 ? Math.max(0, Math.min(cut, nowMs) - seg) : 0);
+          return {
+            ...d,
+            meterAccumulatedMs: acc,
+            meterSegmentStartedAtMs: nowMs,
+            meterHeartbeatAtMs: nowMs,
+            meterPaused: false,
+            meterPauseReason: null,
+            meterPausedAtMs: null,
+            meterOfflineMs: Math.max(0, Number(d.meterOfflineMs || 0)) + Math.max(0, nowMs - cut),
+            updatedAtMs: nowMs
+          };
+        });
+      } catch (e) {
+        console.warn("Meter reconcile failed:", e);
+      }
+    }
+
+    function handleRiderConnection(connected) {
+      const was = riderConnected;
+      riderConnected = connected;
+      if (!connected) {
+        armedDisconnectFor = null; // the server runs (and forgets) onDisconnect ops when it notices
+        if (was === true) {
+          const a = getMyActiveBooking();
+          offlineFrozenCutMs = a && a.meterStartedAtMs && !a.meterPaused
+            ? (Number(a.meterHeartbeatAtMs || 0) || EHatud.now())
+            : 0;
+          setRiderSyncBadge("Offline • Meter Locked", "offline");
+          showToast("Connection lost. Meter locked until you're back online.", "warning");
+        }
+        if (was !== true) setRiderSyncBadge("Connecting...", "connecting");
+        renderRiderView();
+        return;
+      }
+      setRiderSyncBadge("RTDB Live", "live");
+      if (was === false) meterReconciling = true;
+      reconcileMeterAfterReconnect().finally(() => {
+        meterReconciling = false;
+        armMeterOnDisconnect();
+        renderRiderView();
+      });
+    }
+
+    // Exact road distance (no minimum) for the drop-off extension; null when routing is down.
+    async function fetchRoadKm(fromCoords, toCoords) {
+      try {
+        const url = `https://router.project-osrm.org/route/v1/driving/${fromCoords.lng},${fromCoords.lat};${toCoords.lng},${toCoords.lat}?overview=false`;
+        const resp = await fetch(url, { signal: AbortSignal.timeout(3500) });
+        if (!resp.ok) return null;
+        const data = await resp.json();
+        const r = data && data.routes && data.routes[0];
+        return r && Number.isFinite(r.distance) ? r.distance / 1000 : null;
+      } catch (e) {
+        return null;
+      }
+    }
+
+    window.saveSugoItemCost = async function () {
+      const active = getMyActiveBooking();
+      if (!active || active.serviceType !== "sugo") return;
+      if (!requireOnline("save the item cost")) return;
+      const input = document.getElementById("rider-sugo-itemcost-input");
+      const val = Math.round(Number(input && input.value));
+      if (!Number.isFinite(val) || val < 0 || val > 100000) {
+        showToast("Enter the item cost from the store receipt (₱0 – ₱100,000).", "warning");
+        return;
+      }
+      const ok = await patchBooking(active.id, { itemCost: val, itemCostUpdatedAtMs: EHatud.now() });
+      if (ok) {
+        if (input) input.blur();
+        showToast(`Item cost ₱${val} saved. Customer sees it separately from the delivery fare.`, "success");
+      }
+    };
 
     function formatElapsed(ms) {
       const totalSec = Math.max(0, Math.floor(ms / 1000));
@@ -1982,19 +2134,41 @@
       }
     }
 
-    function addEsriTileLayer(map) {
-      L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}", {
+    // Street map with building / shop / school / landmark names (OpenStreetMap) so pins can be
+    // checked against real places; Satellite stays one tap away. Falls back to CARTO Voyager if
+    // the street tiles fail to load.
+    function addMapTileLayers(map) {
+      const street = L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
         maxZoom: 19,
         keepBuffer: 4,
-        updateWhenIdle: false,
-        attribution: "Tiles &copy; Esri"
-      }).addTo(map);
-      L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}", {
+        attribution: "&copy; OpenStreetMap contributors"
+      });
+      const fallback = L.tileLayer("https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png", {
         maxZoom: 19,
-        keepBuffer: 4,
-        updateWhenIdle: false,
-        opacity: 0.85
-      }).addTo(map);
+        subdomains: "abcd",
+        attribution: "&copy; OpenStreetMap &copy; CARTO"
+      });
+      const satellite = L.layerGroup([
+        L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}", {
+          maxZoom: 19,
+          keepBuffer: 4,
+          attribution: "Tiles &copy; Esri"
+        }),
+        L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}", {
+          maxZoom: 19,
+          opacity: 0.85
+        })
+      ]);
+      let streetErrors = 0;
+      street.on("tileerror", () => {
+        streetErrors += 1;
+        if (streetErrors === 4 && map.hasLayer(street)) {
+          map.removeLayer(street);
+          fallback.addTo(map);
+        }
+      });
+      street.addTo(map);
+      L.control.layers({ "Street": street, "Satellite": satellite }, null, { position: "topright", collapsed: true }).addTo(map);
     }
 
     let lastGpsFixMs = 0;
@@ -2156,7 +2330,7 @@
       if (meterLastBookingId !== active.id) {
         meterLastBookingId = active.id;
         meterLastCoords = null;
-        meterDistKm = Number(active.meterDistanceKm || 0);
+        meterDistKm = Number(active.meterGpsKm || 0);
       }
       const accurate = accuracyMeters == null || accuracyMeters <= 40;
       const tNow = EHatud.now();
@@ -2174,15 +2348,15 @@
           meterLastCoords = { lat: newCoords.lat, lng: newCoords.lng, t: tNow };
         }
       }
-      const calc = computeExactMeter({ ...active, meterDistanceKm: meterDistKm });
+      const calc = computeExactMeter(active);
       const patch = {
         riderCoords: newCoords,
-        meterDistanceKm: Number(meterDistKm.toFixed(3)),
+        meterGpsKm: Number(meterDistKm.toFixed(3)),
         meterTimeCharge: calc.timeCharge,
         meterFare: calc.total
       };
       const now = EHatud.now();
-      if (finalizingBookingId === String(active.id)) {
+      if (finalizingBookingId === String(active.id) || riderMeterLocked()) {
         Object.assign(active, { riderCoords: newCoords });
       } else if (now - lastMeterPushMs >= 4000) {
         lastMeterPushMs = now;
@@ -2194,13 +2368,24 @@
     }
 
     function updateActiveMeterTextOnly(booking) {
-      const calc = computeExactMeter(booking);
+      const m = computeExactMeter(booking).meter;
       const distEl = document.getElementById("rider-meter-distance");
       const timeEl = document.getElementById("rider-meter-time");
       const totalEl = document.getElementById("rider-meter-bottom-total");
-      if (distEl) distEl.textContent = `${calc.mDist.toFixed(1)} km • ₱${calc.distanceCharge}`;
-      if (timeEl) timeEl.textContent = `${formatElapsed(calc.elapsedMs)} • ₱${calc.timeCharge}`;
-      if (totalEl) totalEl.textContent = `₱${calc.total}`;
+      const labelEl = document.getElementById("rider-meter-bottom-label");
+      if (distEl) distEl.textContent = EHatud.meter.distanceLabel(m);
+      if (timeEl) timeEl.textContent = `${m.clock}${m.paused ? " (Paused)" : ""} • ₱${m.waitingFee}`;
+      if (totalEl) totalEl.textContent = `₱${m.total}`;
+      if (labelEl) labelEl.textContent = m.offline ? "Total (Paused • Offline)" : (m.paused ? "Total (Emergency Pause)" : "Total");
+      const isSugo = booking.serviceType === "sugo";
+      const itemRow = document.getElementById("rider-meter-itemcost-row");
+      const dueRow = document.getElementById("rider-meter-totaldue-row");
+      if (itemRow) itemRow.classList.toggle("hidden", !isSugo);
+      if (dueRow) dueRow.classList.toggle("hidden", !isSugo);
+      const itemEl = document.getElementById("rider-meter-itemcost");
+      const dueEl = document.getElementById("rider-meter-totaldue");
+      if (itemEl) itemEl.textContent = `₱${m.itemCost}`;
+      if (dueEl) dueEl.textContent = `₱${m.totalDue}`;
     }
 
     const GEO_MAX_KM = 8;
@@ -2420,6 +2605,7 @@
         showToast("Meter is already active!", "info");
         return;
       }
+      if (!requireOnline("start the meter")) return;
       tripActionBusy = true;
       try {
         EHatud.voice.say("Meter started");
@@ -2427,16 +2613,25 @@
         meterLastCoords = riderCoords ? { ...riderCoords, t: EHatud.now() } : null;
         meterLastBookingId = active.id;
         const now = EHatud.now();
-        await patchBooking(active.id, {
+        const routeKm = EHatud.meter.routeKm(active);
+        const startCalc = EHatud.meter.compute({ ...active, routeDistanceKm: routeKm, meterExtraKm: 0, meterStartedAtMs: now, meterSegmentStartedAtMs: now, meterAccumulatedMs: 0, meterPaused: false }, { fareConfig, now });
+        const started = await patchBooking(active.id, {
           meterStartedAtMs: now,
           meterSegmentStartedAtMs: now,
+          meterHeartbeatAtMs: now,
           meterAccumulatedMs: 0,
           meterPaused: false,
           meterPauseReason: null,
-          meterDistanceKm: 0,
+          meterPausedAtMs: null,
+          routeDistanceKm: routeKm,
+          meterDistanceKm: routeKm,
+          meterExtraKm: 0,
+          meterGpsKm: 0,
           meterTimeCharge: 0,
-          meterFare: fareConfig.baseFare
+          meterFare: startCalc.total
         });
+        if (!started) return;
+        armMeterOnDisconnect();
         showToast("Pick Up started! Meter is now running.", "success");
       } finally {
         tripActionBusy = false;
@@ -2447,6 +2642,7 @@
       if (tripActionBusy) return;
       const active = getMyActiveBooking();
       if (!active || !active.meterStartedAtMs) return;
+      if (!requireOnline(active.meterPaused ? "resume the meter" : "pause the meter")) return;
 
       tripActionBusy = true;
       try {
@@ -2462,12 +2658,13 @@
           await patchBooking(active.id, {
             meterPaused: true,
             meterPauseReason: "emergency",
+            meterPausedAtMs: EHatud.now(),
             meterAccumulatedMs: elapsedSoFar,
             meterSegmentStartedAtMs: null,
-            meterDistanceKm: Number(calc.mDist.toFixed(3)),
             meterTimeCharge: calc.timeCharge,
             meterFare: calc.total
           });
+          armMeterOnDisconnect();
           showToast("Meter paused for emergency.", "warning");
         } else {
           const ok = await askConfirm(
@@ -2477,11 +2674,15 @@
           if (!ok) return;
 
           meterLastCoords = riderCoords ? { ...riderCoords, t: EHatud.now() } : null;
+          const resumeAt = EHatud.now();
           await patchBooking(active.id, {
             meterPaused: false,
             meterPauseReason: null,
-            meterSegmentStartedAtMs: EHatud.now()
+            meterPausedAtMs: null,
+            meterSegmentStartedAtMs: resumeAt,
+            meterHeartbeatAtMs: resumeAt
           });
+          armMeterOnDisconnect();
           showToast("Meter resumed.", "success");
         }
       } finally {
@@ -2521,11 +2722,13 @@
       if (tripActionBusy) return;
       const active = getMyActiveBooking();
       if (!active) return;
+      if (!requireOnline("cancel the trip")) return;
       tripActionBusy = true;
       try {
         const ok = await askConfirm("Cancel Trip?", `Cancel ${active.serviceType === "sugo" ? "sugo" : "ride"} for ${active.passengerName || "customer"}?`);
         if (!ok) return;
         finalizingBookingId = String(active.id);
+        await armMeterOnDisconnect();
         if (!(await guardActive(active.id))) return;
         const saved = await patchBooking(active.id, {
           status: "cancelled",
@@ -2554,36 +2757,66 @@
       }
       const active = getMyActiveBooking();
       if (!active) return;
+      if (!requireOnline("complete the trip")) return;
       tripActionBusy = true;
       try {
-        const fareNow = (b) => {
-          const c = computeExactMeter({ ...b, meterDistanceKm: freshestMeterDistanceKm(b) });
-          return { calc: c, amount: b.meterStartedAtMs ? c.total : (b.estimateFare ?? b.fare ?? c.total) };
-        };
-        // Freeze the meter at the amount shown to the rider, using the newest local GPS distance
-        // (the RTDB copy can lag by up to one push interval).
-        const { calc, amount: finalAmount } = fareNow(active);
-        const ok = await askConfirm("Complete Trip?", `Confirm completion with fare of ₱${finalAmount}?`);
+        const isSugo = active.serviceType === "sugo";
+        // Drop-off protection: if the rider ends the trip beyond the grace radius from the pinned
+        // drop-off, the extension is added to the distance so the rider is paid for it.
+        let extraKm = 0;
+        let extraNote = "";
+        const pinned = active.dropoffCoords;
+        const gpsFresh = riderCoords && typeof riderCoords.lat === "number" && (EHatud.now() - lastGpsFixMs) < 120000;
+        if (active.meterStartedAtMs && pinned && gpsFresh) {
+          const offM = EHatud.meter.haversineKm(pinned, riderCoords) * 1000;
+          if (offM > EHatud.meter.DROPOFF_GRACE_M) {
+            extraKm = EHatud.meter.dropoffExtraKm(pinned, riderCoords, await fetchRoadKm(pinned, riderCoords));
+          }
+        }
+        const live = getMyActiveBooking() || active;
+        const m = EHatud.meter.compute({ ...live, meterExtraKm: extraKm }, { fareConfig });
+        if (extraKm > 0) {
+          extraNote = ` Drop-off was ${extraKm.toFixed(1)} km past the pinned point (+₱${Math.round(extraKm * m.ratePerKm)} added).`;
+        }
+        const finalAmount = live.meterStartedAtMs ? m.total : (live.estimateFare ?? live.fare ?? m.total);
+        const msg = isSugo
+          ? `Delivery ₱${m.deliveryFare} + Waiting ₱${m.waitingFee} = ₱${finalAmount}. Items ₱${m.itemCost} (separate). Collect ₱${finalAmount + m.itemCost} total.${extraNote}`
+          : `Confirm completion with fare of ₱${finalAmount}?${extraNote}`;
+        const ok = await askConfirm("Complete Trip?", msg);
         if (!ok) return;
+        if (!requireOnline("complete the trip")) return;
         finalizingBookingId = String(active.id);
+        await armMeterOnDisconnect();
         if (!(await guardActive(active.id))) return;
 
-        const saved = await patchBooking(active.id, {
+        const completion = {
           status: "completed",
           meterPaused: false,
+          meterPauseReason: null,
+          meterPausedAtMs: null,
           meterSegmentStartedAtMs: null,
-          meterAccumulatedMs: calc.elapsedMs,
-          meterDistanceKm: Number(calc.mDist.toFixed(2)),
-          meterTimeCharge: calc.timeCharge,
+          meterAccumulatedMs: m.elapsedMs,
+          routeDistanceKm: m.routeKm,
+          meterExtraKm: extraKm,
+          meterDistanceKm: m.km,
+          meterTimeCharge: m.waitingFee,
+          waitingFee: m.waitingFee,
+          deliveryFare: m.deliveryFare,
           meterFare: finalAmount,
           fare: finalAmount,
+          dropoffActualCoords: gpsFresh ? { lat: riderCoords.lat, lng: riderCoords.lng } : null,
           completedAtMs: EHatud.now()
-        });
+        };
+        if (isSugo) {
+          completion.itemCost = m.itemCost;
+          completion.totalDue = finalAmount + m.itemCost;
+        }
+        const saved = await patchBooking(active.id, completion);
         if (saved) {
           meterDistKm = 0;
           meterLastCoords = null;
           meterLastBookingId = null;
-          showToast(`Trip completed! Fare: ₱${finalAmount}`, "success");
+          showToast(isSugo ? `Sugo completed! Fare ₱${finalAmount} + items ₱${m.itemCost}` : `Trip completed! Fare: ₱${finalAmount}`, "success");
           const pending = getPendingRelease();
           if (pending) {
             setTimeout(() => executeReleaseCacheResetAndReload(pending), 600);
@@ -2630,8 +2863,15 @@
       const token = ++mapRenderToken;
 
       if (!riderMap) {
-        riderMap = L.map(mapEl, { zoomControl: true }).setView([8.5615, 124.5085], 13);
-        addEsriTileLayer(riderMap);
+        riderMap = L.map(mapEl, {
+          zoomControl: true,
+          touchZoom: true,
+          dragging: true,
+          doubleClickZoom: true,
+          scrollWheelZoom: true,
+          bounceAtZoomLimits: false
+        }).setView([8.5615, 124.5085], 13);
+        addMapTileLayers(riderMap);
         riderMapLayerGroup = L.layerGroup().addTo(riderMap);
       }
 
@@ -2659,7 +2899,7 @@
         riderMapRouteLine = null;
         riderMapMotoMarker = null;
 
-        if (!isSugo) {
+        if (!isSugo || booking.pickupCoords) {
           const pickupPin = L.divIcon({
             className: "",
             html: `<div class="pin-pickup-marker">P</div>`,
@@ -2667,7 +2907,7 @@
             iconAnchor: [14, 14]
           });
           riderMapPickupMarker = L.marker([pCoords.lat, pCoords.lng], { icon: pickupPin })
-            .bindTooltip(`Pickup: ${cleanPickupText}`)
+            .bindTooltip(isSugo ? `Store / Pickup: ${cleanPickupText}` : `Pickup: ${cleanPickupText}`)
             .addTo(riderMapLayerGroup);
         }
 
@@ -2682,7 +2922,8 @@
           .addTo(riderMapLayerGroup);
       }
 
-      if (!isSugo) {
+      const hasRouteEnds = !isSugo || Boolean(booking.pickupCoords);
+      if (hasRouteEnds) {
         const routeKey = `${pCoords.lat.toFixed(5)},${pCoords.lng.toFixed(5)}->${dCoords.lat.toFixed(5)},${dCoords.lng.toFixed(5)}`;
         if (routeKey !== lastMappedRouteKey) {
           lastMappedRouteKey = routeKey;
@@ -2692,7 +2933,7 @@
             if (riderMapRouteLine) {
               riderMapRouteLine.setLatLngs(route.latLngs);
             } else {
-              riderMapRouteLine = L.polyline(route.latLngs, { color: "#059669", weight: 5, opacity: 0.92 }).addTo(riderMapLayerGroup);
+              riderMapRouteLine = L.polyline(route.latLngs, { color: "#059669", weight: 6, opacity: 0.9, lineJoin: "round", lineCap: "round", dashArray: route.isHighway ? null : "8 8" }).addTo(riderMapLayerGroup);
             }
           }
         }
@@ -2701,7 +2942,7 @@
       if (token !== mapRenderToken || !riderMap) return;
 
       const points = [];
-      if (!isSugo) points.push([pCoords.lat, pCoords.lng]);
+      if (hasRouteEnds) points.push([pCoords.lat, pCoords.lng]);
       points.push([dCoords.lat, dCoords.lng]);
 
       if (rLoc && typeof rLoc.lat === "number" && typeof rLoc.lng === "number") {
@@ -2731,12 +2972,26 @@
         }
       }
 
-      if (points.length >= 2) {
-        riderMap.fitBounds(points, { padding: [26, 26], maxZoom: 16, animate: true });
-      } else if (points.length === 1) {
-        riderMap.setView(points[0], 15, { animate: true });
+      riderMapFitPoints = points;
+      // Auto-fit only when a trip is first shown; after that the rider's own pinch/zoom/pan is
+      // kept across GPS and meter updates (use the Fit button to re-frame).
+      if (riderMapFittedKey !== String(booking.id)) {
+        riderMapFittedKey = String(booking.id);
+        fitRiderMapRoute(false);
       }
     }
+
+    let riderMapFittedKey = null;
+    let riderMapFitPoints = [];
+    window.fitRiderMapRoute = function (animate = true) {
+      if (!riderMap || !riderMapFitPoints.length) return;
+      const pts = riderMapRouteLine ? riderMapFitPoints.concat(riderMapRouteLine.getLatLngs().map((p) => [p.lat, p.lng])) : riderMapFitPoints;
+      if (pts.length >= 2) {
+        riderMap.fitBounds(pts, { padding: [26, 26], maxZoom: 16, animate });
+      } else {
+        riderMap.setView(pts[0], 15, { animate });
+      }
+    };
 
     function renderEarningsAndHistory() {
       if (!currentRiderAccount) return;
@@ -2860,19 +3115,27 @@
         }
 
         document.getElementById("rider-meter-base").textContent = `₱${calc.baseFare}`;
-        document.getElementById("rider-meter-distance").textContent = `${calc.mDist.toFixed(1)} km • ₱${calc.distanceCharge}`;
-        document.getElementById("rider-meter-time").textContent = `${formatElapsed(calc.elapsedMs)} • ₱${calc.timeCharge}`;
+        updateActiveMeterTextOnly(active);
+        const meterLockedNow = calc.meter.paused;
 
         const meterBottomLabel = document.getElementById("rider-meter-bottom-label");
         const meterBottomTotal = document.getElementById("rider-meter-bottom-total");
-        if (meterBottomLabel) {
-          meterBottomLabel.textContent = meterPaused ? "Total (Emergency Pause)" : "Total";
+        if (meterBottomLabel && !meterStarted) {
+          meterBottomLabel.textContent = "Estimate";
         }
         if (meterBottomTotal) {
           meterBottomTotal.textContent = `₱${displayTotal}`;
-          meterBottomTotal.className = meterPaused
+          meterBottomTotal.className = meterLockedNow
             ? "text-sm font-extrabold text-amber-600"
             : "text-sm font-extrabold text-emerald-700";
+        }
+        if (!meterStarted) {
+          const dueEl = document.getElementById("rider-meter-totaldue");
+          if (dueEl) dueEl.textContent = `₱${Number(displayTotal) + calc.meter.itemCost}`;
+        }
+        const itemInput = document.getElementById("rider-sugo-itemcost-input");
+        if (itemInput && document.activeElement !== itemInput) {
+          itemInput.value = active.itemCost != null && active.itemCost !== "" ? String(active.itemCost) : "";
         }
 
         const emergencyBox = document.getElementById("rider-emergency-meter-box");
@@ -3266,6 +3529,7 @@
 
         if (rtdb) {
           onValue(ref(rtdb, ".info/serverTimeOffset"), (s) => EHatud.setServerOffset(s.val() || 0), () => {});
+          onValue(ref(rtdb, ".info/connected"), (s) => handleRiderConnection(s.val() === true), () => {});
           onValue(ref(rtdb, "e_hatud/app_version"), (s) => EHatud.updater.onRemote(Number(s.val() || 0)), () => {});
           EHatud.updater.init({ hasActiveTrip: () => !!getMyActiveBooking() });
           onValue(ref(rtdb, "e_hatud/maintenance"), (snap) => {
@@ -3372,18 +3636,27 @@
       const active = getMyActiveBooking();
       if (!active || !active.meterStartedAtMs) return;
 
-      const live = { ...active, meterDistanceKm: freshestMeterDistanceKm(active) };
-      const calc = computeExactMeter(live);
-      updateActiveMeterTextOnly(live);
+      const calc = computeExactMeter(active);
+      updateActiveMeterTextOnly(active);
+      armMeterOnDisconnect();
 
-      if (!active.meterPaused && !isUpdatingMeterTick && finalizingBookingId !== String(active.id) && EHatud.now() - lastMeterTickMs >= 10000) {
+      // Heartbeat (server timestamp) every 5s while running: both apps freeze the meter at the
+      // last heartbeat if this phone drops offline, so the two screens agree on the paused value.
+      if (!active.meterPaused && !riderMeterLocked() && !isUpdatingMeterTick && finalizingBookingId !== String(active.id) && EHatud.now() - lastMeterTickMs >= 5000) {
         lastMeterTickMs = EHatud.now();
         isUpdatingMeterTick = true;
         try {
-          await patchBooking(active.id, {
-            meterTimeCharge: calc.timeCharge,
-            meterFare: calc.total
-          }, { rerender: false });
+          if (isFirebaseLive && currentUser && rtdb) {
+            await update(ref(rtdb, `e_hatud/bookings/${active.id}`), {
+              meterTimeCharge: calc.timeCharge,
+              meterFare: calc.total,
+              meterHeartbeatAtMs: serverTimestamp(),
+              updatedAtMs: EHatud.now()
+            });
+          } else {
+            await patchBooking(active.id, { meterTimeCharge: calc.timeCharge, meterFare: calc.total }, { rerender: false });
+          }
+        } catch (e) {
         } finally {
           isUpdatingMeterTick = false;
         }

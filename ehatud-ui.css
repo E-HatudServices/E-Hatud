@@ -72,10 +72,11 @@ body.eh-app {
 }
 
 /* ---------- Header: safe-area aware, cleaner glass ---------- */
-.eh-app > div > header.sticky,
-.eh-app header.sticky {
+.eh-app header.sticky:not(.eh-header) {
   padding-top: calc(0.75rem + var(--eh-safe-top));
   padding-bottom: 0.75rem;
+}
+.eh-app header.sticky {
   box-shadow: 0 1px 0 rgba(15, 23, 42, 0.04), 0 6px 16px -14px rgba(15, 23, 42, 0.35);
 }
 .eh-app header.sticky h1 { letter-spacing: -0.02em; }
@@ -379,3 +380,80 @@ body.eh-app {
   .eh-admin div.relative:has(> #booking-search-input),
   .eh-admin div:has(> div.relative > #booking-search-input) { width: 100%; }
 }
+
+/* =====================================================================
+   HEADER (all three apps): one layout
+   brand mark | title + role pill  / status row (connection, online, version) | actions
+   ===================================================================== */
+.eh-app .eh-header {
+  padding-top: calc(0.625rem + var(--eh-safe-top));
+  padding-bottom: 0.625rem;
+  padding-left: calc(1rem + var(--eh-safe-left));
+  padding-right: calc(1rem + var(--eh-safe-right));
+}
+.eh-app .eh-header .eh-brand-mark {
+  width: 42px;
+  height: 42px;
+  border-radius: 0.875rem;
+}
+.eh-app .eh-header .eh-title-row h1 {
+  font-size: 1.0625rem;
+  line-height: 1.25rem;
+  letter-spacing: -0.02em;
+}
+.eh-app .eh-header .eh-role-pill {
+  font-size: 9.5px;
+  letter-spacing: 0.06em;
+  line-height: 14px;
+}
+.eh-app .eh-header .eh-status-row { margin-top: 3px; row-gap: 3px; }
+/* Status chips share one size whatever className the scripts assign them. */
+.eh-app .eh-header .eh-status-row > span:not(.eh-header-areas) {
+  font-size: 10px;
+  line-height: 14px;
+  padding: 1px 6px;
+  border-radius: 9999px;
+  white-space: nowrap;
+}
+.eh-app .eh-header .eh-header-areas {
+  max-width: 100%;
+  font-size: 10.5px;
+  line-height: 14px;
+}
+.eh-app .eh-header button.rounded-full,
+.eh-app .eh-header #rider-duty-badge { min-height: 38px; }
+.eh-app .eh-header button.w-9 { width: 38px; height: 38px; }
+.eh-app .eh-header-dark { box-shadow: 0 6px 18px -12px rgba(2, 6, 23, 0.8); }
+@media (max-width: 359.98px) {
+  .eh-app .eh-header .eh-brand-mark { width: 36px; height: 36px; }
+  .eh-app .eh-header .eh-header-areas { display: none; }
+}
+
+/* ---------- Maps: light street background, layer switcher, route fit chips ---------- */
+.eh-app .leaflet-container { background-color: #e8edf2 !important; }
+.eh-app .leaflet-control-layers {
+  border: 0 !important;
+  border-radius: 12px !important;
+  box-shadow: 0 4px 14px rgba(15, 23, 42, 0.28) !important;
+}
+.eh-app .leaflet-touch .leaflet-control-layers-toggle { width: 36px; height: 36px; }
+.eh-app .leaflet-control-layers-expanded { padding: 8px 12px; font: 600 12px/1.6 Inter, sans-serif; }
+#btn-rider-fit-route,
+#btn-tracker-fit-route { min-height: 26px; }
+
+/* ---------- Meter rows added for Sugo items / total due ---------- */
+#meter-itemcost,
+#meter-totaldue,
+#rider-meter-itemcost,
+#rider-meter-totaldue {
+  font-size: 0.875rem;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+#meter-totaldue,
+#rider-meter-totaldue { font-size: 1rem; }
+#rider-sugo-itemcost-input { font-variant-numeric: tabular-nums; }
+
+/* Accordion: stagger the extra rows too. */
+.accordion-panel.is-open .step-anim-item:nth-child(5) { transition-delay: 0.29s; }
+.accordion-panel.is-open .step-anim-item:nth-child(6) { transition-delay: 0.35s; }

@@ -131,20 +131,22 @@
   <div class="w-full max-w-[520px] lg:max-w-none min-h-screen bg-slate-50 lg:shadow-none lg:border-0 border-x border-slate-200/80 flex flex-col relative z-10">
 
     <!-- Header -->
-    <header class="sticky top-0 z-30 bg-slate-900 text-white px-4 lg:px-6 py-3.5 border-b border-slate-800">
-      <div class="flex items-center justify-between gap-2">
+    <header class="eh-header eh-header-dark sticky top-0 z-30 bg-slate-900 text-white px-4 lg:px-6 py-3 border-b border-slate-800">
+      <div class="flex items-center justify-between gap-3">
         <div class="flex items-center gap-2.5 min-w-0">
-          <div class="w-10 h-10 rounded-xl bg-emerald-500 text-slate-950 flex items-center justify-center font-extrabold shrink-0">
+          <div class="eh-brand-mark w-10 h-10 rounded-xl bg-emerald-500 text-slate-950 flex items-center justify-center font-extrabold shrink-0">
             <i class="fa-solid fa-shield-halved text-lg"></i>
           </div>
           <div class="min-w-0">
-            <div class="flex items-center gap-1.5 flex-wrap">
-              <h1 class="font-extrabold text-base lg:text-lg tracking-tight shrink-0">E-Hatud Admin</h1>
-              <span class="text-[10px] font-extrabold px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 shrink-0">ADMIN</span>
+            <div class="eh-title-row flex items-center gap-1.5 min-w-0">
+              <h1 class="font-extrabold text-base lg:text-lg tracking-tight shrink-0">E-Hatud</h1>
+              <span class="eh-role-pill text-[10px] font-extrabold px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 shrink-0">ADMIN</span>
+            </div>
+            <div class="eh-status-row flex items-center gap-1 flex-wrap">
               <span id="admin-live-badge" class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-slate-800 text-slate-300 border border-slate-700 shrink-0">Connecting...</span>
               <span id="header-release-version" class="text-[10px] font-extrabold px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 shrink-0">v1.0.1</span>
+              <span class="eh-header-areas text-[11px] text-slate-400 truncate">Alubijid • Laguindingan • El Salvador • Opol</span>
             </div>
-            <p class="text-[11px] text-slate-400 truncate">Alubijid • Laguindingan • El Salvador • Opol</p>
           </div>
         </div>
 
@@ -1194,6 +1196,14 @@
         };
         const badgeClass = badgeMap[b.status] || "bg-slate-100 text-slate-700";
         const canCancel = b.status === "pending" || b.status === "accepted";
+        const mtr = b.meterStartedAtMs && window.EHatud && EHatud.meter ? EHatud.meter.compute(b, {}) : null;
+        const fareLine = mtr ? `
+            <p class="text-[11px] text-slate-600 flex flex-wrap gap-x-2 gap-y-0.5">
+              <span><strong>Route:</strong> ${escapeHTML(EHatud.meter.distanceLabel(mtr))}</span>
+              <span><strong>Waiting:</strong> ${escapeHTML(mtr.clock)} • ₱${mtr.waitingFee}</span>
+              ${isSugo ? `<span class="text-emerald-800"><strong>Items:</strong> ₱${mtr.itemCost}</span>` : ""}
+              ${b.status === "accepted" && mtr.offline ? `<span class="px-1.5 rounded bg-red-100 text-red-700 font-extrabold">PAUSED • RIDER OFFLINE</span>` : ""}
+            </p>` : "";
 
         return `
           <div class="rounded-xl border border-slate-200 bg-slate-50/70 p-3 space-y-2 text-xs">
@@ -1215,6 +1225,7 @@
               <p class="text-[11px] text-slate-600 truncate"><strong>Pickup Area:</strong> ${escapeHTML(sanitizeLocationText(b.pickupName, b.pickupCoords))}</p>
               <p class="text-[11px] text-slate-600 truncate"><strong>Drop-off Barangay:</strong> ${escapeHTML(sanitizeLocationText(b.dropoffName, b.dropoffCoords))}</p>
             `}
+            ${fareLine}
             <p class="text-[11px] text-slate-500 truncate">
               <strong>Rider:</strong> ${b.riderName ? `${escapeHTML(cleanRiderName(b.riderName))} (${escapeHTML(b.riderPlate || "")})` : "None yet"}
             </p>
