@@ -828,6 +828,7 @@
     let lastMeterTickMs = 0;
     let isUpdatingMeterTick = false;
     let lastPresencePushMs = 0;
+    let lastPresenceOnline = null;
     let tripActionBusy = false;
 
     // Map state
@@ -1350,10 +1351,13 @@
     async function syncRiderPresence(force = false) {
       if (!currentRiderAccount) return;
       const now = EHatud.now();
-      if (!force && now - lastPresencePushMs < 15000) return;
-      lastPresencePushMs = now;
-
       const effectiveOnline = Boolean(riderOnline && isRiderApproved() && isRiderGpsReady() && !isMaintenanceActiveForRider());
+      // Throttle routine refreshes, but push an online/offline transition immediately (e.g. the first
+      // GPS fix after login) so customers and admin see the rider without a 15-20 s delay.
+      if (!force && now - lastPresencePushMs < 15000 && effectiveOnline === lastPresenceOnline) return;
+      lastPresencePushMs = now;
+      lastPresenceOnline = effectiveOnline;
+
       const presencePayload = {
         id: currentRiderAccount.id,
         riderId: currentRiderAccount.id,
@@ -1691,6 +1695,7 @@
       setRiderGpsActiveForSession(false);
       destroyRiderMap();
       currentRiderAccount = null;
+      attachRiderBookingListeners(); // drop this rider's "my bookings" listener right away
       localStorage.removeItem(STORAGE_KEY_RIDER_SESSION);
       if (prevRider && isFirebaseLive && currentUser && rtdb) {
         const offlinePayload = {
@@ -1721,6 +1726,7 @@
       } catch (e) {}
 
       riderOnline = Boolean(options.autoOnline && isRiderApproved() && !isMaintenanceActiveForRider());
+      attachRiderBookingListeners(); // attach "my bookings" now instead of waiting for the 1.5 s poll
       syncRiderAuthGateUI();
       syncRiderPresence(true);
       triggerRiderGPS(false, false);
@@ -2175,7 +2181,9 @@
         meterFare: calc.total
       };
       const now = EHatud.now();
-      if (now - lastMeterPushMs >= 4000) {
+      if (finalizingBookingId === String(active.id)) {
+        Object.assign(active, { riderCoords: newCoords });
+      } else if (now - lastMeterPushMs >= 4000) {
         lastMeterPushMs = now;
         await patchBooking(active.id, patch, { rerender: false });
       } else {
@@ -2367,6 +2375,8 @@
           }
           const finalRecord = { ...target, ...acceptanceUpdates, id: String(bookingId) };
           Object.assign(target, finalRecord);
+          optimisticMine.set(String(bookingId), { ...txResult.snapshot.val(), id: String(bookingId) });
+          rebuildRiderBookings(); // the pending listener already dropped it during the transaction
           meterDistKm = 0;
           meterLastCoords = riderCoords ? { ...riderCoords, t: EHatud.now() } : null;
           meterLastBookingId = String(bookingId);
@@ -2447,12 +2457,13 @@
           if (!ok) return;
 
           const elapsedSoFar = getActiveElapsedMs(active);
-          const calc = computeExactMeter(active);
+          const calc = computeExactMeter({ ...active, meterDistanceKm: freshestMeterDistanceKm(active) });
           await patchBooking(active.id, {
             meterPaused: true,
             meterPauseReason: "emergency",
             meterAccumulatedMs: elapsedSoFar,
             meterSegmentStartedAtMs: null,
+            meterDistanceKm: Number(calc.mDist.toFixed(3)),
             meterTimeCharge: calc.timeCharge,
             meterFare: calc.total
           });
@@ -2485,12 +2496,24 @@
           if (d.status !== "accepted" || d.riderId !== currentRiderAccount.id) return undefined;
           return d;
         });
-        if (!res.committed) {
+        // A missing booking also "commits" (as null): treat it as no longer active, otherwise the
+        // follow-up update() would recreate a partial stub record under e_hatud/bookings.
+        const cur = res.snapshot && res.snapshot.val();
+        if (!res.committed || !cur || cur.status !== "accepted" || cur.riderId !== currentRiderAccount.id) {
           showToast("Trip is no longer active (cancelled or changed).", "warning");
           return false;
         }
       } catch (e) {}
       return true;
+    }
+
+    // Booking currently being completed/cancelled: background GPS and meter pushes must not
+    // overwrite its final fare/status fields while that write is in flight.
+    let finalizingBookingId = null;
+
+    function freshestMeterDistanceKm(booking) {
+      const stored = Math.max(0, Number(booking.meterDistanceKm || 0));
+      return meterLastBookingId === String(booking.id) ? Math.max(stored, meterDistKm) : stored;
     }
 
     window.cancelRideAsRider = async function () {
@@ -2501,19 +2524,23 @@
       try {
         const ok = await askConfirm("Cancel Trip?", `Cancel ${active.serviceType === "sugo" ? "sugo" : "ride"} for ${active.passengerName || "customer"}?`);
         if (!ok) return;
+        finalizingBookingId = String(active.id);
         if (!(await guardActive(active.id))) return;
-        await patchBooking(active.id, {
+        const saved = await patchBooking(active.id, {
           status: "cancelled",
           meterPaused: false,
           cancelledBy: currentRiderAccount.id,
           cancelledAtMs: EHatud.now()
         });
-        meterDistKm = 0;
-        meterLastCoords = null;
-        meterLastBookingId = null;
-        showToast("Trip cancelled.", "info");
-        if (getPendingRelease()) renderPendingReleaseBanner();
+        if (saved) {
+          meterDistKm = 0;
+          meterLastCoords = null;
+          meterLastBookingId = null;
+          showToast("Trip cancelled.", "info");
+          if (getPendingRelease()) renderPendingReleaseBanner();
+        }
       } finally {
+        finalizingBookingId = null;
         tripActionBusy = false;
       }
     };
@@ -2528,10 +2555,16 @@
       if (!active) return;
       tripActionBusy = true;
       try {
-        const calc = computeExactMeter(active);
-        const finalAmount = active.meterStartedAtMs ? calc.total : (active.estimateFare ?? active.fare ?? calc.total);
+        const fareNow = (b) => {
+          const c = computeExactMeter({ ...b, meterDistanceKm: freshestMeterDistanceKm(b) });
+          return { calc: c, amount: b.meterStartedAtMs ? c.total : (b.estimateFare ?? b.fare ?? c.total) };
+        };
+        // Freeze the meter at the amount shown to the rider, using the newest local GPS distance
+        // (the RTDB copy can lag by up to one push interval).
+        const { calc, amount: finalAmount } = fareNow(active);
         const ok = await askConfirm("Complete Trip?", `Confirm completion with fare of ₱${finalAmount}?`);
         if (!ok) return;
+        finalizingBookingId = String(active.id);
         if (!(await guardActive(active.id))) return;
 
         const saved = await patchBooking(active.id, {
@@ -2556,6 +2589,7 @@
           }
         }
       } finally {
+        finalizingBookingId = null;
         tripActionBusy = false;
       }
     };
@@ -2569,6 +2603,7 @@
         try {
           await update(ref(rtdb, `e_hatud/bookings/${id}`), cloudUpdates);
           if (item) Object.assign(item, cloudUpdates);
+          if (optimisticMine.has(id)) Object.assign(optimisticMine.get(id), cloudUpdates);
           try { localStorage.setItem(STORAGE_KEY_BOOKINGS, JSON.stringify(allBookings)); } catch (e) {}
           if (options.rerender !== false) renderRiderView();
           return true;
@@ -3054,7 +3089,8 @@
       try {
         localStorage.setItem(STORAGE_KEY_BOOKINGS, JSON.stringify(allBookings));
       } catch (e) {}
-      if (realtimeChannel) {
+      // RTDB is the single source of truth while live; the local cross-tab channel is only an offline fallback.
+      if (realtimeChannel && !isFirebaseLive) {
         realtimeChannel.postMessage({ type: "BOOKINGS_UPDATED", bookings: allBookings });
       }
       if (shouldRerender) renderRiderView();
@@ -3067,7 +3103,7 @@
           const data = event.data;
           if (!data) return;
           if (data.type === "BOOKINGS_UPDATED" && Array.isArray(data.bookings)) {
-            mergeBookings(data.bookings);
+            if (!isFirebaseLive) mergeBookings(data.bookings);
           } else if (data.type === "FARE_UPDATED" && data.fareConfig) {
             fareConfig = {
               baseFare: Math.max(0, Number(data.fareConfig.baseFare ?? DEFAULT_FARE_CONFIG.baseFare)),
@@ -3090,6 +3126,7 @@
       }
       window.addEventListener("storage", (e) => {
         if (e.key === STORAGE_KEY_BOOKINGS && e.newValue) {
+          if (isFirebaseLive) return; // other E-Hatud tabs share this key; ignore their copies while RTDB is live
           try {
             const parsed = JSON.parse(e.newValue);
             if (Array.isArray(parsed)) mergeBookings(parsed);
@@ -3137,10 +3174,25 @@
     let riderSawActive = false;
     const pendingMap = new Map();
     const mineMap = new Map();
+    // Bookings this rider just accepted. After the accept transaction the "status == pending" query
+    // drops the booking before the "riderId == me" query adds it, which briefly removed the active
+    // trip (Pick Up taps were silently ignored and the UI flickered). Keep it until "mine" confirms.
+    const optimisticMine = new Map();
+
+    let mineReady = false;
 
     function rebuildRiderBookings() {
       const m = new Map();
       pendingMap.forEach((v, k) => m.set(String(k), { ...v, id: String(k) }));
+      // Until the "riderId == me" listener delivers its first snapshot (right after login or a
+      // re-attach), keep this rider's own bookings so an active trip never disappears from view.
+      if (!mineReady && currentRiderAccount) {
+        allBookings.forEach((b) => { if (b && b.id && b.riderId === currentRiderAccount.id) m.set(String(b.id), { ...b, id: String(b.id) }); });
+      }
+      optimisticMine.forEach((v, k) => {
+        if (mineMap.has(k)) optimisticMine.delete(k);
+        else m.set(String(k), { ...v, id: String(k) });
+      });
       mineMap.forEach((v, k) => m.set(String(k), { ...v, id: String(k) }));
       applyCloudBookings(Array.from(m.values()));
     }
@@ -3151,8 +3203,10 @@
       if (riderAttachedFor === (id || "__none__")) return;
       riderUnsubs.forEach((u) => { try { u(); } catch (e) {} });
       riderUnsubs = [];
+      if (riderAttachedFor !== (id || "__none__")) optimisticMine.clear();
       pendingMap.clear();
       mineMap.clear();
+      mineReady = false;
       riderSawActive = false;
       riderAttachedFor = id || "__none__";
 
@@ -3168,6 +3222,7 @@
       riderUnsubs.push(onValue(query(b, orderByChild("riderId"), equalTo(id), limitToLast(50)), (snap) => {
         mineMap.clear();
         Object.entries(snap.val() || {}).forEach(([k, v]) => mineMap.set(String(k), { id: String(k), ...v }));
+        mineReady = true;
         rebuildRiderBookings();
         const hasActive = Array.from(mineMap.values()).some((x) => x.status === "accepted");
         if (hasActive) riderSawActive = true;
@@ -3316,10 +3371,11 @@
       const active = getMyActiveBooking();
       if (!active || !active.meterStartedAtMs) return;
 
-      const calc = computeExactMeter(active);
-      updateActiveMeterTextOnly(active);
+      const live = { ...active, meterDistanceKm: freshestMeterDistanceKm(active) };
+      const calc = computeExactMeter(live);
+      updateActiveMeterTextOnly(live);
 
-      if (!active.meterPaused && !isUpdatingMeterTick && EHatud.now() - lastMeterTickMs >= 10000) {
+      if (!active.meterPaused && !isUpdatingMeterTick && finalizingBookingId !== String(active.id) && EHatud.now() - lastMeterTickMs >= 10000) {
         lastMeterTickMs = EHatud.now();
         isUpdatingMeterTick = true;
         try {

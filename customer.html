@@ -2541,11 +2541,21 @@
       };
     }
 
-    async function fetchHighwayRoute(fromCoords, toCoords) {
-      if (!fromCoords || !toCoords) return null;
+    // De-duplicate concurrent lookups: the tracker redraws every second, so without this a slow
+    // OSRM response spawned a new request per tick.
+    const routeInflight = new Map();
+    function fetchHighwayRoute(fromCoords, toCoords) {
+      if (!fromCoords || !toCoords) return Promise.resolve(null);
       const key = `${fromCoords.lat.toFixed(5)},${fromCoords.lng.toFixed(5)}->${toCoords.lat.toFixed(5)},${toCoords.lng.toFixed(5)}`;
       const _c = routeCache.get(key);
-      if (_c && (!_c._expiresAt || _c._expiresAt > Date.now())) return _c;
+      if (_c && (!_c._expiresAt || _c._expiresAt > Date.now())) return Promise.resolve(_c);
+      if (routeInflight.has(key)) return routeInflight.get(key);
+      const p = fetchHighwayRouteUncached(fromCoords, toCoords, key).finally(() => routeInflight.delete(key));
+      routeInflight.set(key, p);
+      return p;
+    }
+
+    async function fetchHighwayRouteUncached(fromCoords, toCoords, key) {
       try {
         const url = `https://router.project-osrm.org/route/v1/driving/${fromCoords.lng},${fromCoords.lat};${toCoords.lng},${toCoords.lat}?overview=full&geometries=geojson`;
         const _ctrl = new AbortController();
@@ -2890,6 +2900,7 @@
       const hasPickedUp = isBookingMeterActive(booking);
       const dCoords = booking.dropoffCoords || booking.pickupCoords || { lat: 8.5675, lng: 124.4750 };
       const points = [];
+      let routeEnds = null;
       const cleanPickupText = sanitizeLocationText(booking.pickupName, booking.pickupCoords);
       const cleanDropoffText = sanitizeLocationText(booking.dropoffName, dCoords);
 
@@ -2898,11 +2909,7 @@
         L.marker([pCoords.lat, pCoords.lng], { icon: createPickupPinIcon() }).bindPopup(`Pickup: ${escapeHTML(cleanPickupText)}`).addTo(group);
         L.marker([dCoords.lat, dCoords.lng], { icon: createDropoffPinIcon() }).bindPopup(`Drop-off: ${escapeHTML(cleanDropoffText)}`).addTo(group);
         points.push([pCoords.lat, pCoords.lng], [dCoords.lat, dCoords.lng]);
-        const routeData = await fetchHighwayRoute(pCoords, dCoords);
-        if (seq !== trackerMapSeq) return;
-        if (routeData && Array.isArray(routeData.latLngs) && routeData.latLngs.length >= 2) {
-          L.polyline(routeData.latLngs, { color: "#059669", weight: 5, opacity: 0.92, lineJoin: "round", lineCap: "round" }).addTo(group);
-        }
+        routeEnds = [pCoords, dCoords];
       } else if (isSugo) {
         L.marker([dCoords.lat, dCoords.lng], { icon: createDropoffPinIcon() }).bindPopup(`Drop-off: ${escapeHTML(cleanDropoffText)}`).addTo(group);
         points.push([dCoords.lat, dCoords.lng]);
@@ -2911,11 +2918,7 @@
         L.marker([pCoords.lat, pCoords.lng], { icon: createPickupPinIcon() }).bindPopup(`Pickup: ${escapeHTML(cleanPickupText)}`).addTo(group);
         L.marker([dCoords.lat, dCoords.lng], { icon: createDropoffPinIcon() }).bindPopup(`Drop-off: ${escapeHTML(cleanDropoffText)}`).addTo(group);
         points.push([pCoords.lat, pCoords.lng], [dCoords.lat, dCoords.lng]);
-        const routeData = await fetchHighwayRoute(pCoords, dCoords);
-        if (seq !== trackerMapSeq) return;
-        if (routeData && Array.isArray(routeData.latLngs) && routeData.latLngs.length >= 2) {
-          L.polyline(routeData.latLngs, { color: "#059669", weight: 5, opacity: 0.92, lineJoin: "round", lineCap: "round" }).addTo(group);
-        }
+        routeEnds = [pCoords, dCoords];
       }
 
       const etaEl = document.getElementById("passenger-rider-eta");
@@ -2962,6 +2965,16 @@
           passengerLiveMap.fitBounds(L.latLngBounds(points), { padding: [28, 28], maxZoom: 15 });
         } else if (points.length === 1) {
           passengerLiveMap.setView(points[0], 15);
+        }
+      }
+
+      // Route line last: markers and the live rider position are drawn synchronously above, so a
+      // slow route lookup can no longer leave the map without the rider marker.
+      if (routeEnds) {
+        const routeData = await fetchHighwayRoute(routeEnds[0], routeEnds[1]);
+        if (seq !== trackerMapSeq) return;
+        if (routeData && Array.isArray(routeData.latLngs) && routeData.latLngs.length >= 2) {
+          L.polyline(routeData.latLngs, { color: "#059669", weight: 5, opacity: 0.92, lineJoin: "round", lineCap: "round" }).addTo(group);
         }
       }
     }
@@ -3039,6 +3052,7 @@
             renderPassengerView();
             showToast(`Rates updated: Base ₱${fareConfig.baseFare}, ₱${fareConfig.ratePerKm}/km, ₱${fareConfig.timeRatePerMin}/min waiting`, "info");
           } else if (data.type === "BOOKINGS_UPDATED") {
+            if (isFirebaseLive) return; // RTDB is authoritative while live; ignore other tabs' local copies
             if (Array.isArray(data.bookings)) {
               allBookings = mergeBookingsList(allBookings, data.bookings);
               try { localStorage.setItem(STORAGE_KEY_BOOKINGS, JSON.stringify(allBookings)); } catch (e) {}
@@ -3055,7 +3069,7 @@
 
     function broadcastLocalUpdate() {
       try { localStorage.setItem(STORAGE_KEY_BOOKINGS, JSON.stringify(allBookings)); } catch (e) {}
-      if (realtimeChannel) realtimeChannel.postMessage({ type: "BOOKINGS_UPDATED", bookings: allBookings, at: EHatud.now() });
+      if (realtimeChannel && !isFirebaseLive) realtimeChannel.postMessage({ type: "BOOKINGS_UPDATED", bookings: allBookings, at: EHatud.now() });
     }
 
     function loadLocalBookings() {
@@ -3131,6 +3145,7 @@
           renderPassengerView();
         }
       } else if (event.key === STORAGE_KEY_BOOKINGS) {
+        if (isFirebaseLive) return; // rider/admin tabs on this origin share the key; RTDB is authoritative while live
         allBookings = mergeBookingsList(allBookings, loadLocalBookings());
         restoreActiveBookingForPassenger();
         updateOnlineRidersUI();

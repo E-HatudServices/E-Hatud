@@ -1,0 +1,13 @@
+{
+  "name": "e-hatud",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "firebase emulators:exec --only database,auth --project e-hatud-8e84a \"node tests/rtdb-rules.test.mjs\"",
+    "test:rules": "node tests/rtdb-rules.test.mjs"
+  },
+  "devDependencies": {
+    "@firebase/rules-unit-testing": "^4.0.1",
+    "firebase": "11.6.1"
+  }
+}

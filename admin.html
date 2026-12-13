@@ -898,15 +898,23 @@
     function refreshAllData() {
       if (!isFirebaseLive) {
         allBookings = loadArrayFromStorage(STORAGE_KEY_BOOKINGS);
+        // While live, accounts come only from RTDB listeners: the rider app on this origin writes
+        // its own partial list to the same localStorage key and must not overwrite the admin view.
+        allAccounts = loadArrayFromStorage(STORAGE_KEY_ACCOUNTS);
       }
-      allAccounts = loadArrayFromStorage(STORAGE_KEY_ACCOUNTS);
       fareConfig = loadFareConfig();
       appReleaseConfig = loadAppReleaseConfig();
       renderAdminView();
     }
 
+    // Source of truth for admin actions: live RTDB-backed list when online, localStorage otherwise.
+    function loadAccountsForAction() {
+      if (isFirebaseLive && Array.isArray(allAccounts) && allAccounts.length) return allAccounts.map((a) => ({ ...a }));
+      return loadArrayFromStorage(STORAGE_KEY_ACCOUNTS);
+    }
+
     window.setRiderApprovalStatus = async function (riderId, newStatus) {
-      const accounts = loadArrayFromStorage(STORAGE_KEY_ACCOUNTS);
+      const accounts = loadAccountsForAction();
       const target = accounts.find((a) => String(a.id) === String(riderId) && String(a.role || "").toLowerCase() === "rider");
       if (!target) {
         showToast("Rider account not found.", "error");
@@ -931,7 +939,7 @@
     };
 
     window.setPassengerStatus = async function (passengerId, nextSuspended) {
-      const accounts = loadArrayFromStorage(STORAGE_KEY_ACCOUNTS);
+      const accounts = loadAccountsForAction();
       const target = accounts.find((a) => String(a.id) === String(passengerId) && String(a.role || "passenger").toLowerCase() !== "rider");
       if (!target) {
         showToast("Passenger account not found.", "error");
@@ -2034,7 +2042,9 @@
   <script>
     if ("serviceWorker" in navigator) {
       window.addEventListener("load", () => {
-        navigator.serviceWorker.register("./sw.js", { scope: "./" }).catch(() => {});
+        navigator.serviceWorker.register("./sw.js", { scope: "./", updateViaCache: "none" }).then((reg) => {
+          document.addEventListener("visibilitychange", () => { if (!document.hidden) reg.update().catch(() => {}); });
+        }).catch(() => {});
       });
     }
   </script>
