@@ -1,5 +1,5 @@
 /* E-Hatud unified service worker: Rider + Customer + Admin (one scope). Bump VERSION each deploy. */
-const VERSION = "v12";
+const VERSION = "v13";
 const PREFIX = "e-hatud-";
 const SHELL = `${PREFIX}shell-${VERSION}`;
 const LIBS = `${PREFIX}lib-v1`;
@@ -8,7 +8,8 @@ const SHELL_ASSETS = [
   "./rider-manifest.json", "./customer-manifest.json", "./admin-manifest.json",
   "./rider-icon-192.png", "./rider-icon-512.png", "./rider-maskable-192.png", "./rider-maskable-512.png",
   "./customer-icon-192.png", "./customer-icon-512.png", "./customer-maskable-192.png", "./customer-maskable-512.png",
-  "./admin-icon-192.png", "./admin-icon-512.png", "./admin-maskable-192.png", "./admin-maskable-512.png"
+  "./admin-icon-192.png", "./admin-icon-512.png", "./admin-maskable-192.png", "./admin-maskable-512.png",
+  "./rider-apple-180.png", "./customer-apple-180.png", "./admin-apple-180.png"
 ];
 const LIB_HOSTS = ["cdn.tailwindcss.com", "unpkg.com", "www.gstatic.com", "cdnjs.cloudflare.com", "fonts.googleapis.com", "fonts.gstatic.com"];
 const BYPASS = /firebaseio\.com|firebasedatabase\.app|identitytoolkit|securetoken|firebaseinstallations|google-analytics|googletagmanager|nominatim|router\.project-osrm|osrm|overpass|arcgisonline|tile\.openstreetmap|basemaps\.cartocdn|tile\.opentopomap/;

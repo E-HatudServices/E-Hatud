@@ -162,6 +162,12 @@
   </style>
 </head>
 <body class="eh-app eh-customer min-h-screen bg-slate-100 text-slate-900 flex flex-col items-center">
+  <!-- Startup splash: brand background + rounded logo frame (never blocks input; auto-hides). -->
+  <div id="eh-splash" class="eh-splash" aria-hidden="true">
+    <div class="eh-splash-logo"><img src="./customer-icon-192.png" alt="" width="112" height="112" decoding="async" /></div>
+    <p class="eh-splash-name">E-Hatud</p>
+    <p class="eh-splash-sub">Book a ride or sugo</p>
+  </div>
 
   <div id="toast-container" class="fixed top-4 left-1/2 -translate-x-1/2 z-50 w-[92%] max-w-[440px] pointer-events-none flex flex-col gap-2"></div>
 
@@ -638,7 +644,7 @@
                   </li>
                   <li class="step-anim-item flex items-start gap-2.5">
                     <span class="w-5 h-5 rounded-full bg-emerald-600 text-white text-[10px] font-extrabold flex items-center justify-center shrink-0 mt-0.5">2</span>
-                    <span><strong class="text-slate-800">Pin Your Trip:</strong> For a <strong>Ride</strong>, tap <strong>Use My GPS</strong> to lock your pickup, then choose your drop-off barangay. For <strong>Sugo</strong>, enter the store and its branch/address, choose the store's barangay, and tap <strong>Use My GPS</strong> to lock where we deliver. Add a clear note or purok.</span>
+                    <span><strong class="text-slate-800">Pin Your Trip:</strong> For a <strong>Ride</strong>, tap <strong>Use My GPS</strong> to lock your pickup, then choose your drop-off barangay. For <strong>Sugo</strong>, enter the store name and your Sugo message, choose the store's barangay, and tap <strong>Use My GPS</strong> to lock where we deliver. Add a clear note or purok.</span>
                   </li>
                   <li class="step-anim-item flex items-start gap-2.5">
                     <span class="w-5 h-5 rounded-full bg-emerald-600 text-white text-[10px] font-extrabold flex items-center justify-center shrink-0 mt-0.5">3</span>
@@ -695,7 +701,7 @@
                   </li>
                   <li class="step-anim-item flex items-start gap-2">
                     <i class="fa-solid fa-circle-check text-emerald-600 text-[11px] mt-1 shrink-0"></i>
-                    <span><strong class="text-slate-800">Accurate Pin &amp; Respect:</strong> Keep your GPS pin, store branch, mobile number and notes accurate, treat riders and store staff courteously, and report issues via Settings &gt; Feedback.</span>
+                    <span><strong class="text-slate-800">Accurate Pin &amp; Respect:</strong> Keep your GPS pin, store name, mobile number and notes accurate, treat riders and store staff courteously, and report issues via Settings &gt; Feedback.</span>
                   </li>
                 </ul>
               </div>
@@ -865,10 +871,13 @@
                 <p id="tracker-pickup" class="text-sm font-bold text-slate-900 mt-0.5 leading-snug">---</p>
                 <p id="tracker-pickup-note" class="text-xs text-slate-600 mt-0.5 hidden"></p>
                 <!-- Sugo details live inside the route card: Pickup -> Store -> Items -> Drop-off -->
-                <div id="tracker-sugo-box" class="hidden mt-1 space-y-0.5">
-                  <p id="tracker-sugo-store" class="text-xs font-extrabold text-emerald-900 hidden"></p>
+                <div id="tracker-sugo-box" class="eh-sugo-boxes hidden">
+                  <p id="tracker-sugo-store" class="eh-store-box hidden"></p>
                   <p id="tracker-sugo-pickup" class="hidden"></p>
-                  <p id="tracker-sugo-message" class="text-xs font-bold text-slate-800 whitespace-pre-line leading-snug">---</p>
+                  <div class="eh-sugo-msg-box">
+                    <span class="eh-box-label">Sugo Message</span>
+                    <span id="tracker-sugo-message" class="eh-box-text">---</span>
+                  </div>
                 </div>
               </div>
             </div>
@@ -946,10 +955,6 @@
               </div>
 
               <input type="text" id="input-sugo-store" placeholder="Store name (e.g., Jollibee)"
-                class="w-full min-h-[44px] px-3.5 py-2 rounded-xl bg-white border border-slate-200 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/15 text-sm text-slate-900 placeholder-slate-400 outline-none transition" />
-
-              <input type="text" id="input-sugo-branch" maxlength="80" placeholder="Branch / address (e.g., Jollibee Poblacion, near plaza)"
-                aria-label="Store branch or address (optional)"
                 class="w-full min-h-[44px] px-3.5 py-2 rounded-xl bg-white border border-slate-200 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/15 text-sm text-slate-900 placeholder-slate-400 outline-none transition" />
 
               <div>
@@ -1038,7 +1043,7 @@
                 class="w-full min-h-[44px] px-3.5 py-2 rounded-xl bg-white border border-slate-200 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/15 text-sm text-slate-900 placeholder-slate-400 outline-none transition" />
             </div>
 
-            <div class="space-y-1.5">
+            <div id="booking-map-wrap" class="eh-map-wrap space-y-1.5">
               <div class="flex items-center justify-between text-[11px] gap-2">
                 <span class="font-bold text-slate-700 flex items-center gap-1.5 min-w-0">
                   <i class="fa-solid fa-route text-emerald-600 shrink-0"></i>
@@ -1052,7 +1057,7 @@
               <div id="booking-preview-map" class="w-full h-80 rounded-xl border border-slate-200 overflow-hidden z-10"></div>
             </div>
 
-            <div class="rounded-2xl bg-amber-50/90 border border-amber-200 px-3.5 py-3 flex items-center justify-between gap-3">
+            <div id="booking-estimate-box" class="rounded-2xl bg-amber-50/90 border border-amber-200 px-3.5 py-3 flex items-center justify-between gap-3">
               <div class="min-w-0 flex-1">
                 <span id="estimate-fare-title" class="text-[11px] font-extrabold uppercase tracking-wider text-amber-800 block">Estimate Fare</span>
                 <div class="flex items-center gap-1.5 mt-1 flex-wrap">
@@ -2022,10 +2027,6 @@
       const { password, passHash, passSalt, passAlgo, ...safe } = acc;
       return safe;
     }
-    function stripPlain(acc) {
-      const { password, ...rest } = acc || {};
-      return rest;
-    }
     function phoneAccountId(phoneKey) { return "PAX-" + String(phoneKey || "").replace(/\D/g, "").slice(-10); }
     function samePhone(a, b) {
       const x = normalizePhone(a).slice(-10), y = normalizePhone(b).slice(-10);
@@ -2102,25 +2103,41 @@
       saveAccounts(loadAccounts().filter((a) => !(a.id === rec.id || samePhone(a.phone, rec.phone))));
     }
 
+    // ---- Credentials: hashed at e_hatud/credentials/{accountId}; account records hold no password data ----
+    async function fetchCustomerCredential(id) {
+      if (!(isFirebaseLive && rtdb && id)) return { ok: false, cred: null };
+      try {
+        const snap = await withTimeoutMs(get(ref(rtdb, `e_hatud/credentials/${id}`)), 6000);
+        return { ok: true, cred: snap.exists() ? snap.val() : null };
+      } catch (e) {
+        return { ok: false, cred: null };
+      }
+    }
+    async function writeCustomerCredential(id, hashed) {
+      const rec = { role: "passenger", passHash: hashed.passHash, passSalt: hashed.passSalt, passAlgo: hashed.passAlgo, mustChange: false, updatedAtMs: EHatud.now() };
+      await withTimeoutMs(set(ref(rtdb, `e_hatud/credentials/${id}`), rec), 8000);
+      return rec;
+    }
+
     async function syncAccountToRemote(rec) {
       if (!(isFirebaseLive && rtdb && rec && rec.id)) return false;
       const r = ref(rtdb, `e_hatud/customer_accounts/${rec.id}`);
       try {
         const snap = await withTimeoutMs(get(r), 6000);
-        if (snap.exists()) {
-          const cur = snap.val() || {};
-          if (rec.passHash && (!cur.passHash || cur.password !== undefined)) {
-            await update(r, { passHash: rec.passHash, passSalt: rec.passSalt, passAlgo: rec.passAlgo, password: null });
-          }
-          return true;
-        } else if (rec.id === phoneAccountId(normalizePhone(rec.phone))) {
+        if (!snap.exists()) {
+          if (rec.id !== phoneAccountId(normalizePhone(rec.phone))) return false;
           // Never resurrect an account the admin deleted (stale local cache / phone lookup).
           const t = await fetchAccountTombstone(rec.id);
           if (!t.ok || isTombstoneFor(t.tomb, rec)) return false;
-          const { password, syncedAtMs, ...remoteRec } = rec;
+          const { syncedAtMs, ...remoteRec } = stripSecrets(rec);
           await set(r, remoteRec);
-          return true;
         }
+        // An account created offline (or before credentials existed) gets its hashed credential now.
+        if (rec.passHash && rec.passSalt && rec.passAlgo === EHatud.creds.ALGO) {
+          const c = await fetchCustomerCredential(rec.id);
+          if (c.ok && !c.cred) await writeCustomerCredential(rec.id, rec);
+        }
+        return true;
       } catch (e) {}
       return false;
     }
@@ -2172,7 +2189,6 @@
           suspended: false,
           name,
           phone: phoneRaw,
-          ...cred,
           photo,
           photoUrl: photo,
           createdAtMs: EHatud.now()
@@ -2185,6 +2201,7 @@
               8000
             );
             if (!tx.committed) { alreadyRegistered(null); return; }
+            try { await writeCustomerCredential(newAcc.id, cred); } catch (err) { console.error("credential save failed", err); }
           } catch (err) {
             showToast("Cannot reach server. Please try again.", "error");
             return;
@@ -2193,7 +2210,7 @@
           showToast("Offline: account saved on this device only for now.", "warning");
         }
 
-        upsertLocalAccount(isFirebaseLive && rtdb ? { ...newAcc, syncedAtMs: EHatud.now() } : newAcc);
+        upsertLocalAccount(isFirebaseLive && rtdb ? { ...newAcc, ...cred, syncedAtMs: EHatud.now() } : { ...newAcc, ...cred });
         clearRegisterPhoto();
         applyPassengerSession(newAcc);
         playChimeSound();
@@ -2246,7 +2263,17 @@
           return;
         }
 
-        const ok = await verifyPassword(password, rec);
+        // The cloud credential wins. Old accounts still holding a hash (or plain text) on the account
+        // record are accepted once and moved to e_hatud/credentials; offline, this phone's cached hash is used.
+        const credRes = remote.rec ? await fetchCustomerCredential(rec.id || phoneAccountId(phoneKey)) : { ok: false, cred: null };
+        let ok, mustChange = false, migrate = false;
+        if (credRes.ok && credRes.cred) {
+          ok = await EHatud.creds.verify(password, credRes.cred);
+          mustChange = ok && credRes.cred.mustChange === true;
+        } else {
+          ok = await verifyPassword(password, rec);
+          migrate = ok && credRes.ok && !!remote.rec;
+        }
         if (!ok) {
           loginFailCount += 1;
           if (loginFailCount >= 5) { loginLockUntilMs = Date.now() + 30000; loginFailCount = 0; }
@@ -2261,9 +2288,27 @@
           return;
         }
 
-        let finalRec = stripPlain(rec);
+        let finalRec = stripSecrets(rec);
         if (remote.rec && !finalRec.syncedAtMs) finalRec.syncedAtMs = Date.now();
-        if (!rec.passHash) finalRec = { ...finalRec, ...(await hashPassword(password)) }; // migrate legacy plaintext
+        let hashed = (credRes.ok && credRes.cred) ? credRes.cred : (rec.passHash && rec.passAlgo === EHatud.creds.ALGO ? rec : null);
+        if (mustChange) {
+          const next = await EHatud.creds.promptNewPassword({ minLen: 6, title: "Set a new password", reject: (v) => v === password });
+          if (!next) { showToast("Log in cancelled. A new password is required.", "warning"); return; }
+          try {
+            hashed = await writeCustomerCredential(finalRec.id, await hashPassword(next));
+          } catch (err) {
+            showToast("Could not save the new password. Check your connection and try again.", "error");
+            return;
+          }
+          showToast("New password saved.", "success");
+        } else if (migrate) {
+          try {
+            hashed = await writeCustomerCredential(finalRec.id, hashed || await hashPassword(password));
+            await withTimeoutMs(update(ref(rtdb, `e_hatud/customer_accounts/${finalRec.id}`), { password: null, passHash: null, passSalt: null, passAlgo: null }), 6000);
+          } catch (err) { console.error("credential migration failed", err); }
+        }
+        if (!hashed) hashed = await hashPassword(password);
+        finalRec = { ...finalRec, passHash: hashed.passHash, passSalt: hashed.passSalt, passAlgo: hashed.passAlgo }; // local copy for offline log in
         upsertLocalAccount(finalRec);
         syncAccountToRemote(finalRec).then((ok) => { // best-effort: scrub plaintext / push missing account
           if (ok && !finalRec.syncedAtMs) upsertLocalAccount({ ...finalRec, syncedAtMs: Date.now() });
@@ -2677,6 +2722,11 @@
       if (!bookingPreviewMap && document.getElementById("booking-preview-map")) {
         bookingPreviewMap = L.map("booking-preview-map", { zoomControl: true, touchZoom: true, dragging: true, doubleClickZoom: true, bounceAtZoomLimits: false }).setView([8.5675, 124.4750], 13);
         addMapTileLayers(bookingPreviewMap);
+        if (window.ResizeObserver) {
+          let bf = 0;
+          new ResizeObserver(() => { cancelAnimationFrame(bf); bf = requestAnimationFrame(() => { try { bookingPreviewMap && bookingPreviewMap.invalidateSize({ pan: false }); } catch (e) {} }); })
+            .observe(document.getElementById("booking-preview-map"));
+        }
       }
       if (!passengerLiveMap && document.getElementById("passenger-live-map")) {
         passengerLiveMap = L.map("passenger-live-map", { zoomControl: true, touchZoom: true, dragging: true, doubleClickZoom: true, bounceAtZoomLimits: false }).setView([8.5675, 124.4750], 13);
@@ -3045,6 +3095,7 @@
               <span class="text-xs font-extrabold text-slate-900 shrink-0">₱${escapeHTML(String(amount))}</span>
             </div>
             <p class="text-xs font-bold text-slate-800 truncate">${escapeHTML(routeSummary)}</p>
+            ${isSugo ? EHatud.sugoBoxesHTML(item, { compact: true }) : ""}
             ${isSugo && Number(item.itemCost) > 0 ? `<p class="text-[10px] font-semibold text-emerald-800">+ Items ₱${escapeHTML(String(Math.round(Number(item.itemCost))))} (store receipt) • Total paid ₱${escapeHTML(String(Number(amount) + Math.round(Number(item.itemCost))))}</p>` : ""}
             ${Number(item.meterExtraKm) > 0 ? `<p class="text-[10px] font-semibold text-amber-700">Includes +${escapeHTML(Number(item.meterExtraKm).toFixed(1))} km past the pinned drop-off</p>` : ""}
             <p class="text-[10px] text-slate-400">${escapeHTML(dateStr)}</p>
@@ -3746,8 +3797,6 @@
       const isSugo = serviceMode === "sugo";
       const sugoStore = document.getElementById("input-sugo-store").value.trim();
       const sugoMessage = document.getElementById("input-sugo-message").value.trim();
-      const sugoBranchEl = document.getElementById("input-sugo-branch");
-      const sugoBranch = sugoBranchEl ? sugoBranchEl.value.trim().slice(0, 80) : "";
 
       if (isSugo) {
         if (!sugoStore) {
@@ -3820,7 +3869,6 @@
         serviceType: isSugo ? "sugo" : "ride",
         sugoMessage: isSugo ? sugoMessage : "",
         sugoStore: isSugo ? sugoStore : "",
-        sugoBranch: isSugo ? sugoBranch : "",
         passengerAccountId: currentPassengerAccount.id,
         passengerName: currentPassengerAccount.name,
         passengerPhone: currentPassengerAccount.phone,
@@ -3881,7 +3929,6 @@
         if (isSugo) {
           document.getElementById("input-sugo-message").value = "";
           document.getElementById("input-sugo-store").value = "";
-          if (document.getElementById("input-sugo-branch")) document.getElementById("input-sugo-branch").value = "";
         }
 
         lastKnownStatus = "pending";
@@ -4061,6 +4108,25 @@
       if (btn) { btn.classList.toggle("hidden", !matched); btn.classList.toggle("inline-flex", matched); }
     }
 
+    // Zero-scroll layout for the default (booking form) screen as well: Sugo fields, Pickup, Drop-off and the
+    // preview map share one 100dvh screen; the form scrolls inside its card only if the keyboard or a very
+    // short phone needs it. Driven by the cards' visibility so every render path stays in sync.
+    function syncBookingFitLayout() {
+      const book = document.getElementById("passenger-booking-card");
+      const trip = document.getElementById("passenger-tracker-card");
+      const app = document.getElementById("passenger-app-content");
+      const fit = Boolean(currentPassengerAccount && app && !app.classList.contains("hidden") && book && !book.classList.contains("hidden") && trip && trip.classList.contains("hidden"));
+      if (document.body.classList.contains("eh-book-fit") !== fit) {
+        document.body.classList.toggle("eh-book-fit", fit);
+        requestAnimationFrame(() => { try { if (bookingPreviewMap) bookingPreviewMap.invalidateSize({ pan: false }); } catch (e) {} });
+      }
+    }
+    new MutationObserver(syncBookingFitLayout).observe(document.getElementById("passenger-app-content"), { attributes: true, attributeFilter: ["class"], subtree: true });
+    ["passenger-booking-card", "passenger-tracker-card"].forEach((id) => {
+      const el = document.getElementById(id);
+      if (el) new MutationObserver(syncBookingFitLayout).observe(el, { attributes: true, attributeFilter: ["class"] });
+    });
+
     // Zero-scroll phone layout while a booking is active: header, status, route card, map, Cancel and
     // footer share one screen (100dvh); the Live Map takes whatever height is left.
     function setTripLayout(active) {
@@ -4165,7 +4231,7 @@
       if (isSugo) {
         sugoBox.classList.remove("hidden");
         sugoMsgEl.textContent = booking.sugoMessage || "Sugo errand";
-        const storeText = [booking.sugoStore, booking.sugoBranch].map((v) => String(v || "").trim()).filter(Boolean).join(" — ");
+        const storeText = String(booking.sugoStore || "").trim();
         if (storeText) {
           sugoStoreEl.textContent = `Store: ${storeText}`;
           sugoStoreEl.classList.remove("hidden");

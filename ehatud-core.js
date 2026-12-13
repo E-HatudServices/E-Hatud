@@ -288,17 +288,25 @@
   }
   var mapKit = { addSatelliteLayers: addSatelliteLayers, attachPoiOverlay: attachPoiOverlay, POI_MIN_ZOOM: POI_MIN_ZOOM };
 
-  /* Sugo "Pick up:" line: the specific branch/area the rider must go to, so duplicate branches
-     (e.g. several Jollibee stores) are never confused. Uses the branch/address the customer typed,
-     else the pickup area name with the pin coordinates as a fallback. */
+  /* Sugo "Pick up:" line: the pickup barangay/area chosen by the customer (pin text stripped).
+     The store name itself is shown separately in the Store box (sugoBoxesHTML). */
   function sugoPickupText(b) {
     b = b || {};
-    var branch = String(b.sugoBranch || "").trim();
     var area = String(b.pickupName || "").trim();
     var c = b.pickupCoords, coords = c && isFinite(Number(c.lat)) && isFinite(Number(c.lng)) ? Number(c.lat).toFixed(5) + ", " + Number(c.lng).toFixed(5) : "";
-    if (branch) return branch + (area && branch.toLowerCase().indexOf(area.toLowerCase()) < 0 ? " \u2014 " + area : "");
     if (area) return cleanPlace(area);
     return coords ? "Pinned location" : "Not specified";
+  }
+
+  /* Sugo Store + Sugo Message boxes (HTML string for list/card templates; values are escaped here). */
+  function escHtml(v) { return String(v == null ? "" : v).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
+  function sugoBoxesHTML(b, o) {
+    b = b || {}; o = o || {};
+    var store = String(b.sugoStore || "").trim(), msg = String(b.sugoMessage || b.note || "").trim();
+    var out = "";
+    if (store) out += '<div class="eh-store-box' + (o.compact ? " is-compact" : "") + '">Store: ' + escHtml(store) + "</div>";
+    if (msg || !o.compact) out += '<div class="eh-sugo-msg-box' + (o.compact ? " is-compact" : "") + '"><span class="eh-box-label">Sugo Message</span><span class="eh-box-text">' + escHtml(msg || "Errand request") + "</span></div>";
+    return out ? '<div class="eh-sugo-boxes">' + out + "</div>" : "";
   }
 
   /* Display-only: strip raw GPS text such as "(pin 8.55650, 124.52350)" or "(8.5565, 124.5235)"
@@ -502,9 +510,79 @@
     };
   })();
 
+  /* ---- Credentials (no Firebase Auth: accounts live in RTDB) ----
+     Passwords are never stored or shown in plain text. They are hashed in the browser with
+     PBKDF2-SHA256 (120k iterations, 16-byte random salt) and kept at e_hatud/credentials/{accountId},
+     which clients can read only one id at a time (no listing) and can write only to create it, or
+     to replace a temporary password (mustChange: true -> false). The admin can issue a temporary
+     password (shown once) that forces a new password at the next login. */
+  var creds = (function () {
+    var ITER = 120000, ALGO = "pbkdf2-sha256-120k";
+    function b64(buf) { var s = ""; new Uint8Array(buf).forEach(function (b) { s += String.fromCharCode(b); }); return btoa(s); }
+    function unb64(t) { return Uint8Array.from(atob(t), function (c) { return c.charCodeAt(0); }); }
+    async function hash(password, saltB64) {
+      if (!(W.crypto && crypto.subtle)) throw new Error("no_crypto");
+      var salt = saltB64 ? unb64(saltB64) : crypto.getRandomValues(new Uint8Array(16));
+      var key = await crypto.subtle.importKey("raw", new TextEncoder().encode(String(password)), "PBKDF2", false, ["deriveBits"]);
+      var bits = await crypto.subtle.deriveBits({ name: "PBKDF2", hash: "SHA-256", salt: salt, iterations: ITER }, key, 256);
+      return { passHash: b64(bits), passSalt: b64(salt), passAlgo: ALGO };
+    }
+    function sameStr(a, b) { a = String(a); b = String(b); if (a.length !== b.length) return false; var d = 0; for (var i = 0; i < a.length; i++) d |= a.charCodeAt(i) ^ b.charCodeAt(i); return d === 0; }
+    // rec: a credentials record ({passHash, passSalt}) or a legacy account ({password} plain text).
+    async function verify(password, rec) {
+      if (rec && rec.passHash && rec.passSalt) return sameStr((await hash(password, rec.passSalt)).passHash, rec.passHash);
+      if (rec && typeof rec.password === "string" && rec.password !== "") return sameStr(rec.password, String(password));
+      return false;
+    }
+    function strip(acc) {
+      if (!acc || typeof acc !== "object") return acc;
+      var out = {}; Object.keys(acc).forEach(function (k) { if (["password", "passHash", "passSalt", "passAlgo", "mustChange", "password_"].indexOf(k) < 0) out[k] = acc[k]; });
+      return out;
+    }
+    function tempPassword() {
+      var abc = "ABCDEFGHJKMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz23456789", out = "", r = crypto.getRandomValues(new Uint32Array(10));
+      for (var i = 0; i < 10; i++) out += abc[r[i] % abc.length];
+      return out;
+    }
+    // Modal asking for a new password (used when mustChange is set). Resolves with the password, or null if cancelled.
+    function promptNewPassword(o) {
+      o = o || {}; var minLen = o.minLen || 6;
+      return new Promise(function (resolve) {
+        var ov = document.createElement("div"); ov.id = "eh-newpass-modal";
+        ov.style.cssText = "position:fixed;inset:0;z-index:90;background:rgba(15,23,42,.6);display:flex;align-items:center;justify-content:center;padding:16px";
+        var card = document.createElement("form");
+        card.style.cssText = "background:#fff;border-radius:18px;max-width:380px;width:100%;padding:18px;font:500 13px/1.45 Inter,system-ui,sans-serif;color:#0f172a;box-shadow:0 20px 50px -20px rgba(2,6,23,.6)";
+        var h = document.createElement("h3"); h.textContent = o.title || "Set a new password"; h.style.cssText = "margin:0 0 4px;font:800 16px Inter,system-ui,sans-serif";
+        var p = document.createElement("p"); p.textContent = o.message || "Your password was reset by the admin. Choose a new password to continue."; p.style.cssText = "margin:0 0 12px;color:#475569";
+        function field(id, ph) { var i = document.createElement("input"); i.type = "password"; i.id = id; i.placeholder = ph; i.autocomplete = "new-password"; i.minLength = minLen; i.required = true; i.style.cssText = "width:100%;box-sizing:border-box;min-height:44px;padding:0 12px;margin-bottom:8px;border:1px solid #cbd5e1;border-radius:12px;font-size:14px"; return i; }
+        var a = field("eh-newpass-1", "New password (" + minLen + "+ characters)"), b = field("eh-newpass-2", "Repeat new password");
+        var err = document.createElement("p"); err.id = "eh-newpass-error"; err.style.cssText = "min-height:18px;margin:0 0 8px;color:#dc2626;font-weight:700;font-size:12px";
+        var row = document.createElement("div"); row.style.cssText = "display:flex;gap:8px";
+        var cancel = document.createElement("button"); cancel.type = "button"; cancel.textContent = "Cancel"; cancel.style.cssText = "flex:1;min-height:44px;border-radius:12px;border:1px solid #cbd5e1;background:#f8fafc;font-weight:700;cursor:pointer";
+        var ok = document.createElement("button"); ok.type = "submit"; ok.id = "eh-newpass-save"; ok.textContent = "Save password"; ok.style.cssText = "flex:2;min-height:44px;border-radius:12px;border:0;background:#059669;color:#fff;font-weight:800;cursor:pointer";
+        row.appendChild(cancel); row.appendChild(ok);
+        [h, p, a, b, err, row].forEach(function (e) { card.appendChild(e); });
+        ov.appendChild(card); document.body.appendChild(ov);
+        setTimeout(function () { try { a.focus(); } catch (e) {} }, 50);
+        function done(v) { ov.remove(); resolve(v); }
+        cancel.onclick = function () { done(null); };
+        card.onsubmit = function (ev) {
+          ev.preventDefault();
+          var v = a.value;
+          if (v.length < minLen) { err.textContent = "Use at least " + minLen + " characters."; return; }
+          if (/^(.)\1+$/.test(v) || ["123456", "1234567", "12345678", "654321", "password", "qwerty", "1234", "0000"].indexOf(v.toLowerCase()) >= 0) { err.textContent = "Too easy to guess. Choose another."; return; }
+          if (v !== b.value) { err.textContent = "Passwords do not match."; return; }
+          if (o.reject && o.reject(v)) { err.textContent = "Choose a password different from the temporary one."; return; }
+          done(v);
+        };
+      });
+    }
+    return { hash: hash, verify: verify, strip: strip, tempPassword: tempPassword, promptNewPassword: promptNewPassword, ALGO: ALGO };
+  })();
+
   /* Safe mode: open any page with ?safe=1 to disable voice/updater/SW and wipe E-Hatud caches (for troubleshooting). */
   if (/[?&]safe=1/.test(location.search)) {
-    W.EHatud = { now: now, trustedNow: now, setServerOffset: setServerOffset, meter: meter, gps: gps, map: mapKit, sugoPickupText: sugoPickupText, cleanPlace: cleanPlace, chat: chat,
+    W.EHatud = { now: now, trustedNow: now, setServerOffset: setServerOffset, meter: meter, gps: gps, map: mapKit, sugoPickupText: sugoPickupText, cleanPlace: cleanPlace, sugoBoxesHTML: sugoBoxesHTML, chat: chat, creds: creds,
       voice: { muted: true, say: function () {}, meterEvent: function () { return false; }, setMuted: function () { return true; }, toggle: function () { return true; } }, updater: { init: function () {}, onRemote: function () {} } };
     if ("serviceWorker" in navigator) navigator.serviceWorker.getRegistrations().then(function (rs) { rs.forEach(function (r) { r.unregister(); }); });
     if (W.caches) caches.keys().then(function (ks) { ks.forEach(function (k) { caches.delete(k); }); });
@@ -614,7 +692,7 @@
   }
 
   W.EHatud = {
-    now: now, trustedNow: now, setServerOffset: setServerOffset, voice: voice, meter: meter, gps: gps, map: mapKit, sugoPickupText: sugoPickupText, cleanPlace: cleanPlace, chat: chat,
+    now: now, trustedNow: now, setServerOffset: setServerOffset, voice: voice, meter: meter, gps: gps, map: mapKit, sugoPickupText: sugoPickupText, cleanPlace: cleanPlace, sugoBoxesHTML: sugoBoxesHTML, chat: chat, creds: creds,
     updater: { init: function (o) { if (o && o.hasActiveTrip) hasActiveTrip = o.hasActiveTrip; buildUI(); }, onRemote: onRemote }
   };
 
@@ -625,4 +703,21 @@
       document.addEventListener("visibilitychange", function () { if (!document.hidden) reg.update().catch(function () {}); });
     }).catch(function () {});
   });
+})();
+
+// Startup splash: hide shortly after the page has loaded (min ~450 ms so it does not flash).
+(function () {
+  "use strict";
+  var started = Date.now();
+  function hide() {
+    var el = document.getElementById("eh-splash");
+    if (!el || el.classList.contains("is-done")) return;
+    setTimeout(function () {
+      el.classList.add("is-done");
+      setTimeout(function () { if (el.parentNode) el.parentNode.removeChild(el); }, 450);
+    }, Math.max(0, 450 - (Date.now() - started)));
+  }
+  if (document.readyState === "complete") hide();
+  else window.addEventListener("load", hide, { once: true });
+  setTimeout(hide, 2500);
 })();

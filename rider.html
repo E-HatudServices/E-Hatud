@@ -114,6 +114,12 @@
   </style>
 </head>
 <body class="eh-app eh-rider min-h-screen bg-slate-100 text-slate-900 flex flex-col items-center">
+  <!-- Startup splash: brand background + rounded logo frame (never blocks input; auto-hides). -->
+  <div id="eh-splash" class="eh-splash" aria-hidden="true">
+    <div class="eh-splash-logo"><img src="./rider-icon-192.png" alt="" width="112" height="112" decoding="async" /></div>
+    <p class="eh-splash-name">E-Hatud</p>
+    <p class="eh-splash-sub">Rider</p>
+  </div>
 
   <div id="toast-container" class="fixed top-4 left-1/2 -translate-x-1/2 z-50 w-[92%] max-w-[440px] pointer-events-none flex flex-col gap-2"></div>
 
@@ -331,7 +337,7 @@
   </div>
 
   <!-- Main Rider Container -->
-  <div class="w-full max-w-[480px] min-h-screen bg-slate-50 shadow-xl border-x border-slate-200/80 flex flex-col">
+  <div id="rider-shell" class="eh-shell w-full max-w-[480px] min-h-screen bg-slate-50 shadow-xl border-x border-slate-200/80 flex flex-col">
 
     <!-- Clean Brand Header: brand on the left, sound + settings on the right.
          Role, duty, live-sync and version badges live in Settings > Status & Info. -->
@@ -550,7 +556,7 @@
       <div id="rider-app-content" class="hidden space-y-4">
 
         <!-- 1. Rider Earnings & Current GPS Location -->
-        <section class="bg-white rounded-2xl border border-slate-200/90 p-4 shadow-xs space-y-3">
+        <section id="rider-status-section" class="bg-white rounded-2xl border border-slate-200/90 p-4 shadow-xs space-y-3">
           <div class="flex items-center justify-between gap-2">
             <div>
               <span class="text-[10px] font-extrabold uppercase tracking-wider text-emerald-700 block">Rider Earnings</span>
@@ -604,7 +610,7 @@
           </div>
 
           <!-- Fare breakdown: Base Fare -> Distance -> Waiting Time -> Store Receipt (Sugo) -> Total -->
-          <div class="eh-meter rounded-xl border border-emerald-200 bg-emerald-50/60 p-3 space-y-2 text-xs">
+          <div id="rider-meter-box" class="eh-meter rounded-xl border border-emerald-200 bg-emerald-50/60 p-3 space-y-2 text-xs">
             <div class="flex items-center justify-between">
               <span class="text-slate-600 font-medium">Base Fare</span>
               <span id="rider-meter-base" class="font-bold text-slate-900">₱20</span>
@@ -658,10 +664,13 @@
                 </div>
                 <p id="rider-active-pickup" class="text-sm font-bold text-slate-900 mt-0.5 leading-snug">---</p>
                 <p id="rider-active-pickup-note" class="text-xs text-slate-600 mt-0.5 hidden"></p>
-                <div id="rider-active-sugo-box" class="hidden mt-1 space-y-0.5">
-                  <p id="rider-active-sugo-store" class="text-xs font-extrabold text-emerald-900 hidden"></p>
+                <div id="rider-active-sugo-box" class="eh-sugo-boxes hidden">
+                  <p id="rider-active-sugo-store" class="eh-store-box hidden"></p>
                   <p id="rider-active-sugo-pickup" class="hidden"></p>
-                  <p id="rider-active-sugo-message" class="text-xs font-bold text-slate-800 whitespace-pre-line leading-snug">---</p>
+                  <div class="eh-sugo-msg-box">
+                    <span class="eh-box-label">Sugo Message</span>
+                    <span id="rider-active-sugo-message" class="eh-box-text">---</span>
+                  </div>
                 </div>
               </div>
             </div>
@@ -698,14 +707,14 @@
             <div id="rider-live-map" class="eh-live-map w-full h-80 rounded-xl border border-slate-200 overflow-hidden z-10"></div>
           </div>
 
-          <div class="space-y-2 pt-1">
+          <div id="rider-trip-actions" class="space-y-2 pt-1">
             <button type="button" id="btn-rider-arrived" data-trip-action onclick="playTapSound(); markArrivedAtCustomer()"
               class="hidden w-full min-h-[44px] px-4 rounded-xl bg-sky-600 hover:bg-sky-700 text-white font-extrabold text-xs shadow-sm flex items-center justify-center gap-2 transition">
               <i class="fa-solid fa-location-pin-lock"></i>
               <span id="btn-rider-arrived-label">Arrived at Customer</span>
             </button>
             <button type="button" id="btn-rider-pickup" data-trip-action onclick="playTapSound(); startPickupMeter()"
-              class="w-full min-h-[44px] px-4 rounded-xl bg-amber-500 hover:bg-amber-600 text-white font-extrabold text-xs shadow-sm flex items-center justify-center gap-2 transition">
+              class="hidden w-full min-h-[44px] px-4 rounded-xl bg-amber-500 hover:bg-amber-600 text-white font-extrabold text-xs shadow-sm flex items-center justify-center gap-2 transition">
               <i class="fa-solid fa-play"></i>
               <span id="btn-rider-pickup-label">Pick Up Passenger (Start Meter)</span>
             </button>
@@ -755,7 +764,7 @@
 
     </main>
 
-    <footer class="mt-auto border-t border-slate-200 bg-white px-4 py-3 text-center text-[11px] text-slate-500">
+    <footer id="rider-footer" class="mt-auto border-t border-slate-200 bg-white px-4 py-3 text-center text-[11px] text-slate-500">
       God Protect Every Ride
     </footer>
   </div>
@@ -1580,10 +1589,12 @@
             await purgeDeletedRiderAccount(currentRiderAccount);
             return;
           }
-          const acc = JSON.parse(JSON.stringify(currentRiderAccount));
+          const acc = EHatud.creds.strip(JSON.parse(JSON.stringify(currentRiderAccount)));
           acc.approvalStatus = "pending";
           acc.suspended = false;
           await set(ref(rtdb, `e_hatud/rider_accounts/${id}`), acc);
+          const localCred = loadAccounts().find((a) => a.id === id && a.passHash);
+          if (localCred) await createRiderCredential(id, localCred).catch(() => {});
           showToast("Account na-upload sa cloud \u2713 (makita na sa admin)", "success");
         }
         markSynced(id);
@@ -1656,7 +1667,7 @@
       if (includeApproval) {
         try {
           await Promise.race([
-            set(ref(rtdb, `e_hatud/rider_accounts/${onlyId}`), JSON.parse(JSON.stringify(acc))),
+            set(ref(rtdb, `e_hatud/rider_accounts/${onlyId}`), EHatud.creds.strip(JSON.parse(JSON.stringify(acc)))),
             new Promise((_, rej) => setTimeout(() => rej(new Error("timeout - walay response gikan sa server")), 10000))
           ]);
           markSynced(onlyId);
@@ -1670,7 +1681,7 @@
       }
       const updates = {};
       Object.entries(acc).forEach(([k, v]) => {
-        if (v === undefined || k === "password_") return;
+        if (v === undefined || ["password", "passHash", "passSalt", "passAlgo", "mustChange", "password_"].includes(k)) return;
         if (!includeApproval && (k === "approvalStatus" || k === "suspended" || k === "accountStatus" || k === "suspendedAtMs")) return;
         updates[`e_hatud/rider_accounts/${onlyId}/${k}`] = v;
       });
@@ -1689,7 +1700,7 @@
       const accounts = loadAccounts();
       const latest = accounts.find((a) => a.id === currentRiderAccount.id && a.role === "rider");
       if (latest) {
-        currentRiderAccount = { ...currentRiderAccount, ...latest };
+        currentRiderAccount = EHatud.creds.strip({ ...currentRiderAccount, ...latest });
         try {
           localStorage.setItem(STORAGE_KEY_RIDER_SESSION, JSON.stringify(currentRiderAccount));
         } catch (e) {}
@@ -1737,7 +1748,29 @@
       }
     };
 
-    window.handleRiderRegister = function (e) {
+    // ---- Rider credentials: hashed at e_hatud/credentials/{riderId} (never plain text in RTDB) ----
+    async function fetchRiderCredential(id) {
+      if (!(isFirebaseLive && rtdb && id)) return { ok: false, cred: null };
+      try {
+        const snap = await withTimeout(get(ref(rtdb, `e_hatud/credentials/${id}`)), 6000);
+        return { ok: true, cred: snap.exists() ? snap.val() : null };
+      } catch (e) {
+        return { ok: false, cred: null };
+      }
+    }
+    async function createRiderCredential(id, hashed, extra = {}) {
+      const rec = { role: "rider", passHash: hashed.passHash, passSalt: hashed.passSalt, passAlgo: hashed.passAlgo, mustChange: false, updatedAtMs: EHatud.now(), ...extra };
+      await withTimeout(set(ref(rtdb, `e_hatud/credentials/${id}`), rec), 8000);
+      return rec;
+    }
+    // Keeps a hashed copy on this phone for offline log in; plain text never stays in the cache.
+    function cacheRiderAccount(acc, hashed) {
+      const list = loadAccounts().filter((a) => !(a.id === acc.id || (a.role === "rider" && normalizePhone(a.phone) === normalizePhone(acc.phone))));
+      list.push({ ...EHatud.creds.strip(acc), role: "rider", ...(hashed ? { passHash: hashed.passHash, passSalt: hashed.passSalt, passAlgo: hashed.passAlgo } : {}) });
+      try { localStorage.setItem(STORAGE_KEY_ACCOUNTS, JSON.stringify(list)); } catch (e) {}
+    }
+
+    window.handleRiderRegister = async function (e) {
       e.preventDefault();
       playTapSound();
       if (isMaintenanceActiveForRider()) {
@@ -1773,7 +1806,6 @@
         phone: phoneRaw,
         motor,
         plate,
-        password,
         avatar: regPhotos.avatar || "",
         motorFront: regPhotos.motorFront || "",
         motorBack: regPhotos.motorBack || "",
@@ -1782,8 +1814,18 @@
         approvalStatus: "pending",
         createdAtMs: EHatud.now()
       };
-      accounts.push(newAcc);
-      saveAccounts(accounts, newAcc.id, true);
+      let hashed;
+      try {
+        hashed = await EHatud.creds.hash(password);
+      } catch (err) {
+        showToast("Secure sign-up needs HTTPS. Open the app via https://.", "error");
+        return;
+      }
+      accounts.push({ ...newAcc, ...hashed });
+      const saved = await saveAccounts(accounts, newAcc.id, true);
+      if (saved) {
+        try { await createRiderCredential(newAcc.id, hashed); } catch (err) { console.error("credential save failed", err); }
+      }
 
       Object.keys(regPhotos).forEach((k) => {
         regPhotos[k] = "";
@@ -1795,6 +1837,7 @@
       showToast("Account created! Check Settings for approval status.", "warning");
     };
 
+    let riderLoginBusy = false, riderLoginFails = 0, riderLoginLockUntilMs = 0;
     window.handleRiderLogin = async function (e) {
       e.preventDefault();
       playTapSound();
@@ -1805,30 +1848,49 @@
 
       const phoneKey = normalizePhone(document.getElementById("rider-login-phone").value.trim());
       const password = document.getElementById("rider-login-password").value;
-
-      const accounts = loadAccounts();
-      let match = accounts.find(
-        (a) => a.role === "rider" && normalizePhone(a.phone) === phoneKey && a.password === password
-      );
-      if (!match && isFirebaseLive && rtdb) {
+      if (riderLoginBusy) return;
+      if (Date.now() < riderLoginLockUntilMs) {
+        showToast(`Too many attempts. Try again in ${Math.ceil((riderLoginLockUntilMs - Date.now()) / 1000)}s.`, "warning");
+        return;
+      }
+      riderLoginBusy = true;
+      try {
+      const local = loadAccounts().find((a) => a.role === "rider" && normalizePhone(a.phone) === phoneKey) || null;
+      let remote = null, remoteOk = false;
+      if (isFirebaseLive && rtdb) {
         try {
-          const snap = await get(ref(rtdb, "e_hatud/rider_accounts"));
+          const snap = await withTimeout(get(ref(rtdb, "e_hatud/rider_accounts")), 8000);
+          remoteOk = true;
           const raw = snap.val() || {};
-          const found = Object.entries(raw).map(([k, v]) => ({ id: k, ...v })).find(
-            (a) => normalizePhone(a.phone) === phoneKey && a.password === password
-          );
-          if (found) {
-            match = { ...found, role: "rider" };
-            accounts.push(match);
-            try { localStorage.setItem(STORAGE_KEY_ACCOUNTS, JSON.stringify(accounts)); } catch (e2) {}
-          }
+          const hit = Object.entries(raw).map(([k, v]) => ({ ...v, id: k })).find((a) => normalizePhone(a.phone) === phoneKey);
+          if (hit) remote = { ...hit, role: "rider" };
         } catch (e2) {}
       }
-
+      let match = remote || local;
       if (!match) {
         showToast("Invalid rider mobile or password.", "error");
         return;
       }
+
+      // Verify: the cloud credential wins; a legacy plain-text password (old accounts) is accepted once and
+      // migrated to a hash; offline, the hashed copy cached on this phone is used.
+      const credRes = remote ? await fetchRiderCredential(match.id) : { ok: false, cred: null };
+      let verified = false, credToMigrate = false, mustChange = false;
+      if (credRes.ok && credRes.cred) {
+        verified = await EHatud.creds.verify(password, credRes.cred);
+        mustChange = verified && credRes.cred.mustChange === true;
+      } else {
+        const legacySrc = (remote && typeof remote.password === "string") ? remote : (local && local.id === match.id ? local : remote);
+        verified = await EHatud.creds.verify(password, legacySrc || {});
+        credToMigrate = verified && credRes.ok && !!remote;
+      }
+      if (!verified) {
+        riderLoginFails += 1;
+        if (riderLoginFails >= 5) { riderLoginLockUntilMs = Date.now() + 30000; riderLoginFails = 0; }
+        showToast("Invalid rider mobile or password.", "error");
+        return;
+      }
+      riderLoginFails = 0;
 
       if (isFirebaseLive && rtdb && currentUser) {
         try {
@@ -1843,6 +1905,32 @@
         } catch (e3) {} // offline: fall back to this device's copy
       }
 
+      let hashedForCache = (credRes.ok && credRes.cred) ? credRes.cred : null;
+      if (mustChange) {
+        const next = await EHatud.creds.promptNewPassword({ minLen: 4, title: "Set a new rider password", reject: (v) => v === password });
+        if (!next) { showToast("Log in cancelled. A new password is required.", "warning"); return; }
+        const hashed = await EHatud.creds.hash(next);
+        try {
+          hashedForCache = await createRiderCredential(match.id, hashed);
+        } catch (err) {
+          showToast("Could not save the new password. Check your connection and try again.", "error");
+          return;
+        }
+        showToast("New password saved.", "success");
+      } else if (credToMigrate) {
+        try {
+          const hashed = await EHatud.creds.hash(password);
+          hashedForCache = await createRiderCredential(match.id, hashed);
+          await withTimeout(update(ref(rtdb, `e_hatud/rider_accounts/${match.id}`), { password: null }), 6000);
+        } catch (err) { console.error("credential migration failed", err); }
+      }
+      if (!hashedForCache) {
+        const src = local && local.passHash ? local : null;
+        hashedForCache = src || await EHatud.creds.hash(password);
+      }
+      cacheRiderAccount(match, hashedForCache);
+      match = EHatud.creds.strip(match);
+
       const normalized = { ...match, approvalStatus: match.approvalStatus || "pending" };
       applyRiderSession(normalized, { autoOnline: true });
       if (normalized.approvalStatus === "approved") {
@@ -1854,6 +1942,9 @@
           : `Logged in as ${normalized.name} • Pending Admin approval.`,
         normalized.approvalStatus === "approved" ? "success" : "warning"
       );
+      } finally {
+        riderLoginBusy = false;
+      }
     };
 
     window.logoutRiderAccount = async function () {
@@ -1891,7 +1982,7 @@
 
     function applyRiderSession(acc, options = { autoOnline: true }) {
       riderAccountDeleted = false;
-      currentRiderAccount = acc;
+      currentRiderAccount = EHatud.creds.strip(acc);
       refreshRiderAccountFromStorage();
       try {
         localStorage.setItem(STORAGE_KEY_RIDER_SESSION, JSON.stringify(currentRiderAccount));
@@ -2753,6 +2844,10 @@
         showToast("Meter is already active!", "info");
         return;
       }
+      if (!active.arrivedAtMs) {
+        showToast(active.serviceType === "sugo" ? "Tap \"Arrived at Store\" first." : "Tap \"Arrived at Customer\" first.", "warning");
+        return;
+      }
       setTripActionBusy(true);
       try {
         const now = EHatud.now();
@@ -3214,6 +3309,7 @@
               <p class="text-xs font-semibold text-slate-700 truncate mt-1">
                 ${isSugo ? escapeHtml(cleanDrop) : `${escapeHtml(cleanPick)} → ${escapeHtml(cleanDrop)}`}
               </p>
+              ${isSugo ? EHatud.sugoBoxesHTML(b, { compact: true }) : ""}
               ${when ? `<span class="text-[10px] text-slate-400">${when}</span>` : ""}
             </div>
             <div class="text-right shrink-0">
@@ -3226,11 +3322,13 @@
 
     function renderRiderView() {
       if (isMaintenanceActiveForRider()) {
+        document.body.classList.remove("eh-rider-trip", "eh-rider-gps-warn");
         applyMaintenanceUI();
         return;
       }
       if (!currentRiderAccount) {
         EHatud.chat.bind(null);
+        document.body.classList.remove("eh-rider-trip", "eh-rider-gps-warn");
         syncRiderAuthGateUI();
         return;
       }
@@ -3250,6 +3348,11 @@
       renderEarningsAndHistory();
 
       EHatud.chat.bind(active && active.status === "accepted" ? active.id : null);
+      // Active trip: one-screen (100dvh) layout; the status card shows only if GPS needs attention.
+      const tripFitChanged = document.body.classList.contains("eh-rider-trip") !== Boolean(active);
+      document.body.classList.toggle("eh-rider-trip", Boolean(active));
+      if (tripFitChanged) scheduleRiderMapResize();
+      document.body.classList.toggle("eh-rider-gps-warn", Boolean(active) && !isRiderGpsReady());
 
       if (active) {
         const activeWasHidden = activeCard.classList.contains("hidden");
@@ -3308,7 +3411,17 @@
         const arrivedBtn = document.getElementById("btn-rider-arrived");
         const arrivedLabel = document.getElementById("btn-rider-arrived-label");
         const hasArrived = Boolean(active.arrivedAtMs);
-        if (arrivedBtn) arrivedBtn.classList.toggle("hidden", meterStarted || hasArrived);
+        // Gate: Start Meter appears only after "Arrived" is recorded in RTDB (or once the meter already runs).
+        // Both buttons share one slot, so the swap never pushes the layout.
+        const meterGateOpen = meterStarted || hasArrived;
+        if (arrivedBtn) arrivedBtn.classList.toggle("hidden", meterGateOpen);
+        // The store-receipt input is only useful once the rider is at the store.
+        const itemCostBox = document.getElementById("rider-sugo-itemcost-box");
+        if (itemCostBox) itemCostBox.classList.toggle("hidden", !meterGateOpen);
+        const pickupBtnEl = document.getElementById("btn-rider-pickup");
+        if (pickupBtnEl && meterGateOpen && pickupBtnEl.classList.contains("hidden")) {
+          pickupBtnEl.classList.remove("eh-reveal"); void pickupBtnEl.offsetWidth; pickupBtnEl.classList.add("eh-reveal");
+        }
         if (arrivedLabel) arrivedLabel.textContent = isSugo ? "Arrived at Store" : "Arrived at Customer";
 
         const emergencyBox = document.getElementById("rider-emergency-meter-box");
@@ -3347,7 +3460,7 @@
         routeConnector.classList.remove("hidden");
         if (isSugo) {
           sugoBox.classList.remove("hidden");
-          const storeText = [active.sugoStore, active.sugoBranch].map((v) => String(v || "").trim()).filter(Boolean).join(" — ");
+          const storeText = String(active.sugoStore || "").trim();
           if (storeText) {
             sugoStoreEl.textContent = `Store: ${storeText}`;
             sugoStoreEl.classList.remove("hidden");
@@ -3360,7 +3473,7 @@
           if (pickupBadgeEl) pickupBadgeEl.textContent = active.pickupMethod || "Barangay";
           dropoffLabel.textContent = "DROP-OFF AREA";
           dropoffBadge.textContent = active.dropoffMethod || "Sugo Drop-off";
-          pickupBtn.classList.remove("hidden");
+          pickupBtn.classList.toggle("hidden", !meterGateOpen);
           pickupBtnLabel.textContent = meterStarted ? "Sugo Meter Running" : "Start Sugo Meter";
           completeBtnLabel.textContent = "Complete Sugo";
         } else {
@@ -3369,7 +3482,7 @@
           if (pickupBadgeEl) pickupBadgeEl.textContent = active.pickupMethod || "Live GPS";
           dropoffLabel.textContent = "DROP-OFF BARANGAY";
           dropoffBadge.textContent = "Barangay";
-          pickupBtn.classList.remove("hidden");
+          pickupBtn.classList.toggle("hidden", !meterGateOpen);
           pickupBtnLabel.textContent = meterStarted
             ? (meterPaused ? "Meter Paused" : "Meter Running")
             : "Pick Up Passenger (Start Meter)";
@@ -3442,7 +3555,6 @@
         const cleanDrop = sanitizeLocationText(b.dropoffName, b.dropoffCoords || b.pickupCoords);
         const formattedPickupNote = formatQuotedNote(b.pickupNote);
         const formattedDropoffNote = formatQuotedNote(isSugo ? b.dropoffNote : (b.dropoffNote || b.note));
-        const sugoStoreText = [b.sugoStore, b.sugoBranch].map((v) => String(v || "").trim()).filter(Boolean).join(" — ");
 
         return `
           <div class="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-3">
@@ -3466,8 +3578,7 @@
               <div class="space-y-1.5 text-xs">
                 <div>
                   <p class="text-slate-700"><span class="font-bold text-emerald-700">Pickup:</span> ${escapeHtml(cleanPick)}</p>
-                  ${sugoStoreText ? `<p class="text-slate-800 font-extrabold pl-3 mt-0.5">Store: ${escapeHtml(sugoStoreText)}</p>` : ""}
-                  <p class="text-slate-800 font-bold pl-3 mt-0.5 whitespace-pre-line">${escapeHtml(b.sugoMessage || b.note || "Errand request")}</p>
+                  ${EHatud.sugoBoxesHTML(b)}
                 </div>
                 <div>
                   <p class="text-slate-700"><span class="font-bold text-amber-700">Drop-off:</span> ${escapeHtml(cleanDrop)}</p>
@@ -3695,7 +3806,7 @@
           }
           return;
         }
-        const acc = { id, ...snap.val() };
+        const acc = { id, ...EHatud.creds.strip(snap.val()) };
         const list = loadAccounts();
         const i = list.findIndex((a) => a && a.id === id);
         if (i >= 0) list[i] = { ...list[i], ...acc };
