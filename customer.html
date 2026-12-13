@@ -363,22 +363,18 @@
             class="w-full pl-10 pr-4 py-2.5 rounded-xl bg-white border border-slate-200 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 text-sm text-slate-900 outline-none" />
         </div>
 
-        <div class="flex gap-1.5 overflow-x-auto pb-0.5">
-          <button type="button" onclick="playTapSound(); setModalCityFilter('ALL')" data-city="ALL" id="city-pill-all"
-            class="city-filter-pill px-3 py-1.5 rounded-full text-xs font-bold bg-emerald-600 text-white shrink-0 transition">
-            All
-          </button>
+        <div id="city-filter-pills" class="flex gap-1.5 overflow-x-auto pb-0.5">
           <button type="button" onclick="playTapSound(); setModalCityFilter('Alubijid')" data-city="Alubijid"
             class="city-filter-pill px-3 py-1.5 rounded-full text-xs font-semibold bg-white border border-slate-200 text-slate-600 hover:bg-slate-100 shrink-0 transition">
             Alubijid
           </button>
+          <button type="button" onclick="playTapSound(); setModalCityFilter('El Salvador City')" data-city="El Salvador City"
+            class="city-filter-pill px-3 py-1.5 rounded-full text-xs font-semibold bg-white border border-slate-200 text-slate-600 hover:bg-slate-100 shrink-0 transition">
+            El Salvador City
+          </button>
           <button type="button" onclick="playTapSound(); setModalCityFilter('Laguindingan')" data-city="Laguindingan"
             class="city-filter-pill px-3 py-1.5 rounded-full text-xs font-semibold bg-white border border-slate-200 text-slate-600 hover:bg-slate-100 shrink-0 transition">
             Laguindingan
-          </button>
-          <button type="button" onclick="playTapSound(); setModalCityFilter('El Salvador City')" data-city="El Salvador City"
-            class="city-filter-pill px-3 py-1.5 rounded-full text-xs font-semibold bg-white border border-slate-200 text-slate-600 hover:bg-slate-100 shrink-0 transition">
-            El Salvador
           </button>
           <button type="button" onclick="playTapSound(); setModalCityFilter('Opol')" data-city="Opol"
             class="city-filter-pill px-3 py-1.5 rounded-full text-xs font-semibold bg-white border border-slate-200 text-slate-600 hover:bg-slate-100 shrink-0 transition">
@@ -455,7 +451,7 @@
   </div>
 
   <!-- Main Customer Container -->
-  <div class="w-full max-w-[480px] min-h-screen bg-slate-50 shadow-xl border-x border-slate-200/80 flex flex-col">
+  <div id="customer-shell" class="eh-shell w-full max-w-[480px] min-h-screen bg-slate-50 shadow-xl border-x border-slate-200/80 flex flex-col">
 
     <!-- Clean Brand Header: brand on the left, sound + settings on the right.
          Role, suspension, live-sync, online-rider and version badges live in Settings > Status & Info. -->
@@ -798,6 +794,12 @@
                 <p id="tracker-booking-code" class="hidden"></p>
               </div>
             </div>
+            <button type="button" id="btn-customer-open-chat" onclick="playTapSound(); openTripChat()" title="Message Rider"
+              class="eh-chat-pill hidden relative min-h-[34px] px-3 rounded-full bg-white hover:bg-emerald-50 border border-emerald-300 text-emerald-800 text-xs font-extrabold items-center gap-1.5 shadow-xs transition shrink-0">
+              <i class="fa-solid fa-comment-dots"></i>
+              <span>Message</span>
+              <span id="customer-chat-unread" class="eh-unread-badge hidden">0</span>
+            </button>
           </div>
 
           <div id="tracker-meter-box" class="eh-meter hidden rounded-xl border border-emerald-200 bg-emerald-50/60 p-3 space-y-2 text-xs">
@@ -838,34 +840,53 @@
               <span class="text-slate-600 font-medium">Waiting Time</span>
               <span id="meter-waiting-info" class="font-bold text-slate-900">00:00 • ₱0</span>
             </div>
+            <div id="meter-itemcost-row" class="hidden flex items-center justify-between">
+              <span class="text-slate-600 font-medium">Store Receipt</span>
+              <span id="meter-itemcost" class="font-bold text-slate-900">₱0</span>
+            </div>
             <div class="border-t border-emerald-200/80 pt-2 flex items-center justify-between">
               <span id="meter-total-label" class="font-extrabold text-slate-800">Total</span>
               <span id="meter-total-fare" class="text-sm font-extrabold text-emerald-700">₱20</span>
             </div>
-            <div id="meter-itemcost-row" class="hidden flex items-center justify-between">
-              <span class="text-slate-600 font-medium">Sugo Items (store receipt)</span>
-              <span id="meter-itemcost" class="font-bold text-slate-900">₱0</span>
-            </div>
-            <div id="meter-totaldue-row" class="hidden flex items-center justify-between rounded-lg bg-white/80 border border-emerald-200 px-2.5 py-1.5">
-              <span class="font-extrabold text-slate-800">Total to Pay (Fare + Items)</span>
-              <span id="meter-totaldue" class="font-extrabold text-slate-900">₱0</span>
+            <!-- Kept for compatibility; Total above already includes the store receipt. -->
+            <div id="meter-totaldue-row" class="hidden">
+              <span id="meter-totaldue" class="hidden">₱0</span>
             </div>
           </div>
 
-          <div id="tracker-sugo-box" class="hidden rounded-xl border border-emerald-200 bg-emerald-50/70 p-3.5 space-y-1.5">
-            <div class="flex items-center justify-between gap-2">
-              <span class="text-[10px] font-extrabold uppercase tracking-wider text-emerald-800 flex items-center gap-1">
-                <i class="fa-solid fa-bag-shopping"></i>
-                <span>Sugo Details</span>
-              </span>
-              <span class="text-[10px] font-extrabold uppercase px-2 py-0.5 rounded bg-emerald-600 text-white">SUGO</span>
+          <div id="tracker-route-card" class="eh-route-card bg-slate-50 rounded-xl p-3 space-y-2 border border-slate-200/70">
+            <div id="tracker-pickup-row" class="flex items-start gap-2.5">
+              <i class="fa-solid fa-circle-dot text-emerald-600 text-xs mt-1"></i>
+              <div class="flex-1 min-w-0">
+                <div class="flex items-center gap-1.5 flex-wrap">
+                  <span id="tracker-pickup-label" class="text-[10px] font-bold uppercase text-slate-400">Pickup Area</span>
+                  <span id="tracker-pickup-method" class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800">Live GPS</span>
+                </div>
+                <p id="tracker-pickup" class="text-sm font-bold text-slate-900 mt-0.5 leading-snug">---</p>
+                <p id="tracker-pickup-note" class="text-xs text-slate-600 mt-0.5 hidden"></p>
+                <!-- Sugo details live inside the route card: Pickup -> Store -> Items -> Drop-off -->
+                <div id="tracker-sugo-box" class="hidden mt-1 space-y-0.5">
+                  <p id="tracker-sugo-store" class="text-xs font-extrabold text-emerald-900 hidden"></p>
+                  <p id="tracker-sugo-pickup" class="hidden"></p>
+                  <p id="tracker-sugo-message" class="text-xs font-bold text-slate-800 whitespace-pre-line leading-snug">---</p>
+                </div>
+              </div>
             </div>
-            <p id="tracker-sugo-store" class="text-xs font-extrabold text-emerald-900 hidden"></p>
-            <p id="tracker-sugo-pickup" class="text-xs text-slate-800 hidden"></p>
-            <p id="tracker-sugo-message" class="text-xs font-bold text-slate-900 whitespace-pre-line leading-relaxed">---</p>
+            <div id="tracker-route-divider" class="border-l-2 border-dashed border-slate-300 h-2 ml-1.5"></div>
+            <div class="flex items-start gap-2.5">
+              <i class="fa-solid fa-location-dot text-amber-600 text-xs mt-1"></i>
+              <div class="flex-1 min-w-0">
+                <div class="flex items-center gap-1.5 flex-wrap">
+                  <span id="tracker-dropoff-label" class="text-[10px] font-bold uppercase text-slate-400">Drop-off Barangay</span>
+                  <span id="tracker-dropoff-method" class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-100 text-amber-800">Barangay</span>
+                </div>
+                <p id="tracker-dropoff" class="text-sm font-bold text-slate-900 mt-0.5 leading-snug">---</p>
+                <p id="tracker-dropoff-note" class="text-xs text-slate-600 mt-0.5 hidden"></p>
+              </div>
+            </div>
           </div>
 
-          <div class="space-y-1.5">
+          <div id="tracker-map-wrap" class="eh-map-wrap space-y-1.5">
             <div class="flex items-center justify-between text-[11px] gap-2">
               <span class="font-bold text-slate-700 flex items-center gap-1.5">
                 <i class="fa-solid fa-route text-emerald-600"></i>
@@ -879,33 +900,7 @@
                 </button>
               </span>
             </div>
-            <div id="passenger-live-map" class="w-full h-80 rounded-xl border border-slate-200 overflow-hidden z-10"></div>
-          </div>
-
-          <div class="bg-slate-50 rounded-xl p-3.5 space-y-2.5 border border-slate-200/70">
-            <div id="tracker-pickup-row" class="flex items-start gap-2.5">
-              <i class="fa-solid fa-circle-dot text-emerald-600 text-xs mt-1"></i>
-              <div class="flex-1">
-                <div class="flex items-center gap-1.5 flex-wrap">
-                  <span id="tracker-pickup-label" class="text-[10px] font-bold uppercase text-slate-400">Pickup Area</span>
-                  <span id="tracker-pickup-method" class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800">Live GPS</span>
-                </div>
-                <p id="tracker-pickup" class="text-sm font-bold text-slate-900 mt-0.5">---</p>
-                <p id="tracker-pickup-note" class="text-xs text-slate-600 mt-0.5 hidden"></p>
-              </div>
-            </div>
-            <div id="tracker-route-divider" class="border-l-2 border-dashed border-slate-300 h-2.5 ml-1.5"></div>
-            <div class="flex items-start gap-2.5">
-              <i class="fa-solid fa-location-dot text-amber-600 text-xs mt-1"></i>
-              <div class="flex-1">
-                <div class="flex items-center gap-1.5 flex-wrap">
-                  <span id="tracker-dropoff-label" class="text-[10px] font-bold uppercase text-slate-400">Drop-off Barangay</span>
-                  <span id="tracker-dropoff-method" class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-100 text-amber-800">Barangay</span>
-                </div>
-                <p id="tracker-dropoff" class="text-sm font-bold text-slate-900 mt-0.5">---</p>
-                <p id="tracker-dropoff-note" class="text-xs text-slate-600 mt-0.5 hidden"></p>
-              </div>
-            </div>
+            <div id="passenger-live-map" class="eh-live-map w-full h-80 rounded-xl border border-slate-200 overflow-hidden z-10"></div>
           </div>
 
           <div class="flex items-center justify-between gap-2 pt-1">
@@ -1084,13 +1079,16 @@
 
     </main>
 
+    <footer id="customer-footer" class="eh-footer mt-auto border-t border-slate-200 bg-white px-4 py-3 text-center text-[11px] text-slate-500">
+      God Protect Every Ride
+    </footer>
   </div>
 
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
     import { getAnalytics } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-analytics.js";
     import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
-    import { getDatabase, ref, set, update, get, onValue, runTransaction, query, orderByChild, equalTo, limitToLast } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-database.js";
+    import { getDatabase, ref, set, update, get, push, onValue, runTransaction, query, orderByChild, equalTo, limitToLast } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-database.js";
 
     const firebaseConfig = {
       apiKey: "AIzaSyBNg991PhH-IugnTPbTUS6aBX2az60bLuE",
@@ -1227,7 +1225,7 @@
     let focusGpsOnNextFix = false;
     let lastLiveGpsPushMs = 0;
 
-    let modalCityFilter = "ALL";
+    let modalCityFilter = ""; // no "All" chip: the user picks an area (search still covers every area)
     let selectedFeedbackType = "Suggestion";
     let draftRegisterPhoto = "";
 
@@ -1619,7 +1617,8 @@
     }
 
     function sanitizeLocationText(rawText, fallbackCoords) {
-      const cleaned = String(rawText || "").replace(/\s*\(-?\d+\.\d+,\s*-?\d+\.\d+\)/g, "").trim();
+      const cleaned = (window.EHatud && EHatud.cleanPlace) ? EHatud.cleanPlace(rawText)
+        : String(rawText || "").replace(/\s*\((?:pin\s*)?-?\d+(?:\.\d+)?\s*,\s*-?\d+(?:\.\d+)?\)/gi, "").trim();
       if (cleaned) {
         const matchedLoc = LOCATIONS.find((loc) => loc.name.toLowerCase() === cleaned.toLowerCase());
         if (matchedLoc) return `${matchedLoc.name}, ${matchedLoc.city}`;
@@ -2571,12 +2570,13 @@
       const labelEl = document.getElementById("meter-total-label");
       if (distEl) distEl.textContent = EHatud.meter.distanceLabel(meterCalc.meter);
       if (waitEl) waitEl.textContent = `${meterCalc.elapsedClock}${meterCalc.isPaused ? " (Paused)" : ""} • ₱${meterCalc.waitingCharge}`;
-      if (totalEl) totalEl.textContent = `₱${meterCalc.totalFare}`;
+      // Total = Base Fare + Distance + Waiting Time + Store Receipt (receipt is 0 for rides).
+      if (totalEl) totalEl.textContent = `₱${meterCalc.totalDue}`;
       if (labelEl) labelEl.textContent = meterCalc.isPaused ? "Total (Paused)" : "Total";
       const itemRow = document.getElementById("meter-itemcost-row");
       const dueRow = document.getElementById("meter-totaldue-row");
       if (itemRow) itemRow.classList.toggle("hidden", !isSugo);
-      if (dueRow) dueRow.classList.toggle("hidden", !isSugo);
+      if (dueRow) dueRow.classList.add("hidden");
       const itemEl = document.getElementById("meter-itemcost");
       const dueEl = document.getElementById("meter-totaldue");
       if (itemEl) itemEl.textContent = meterCalc.itemCost > 0 ? `₱${meterCalc.itemCost}` : "Waiting for receipt";
@@ -2681,6 +2681,14 @@
       if (!passengerLiveMap && document.getElementById("passenger-live-map")) {
         passengerLiveMap = L.map("passenger-live-map", { zoomControl: true, touchZoom: true, dragging: true, doubleClickZoom: true, bounceAtZoomLimits: false }).setView([8.5675, 124.4750], 13);
         addMapTileLayers(passengerLiveMap);
+        // The map height is flexible in the zero-scroll trip layout, so re-measure whenever its box changes.
+        if (window.ResizeObserver) {
+          let roFrame = 0;
+          new ResizeObserver(() => {
+            cancelAnimationFrame(roFrame);
+            roFrame = requestAnimationFrame(() => { try { passengerLiveMap && passengerLiveMap.invalidateSize({ pan: false }); } catch (e) {} });
+          }).observe(document.getElementById("passenger-live-map"));
+        }
       }
       refreshMapContainers();
     }
@@ -3480,7 +3488,7 @@
         modalTag.className = "text-[11px] font-bold uppercase tracking-wider text-amber-600";
         modalTitle.textContent = "Select Destination Barangay";
       }
-      modalCityFilter = "ALL";
+      modalCityFilter = "";
       document.getElementById("location-search-input").value = "";
       updateCityPillStyles();
       renderLocationModalList();
@@ -3499,8 +3507,6 @@
     };
 
     function updateCityPillStyles() {
-      const allPill = document.getElementById("city-pill-all");
-      if (allPill) allPill.textContent = `All (${LOCATIONS.length})`;
       document.querySelectorAll(".city-filter-pill").forEach((btn) => {
         const isSelected = btn.getAttribute("data-city") === modalCityFilter;
         btn.className = isSelected
@@ -3509,15 +3515,34 @@
       });
     }
 
+    const CITY_FILTER_ORDER = ["Alubijid", "El Salvador City", "Laguindingan", "Opol"];
+    function barangaySortName(loc) {
+      return String(loc.name || "").replace(/^brgy\.?\s*/i, "").trim().toLowerCase();
+    }
+    // Poblacion first, then A–Z; ties (same name in several areas) follow the chip order.
+    function sortBarangaysPoblacionFirst(list) {
+      return list.slice().sort((a, b) => {
+        const an = barangaySortName(a), bn = barangaySortName(b);
+        const ap = an === "poblacion" ? 0 : 1, bp = bn === "poblacion" ? 0 : 1;
+        if (ap !== bp) return ap - bp;
+        if (an !== bn) return an.localeCompare(bn);
+        return CITY_FILTER_ORDER.indexOf(a.city) - CITY_FILTER_ORDER.indexOf(b.city);
+      });
+    }
+
     window.renderLocationModalList = function () {
       const query = document.getElementById("location-search-input").value.trim().toLowerCase();
       const listEl = document.getElementById("location-modal-list");
       const activeSelectedId = activeLocationModalTarget === "sugo_pickup" ? selectedSugoPickupId : selectedDropoffId;
-      const filtered = LOCATIONS.filter((loc) => {
-        const matchesCity = modalCityFilter === "ALL" || loc.city === modalCityFilter;
+      if (!modalCityFilter && !query) {
+        listEl.innerHTML = `<div class="p-8 text-center text-xs text-slate-500"><i class="fa-solid fa-hand-pointer text-emerald-600 mr-1"></i>Choose an area above, or search a barangay.</div>`;
+        return;
+      }
+      const filtered = sortBarangaysPoblacionFirst(LOCATIONS.filter((loc) => {
+        const matchesCity = !modalCityFilter || loc.city === modalCityFilter;
         const matchesQuery = !query || loc.name.toLowerCase().includes(query) || loc.city.toLowerCase().includes(query);
         return matchesCity && matchesQuery;
-      });
+      }));
       if (filtered.length === 0) {
         listEl.innerHTML = `<div class="p-8 text-center text-xs text-slate-500">No barangays found.</div>`;
         return;
@@ -4011,8 +4036,47 @@
       }
     }
 
+    // In-app chat with the assigned rider (RTDB: e_hatud/chats/{bookingId}); shown once a rider accepts.
+    EHatud.chat.init({ db: () => rtdb, ref, set, push, onValue, query, limitToLast }, {
+      role: "customer",
+      myId: () => currentPassengerAccount && currentPassengerAccount.id,
+      badgeIds: ["customer-chat-unread"],
+      buttonIds: ["btn-customer-open-chat"],
+      title: () => {
+        const b = allBookings.find((x) => String(x.id) === String(passengerActiveBookingId));
+        return `Message ${(b && b.riderName) || "Rider"}`;
+      },
+      subtitle: () => {
+        const b = allBookings.find((x) => String(x.id) === String(passengerActiveBookingId));
+        return b ? [b.riderMotor, b.riderPlate].filter(Boolean).join(" • ") : "";
+      },
+      onIncoming: () => { if (typeof playChimeSound === "function") playChimeSound(); },
+      onError: () => showToast("Message not sent. Check your connection.", "error")
+    });
+    window.openTripChat = function () { EHatud.chat.open(); };
+    function syncTripChat(booking) {
+      const matched = Boolean(booking && booking.status === "accepted");
+      EHatud.chat.bind(matched ? booking.id : null);
+      const btn = document.getElementById("btn-customer-open-chat");
+      if (btn) { btn.classList.toggle("hidden", !matched); btn.classList.toggle("inline-flex", matched); }
+    }
+
+    // Zero-scroll phone layout while a booking is active: header, status, route card, map, Cancel and
+    // footer share one screen (100dvh); the Live Map takes whatever height is left.
+    function setTripLayout(active) {
+      const was = document.body.classList.contains("eh-trip-active");
+      document.body.classList.toggle("eh-trip-active", Boolean(active));
+      if (was !== Boolean(active)) refreshTrackerMapSize();
+    }
+    function refreshTrackerMapSize() {
+      requestAnimationFrame(() => {
+        try { if (passengerLiveMap) passengerLiveMap.invalidateSize({ pan: false }); } catch (e) {}
+        setTimeout(() => { try { if (passengerLiveMap) passengerLiveMap.invalidateSize({ pan: false }); } catch (e) {} }, 250);
+      });
+    }
+
     function renderPassengerView() {
-      if (!currentPassengerAccount) return;
+      if (!currentPassengerAccount) { syncTripChat(null); setTripLayout(false); return; }
       syncSuspendedStateUI();
       syncMaintenanceUI();
 
@@ -4026,6 +4090,8 @@
 
       if (!passengerActiveBookingId) {
         trackerCard.classList.add("hidden");
+        setTripLayout(false);
+        syncTripChat(null);
         bookingCard.classList.toggle("hidden", suspended);
         if (!suspended) updateBookingPreviewMap();
         return;
@@ -4041,6 +4107,8 @@
         lastKnownMeterStarted = false;
         localStorage.removeItem(STORAGE_KEY_ACTIVE_PASSENGER_ID);
         trackerCard.classList.add("hidden");
+        setTripLayout(false);
+        syncTripChat(null);
         bookingCard.classList.toggle("hidden", suspended);
         if (!suspended) updateBookingPreviewMap();
         if (booking && booking.status === "cancelled") {
@@ -4056,6 +4124,8 @@
         lastKnownMeterStarted = false;
         localStorage.removeItem(STORAGE_KEY_ACTIVE_PASSENGER_ID);
         trackerCard.classList.add("hidden");
+        setTripLayout(false);
+        syncTripChat(null);
         bookingCard.classList.toggle("hidden", suspended);
         if (!suspended) updateBookingPreviewMap();
         playChimeSound();
@@ -4081,6 +4151,8 @@
 
       trackerCard.classList.remove("hidden");
       bookingCard.classList.add("hidden");
+      setTripLayout(true);
+      syncTripChat(booking);
 
       const isSugo = booking.serviceType === "sugo";
       const serviceBadge = document.getElementById("tracker-service-badge");
@@ -4090,19 +4162,15 @@
       const sugoMsgEl = document.getElementById("tracker-sugo-message");
       const sugoStoreEl = document.getElementById("tracker-sugo-store");
 
-      if (isSugo && (booking.sugoMessage || booking.sugoStore)) {
+      if (isSugo) {
         sugoBox.classList.remove("hidden");
         sugoMsgEl.textContent = booking.sugoMessage || "Sugo errand";
-        if (booking.sugoStore) {
-          sugoStoreEl.textContent = `Store: ${booking.sugoStore}`;
+        const storeText = [booking.sugoStore, booking.sugoBranch].map((v) => String(v || "").trim()).filter(Boolean).join(" — ");
+        if (storeText) {
+          sugoStoreEl.textContent = `Store: ${storeText}`;
           sugoStoreEl.classList.remove("hidden");
         } else {
           sugoStoreEl.classList.add("hidden");
-        }
-        const sugoPickupEl = document.getElementById("tracker-sugo-pickup");
-        if (sugoPickupEl) {
-          sugoPickupEl.innerHTML = `<span class="font-bold">Pick up:</span> ${escapeHTML(EHatud.sugoPickupText(booking))}`;
-          sugoPickupEl.classList.remove("hidden");
         }
       } else {
         sugoBox.classList.add("hidden");
@@ -4179,7 +4247,7 @@
       routeDivider.classList.remove("hidden");
 
       if (isSugo) {
-        pickupLabel.textContent = "Pickup Barangay";
+        pickupLabel.textContent = "Pickup Location / Barangay";
         dropoffLabel.textContent = "Drop-off Area";
       } else {
         pickupLabel.textContent = "Pickup Area";
@@ -4192,7 +4260,8 @@
       document.getElementById("tracker-dropoff").textContent = sanitizeLocationText(booking.dropoffName, booking.dropoffCoords);
 
       const pNoteEl = document.getElementById("tracker-pickup-note");
-      if (booking.pickupNote) {
+      // Sugo: the store is shown on its own row inside the route card, so the "Store: X" pickup note is not repeated.
+      if (booking.pickupNote && !isSugo) {
         pNoteEl.textContent = `"${booking.pickupNote}"`;
         pNoteEl.classList.remove("hidden");
       } else {
@@ -4228,7 +4297,9 @@
         statusTitle.className = "text-xs font-extrabold uppercase tracking-wider text-emerald-700";
         statusTitle.textContent = meterStarted
           ? (meterCalc.isPaused ? "Meter Paused • On Hold" : "Picked Up")
-          : "Rider Assigned • Heading to Pick-up";
+          : (booking.arrivedAtMs
+            ? (isSugo ? "Rider Arrived at Store" : "Rider Has Arrived")
+            : "Rider Assigned • Heading to Pick-up");
         if (cancelBtn) {
           cancelBtn.disabled = true;
           cancelBtn.className = "min-h-[40px] px-3.5 rounded-xl bg-slate-100 text-slate-400 font-semibold text-xs border border-slate-200 cursor-not-allowed opacity-60 shrink-0";

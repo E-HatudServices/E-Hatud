@@ -139,14 +139,15 @@
             <i class="fa-solid fa-shield-halved text-lg"></i>
           </div>
           <div class="min-w-0">
-            <div class="eh-title-row flex items-center gap-1.5 min-w-0">
-              <h1 class="font-extrabold text-base lg:text-lg tracking-tight shrink-0">E-Hatud</h1>
-              <span class="eh-role-pill text-[10px] font-extrabold px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 shrink-0">ADMIN</span>
+            <!-- One aligned row: E-Hatud • ADMIN • live badge • version (single source: appReleaseConfig.version) -->
+            <div class="eh-title-row eh-admin-chips">
+              <h1 class="font-extrabold text-base lg:text-lg tracking-tight">E-Hatud</h1>
+              <span class="eh-role-pill eh-chip bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">ADMIN</span>
+              <span id="admin-live-badge" class="eh-chip bg-slate-800 text-slate-300 border border-slate-700">Connecting...</span>
+              <span id="header-release-version" class="eh-chip bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">—</span>
             </div>
-            <div class="eh-status-row flex items-center gap-1 flex-wrap">
-              <span id="admin-live-badge" class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-slate-800 text-slate-300 border border-slate-700 shrink-0">Connecting...</span>
-              <span id="header-release-version" class="text-[10px] font-extrabold px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 shrink-0">v1.0.1</span>
-              <span class="eh-header-areas text-[11px] text-slate-400 truncate">Alubijid • Laguindingan • El Salvador • Opol</span>
+            <div class="eh-status-row">
+              <span class="eh-header-areas text-[11px] text-slate-400">Alubijid • Laguindingan • El Salvador • Opol</span>
             </div>
           </div>
         </div>
@@ -212,7 +213,7 @@
 
         <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
           <!-- Left Desktop Sidebar Navigation -->
-          <aside class="lg:col-span-3 bg-white p-2 lg:p-3 rounded-2xl border border-slate-200 shadow-xs grid grid-cols-5 lg:grid-cols-1 gap-1.5 lg:sticky lg:top-20 relative z-20">
+          <aside id="admin-sidebar" class="lg:col-span-3 bg-white p-2 lg:p-3 rounded-2xl border border-slate-200 shadow-xs grid grid-cols-4 lg:grid-cols-1 gap-1.5 lg:sticky lg:top-20 relative z-20">
             <button type="button" onclick="setAdminTab('livemap')" data-admin-tab="livemap"
               class="admin-tab-btn py-2.5 px-2.5 lg:px-3 rounded-xl text-[11px] lg:text-xs font-bold text-slate-600 hover:bg-slate-100 transition flex items-center justify-center lg:justify-start gap-1.5 lg:gap-2 cursor-pointer">
               <i class="fa-solid fa-map-location-dot w-4 text-center"></i>
@@ -237,6 +238,19 @@
               class="admin-tab-btn py-2.5 px-2.5 lg:px-3 rounded-xl text-[11px] lg:text-xs font-bold text-slate-600 hover:bg-slate-100 transition flex items-center justify-center lg:justify-start gap-1.5 lg:gap-2 cursor-pointer">
               <i class="fa-solid fa-arrows-rotate w-4 text-center"></i>
               <span class="truncate">App Release</span>
+            </button>
+            <!-- Maintenance + Feedback (formerly a floating bottom-right overlay); live from RTDB. -->
+            <button type="button" id="x-mt" aria-pressed="false" title="Turn maintenance on/off"
+              class="admin-nav-extra py-2.5 px-2.5 lg:px-3 rounded-xl text-[11px] lg:text-xs font-bold text-slate-600 hover:bg-slate-100 transition flex items-center justify-center lg:justify-start gap-1.5 lg:gap-2 cursor-pointer">
+              <i class="fa-solid fa-screwdriver-wrench w-4 text-center"></i>
+              <span class="truncate">Maintenance</span>
+              <span id="x-mt-state" class="eh-nav-pill bg-slate-100 text-slate-600 border border-slate-200">OFF</span>
+            </button>
+            <button type="button" id="x-fb" title="Customer feedback"
+              class="admin-nav-extra py-2.5 px-2.5 lg:px-3 rounded-xl text-[11px] lg:text-xs font-bold text-slate-600 hover:bg-slate-100 transition flex items-center justify-center lg:justify-start gap-1.5 lg:gap-2 cursor-pointer">
+              <i class="fa-solid fa-comment-dots w-4 text-center"></i>
+              <span class="truncate">Feedback</span>
+              <span id="x-fb-count" class="eh-unread-badge hidden">0</span>
             </button>
           </aside>
 
@@ -568,6 +582,7 @@
     const STORAGE_KEY_ADMIN_AUTH = "habal_misor_admin_auth_v1";
     const STORAGE_KEY_BOOKINGS = "e_hatud_bookings_v6";
     const STORAGE_KEY_ACCOUNTS = "habal_misor_accounts_v1";
+    const DEFAULT_RELEASE_VERSION = "v1.0.1"; // fallback only until e_hatud/appRelease loads
     const STORAGE_KEY_FARE_CONFIG = "e_hatud_fare_config_v1";
     const STORAGE_KEY_APP_RELEASE = "habal_misor_app_release_v1";
     const CHANNEL_NAME = "e_hatud_realtime_channel_v6";
@@ -609,11 +624,11 @@
       if (!el) return;
       el.textContent = text;
       if (state === "live") {
-        el.className = "text-[10px] font-bold px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 shrink-0";
+        el.className = "eh-chip bg-emerald-500/20 text-emerald-300 border border-emerald-500/40";
       } else if (state === "local") {
-        el.className = "text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-500/40 shrink-0";
+        el.className = "eh-chip bg-amber-500/20 text-amber-300 border border-amber-500/40";
       } else {
-        el.className = "text-[10px] font-bold px-1.5 py-0.5 rounded bg-slate-800 text-slate-300 border border-slate-700 shrink-0";
+        el.className = "eh-chip bg-slate-800 text-slate-300 border border-slate-700";
       }
     }
 
@@ -696,9 +711,9 @@
           const parsed = JSON.parse(raw);
           if (parsed && typeof parsed === "object") {
             return {
-              version: String(parsed.version || "v1.0.1"),
+              version: String(parsed.version || DEFAULT_RELEASE_VERSION),
               target: ["all", "customer", "rider"].includes(parsed.target) ? parsed.target : "all",
-              resetId: String(parsed.resetId || "v1.0.1-init"),
+              resetId: String(parsed.resetId || `${DEFAULT_RELEASE_VERSION}-init`),
               updatedAtMs: Number(parsed.updatedAtMs || Date.now()),
               clearCaches: parsed.clearCaches !== false
             };
@@ -706,18 +721,21 @@
         }
       } catch (e) {}
       return {
-        version: "v1.0.1",
+        version: DEFAULT_RELEASE_VERSION,
         target: "all",
-        resetId: "v1.0.1-init",
+        resetId: `${DEFAULT_RELEASE_VERSION}-init`,
         updatedAtMs: Date.now(),
         clearCaches: true
       };
     }
 
+    // Single version source for the header badge: the published app release (e_hatud/appRelease.version).
     function syncHeaderReleaseVersion(ver) {
       const headerVerEl = document.getElementById("header-release-version");
       if (headerVerEl) {
-        headerVerEl.textContent = String(ver || appReleaseConfig?.version || "v1.0.1");
+        const v = String(ver || appReleaseConfig?.version || DEFAULT_RELEASE_VERSION).trim();
+        headerVerEl.textContent = /^v/i.test(v) ? v : `v${v}`;
+        headerVerEl.title = `App release ${headerVerEl.textContent}`;
       }
     }
 
@@ -745,7 +763,7 @@
           inputEl.value = `${appReleaseConfig.version}-2`;
         }
       }
-      if (statusEl && appReleaseConfig.resetId !== "v1.0.1-init") {
+      if (statusEl && appReleaseConfig.resetId !== `${DEFAULT_RELEASE_VERSION}-init`) {
         const dt = new Date(appReleaseConfig.updatedAtMs || Date.now());
         const targetLabel = appReleaseConfig.target === "customer"
           ? "Costumer Only"
@@ -1586,9 +1604,9 @@
           const rel = snapshot.val();
           if (rel && typeof rel === "object") {
             appReleaseConfig = {
-              version: String(rel.version || appReleaseConfig.version || "v1.0.1"),
+              version: String(rel.version || appReleaseConfig.version || DEFAULT_RELEASE_VERSION),
               target: ["all", "customer", "rider"].includes(rel.target) ? rel.target : "all",
-              resetId: String(rel.resetId || appReleaseConfig.resetId || "v1.0.1-init"),
+              resetId: String(rel.resetId || appReleaseConfig.resetId || `${DEFAULT_RELEASE_VERSION}-init`),
               updatedAtMs: Number(rel.updatedAtMs || Date.now()),
               clearCaches: rel.clearCaches !== false
             };
@@ -1633,7 +1651,8 @@
     }
 
     function sanitizeLocationText(rawText, fallbackCoords) {
-      const cleaned = String(rawText || "").replace(/\s*\(-?\d+\.\d+,\s*-?\d+\.\d+\)/g, "").trim();
+      const cleaned = (window.EHatud && EHatud.cleanPlace) ? EHatud.cleanPlace(rawText)
+        : String(rawText || "").replace(/\s*\((?:pin\s*)?-?\d+(?:\.\d+)?\s*,\s*-?\d+(?:\.\d+)?\)/gi, "").trim();
       if (cleaned) {
         if (!cleaned.includes(",")) {
           const matchedLoc = LOCATIONS.find(
@@ -2036,15 +2055,22 @@
     refreshAllData();
 
     (function buildAdminExtras() {
-      const box = document.createElement("div");
-      box.style.cssText = "position:fixed;right:10px;bottom:10px;z-index:60;display:none;flex-direction:column;gap:6px;align-items:flex-end";
-      const mk = (id) => { const b = document.createElement("button"); b.id = id; b.type = "button"; b.style.cssText = "padding:8px 12px;border-radius:12px;font:700 11px sans-serif;color:#fff;background:#0f172a;box-shadow:0 2px 8px rgba(0,0,0,.25);cursor:pointer"; box.appendChild(b); return b; };
-      const mt = mk("x-mt"), fb = mk("x-fb");
-      const who = document.createElement("div"); who.style.cssText = "font:600 9px monospace;background:#fff;border:1px solid #e2e8f0;border-radius:8px;padding:4px 6px;max-width:260px;word-break:break-all;color:#334155"; box.appendChild(who);
-      document.body.appendChild(box);
+      const mt = document.getElementById("x-mt"), fb = document.getElementById("x-fb");
+      const mtState = document.getElementById("x-mt-state"), fbCount = document.getElementById("x-fb-count");
       const mtOn = () => Boolean(window.__mt && window.__mt.enabled);
-      window.__mtBadge = () => { mt.textContent = "Maintenance: " + (mtOn() ? "ON (tap to turn OFF)" : "OFF (tap to turn ON)"); mt.style.background = mtOn() ? "#dc2626" : "#0f172a"; };
-      window.__fbBadge = () => { const n = Object.values(window.__fb || {}).filter((x) => x && x.status === "unread").length; fb.textContent = "Feedback (" + n + " unread)"; };
+      window.__mtBadge = () => {
+        const on = mtOn();
+        mtState.textContent = on ? "ON" : "OFF";
+        mtState.className = on ? "eh-nav-pill bg-red-600 text-white border border-red-600" : "eh-nav-pill bg-slate-100 text-slate-600 border border-slate-200";
+        mt.setAttribute("aria-pressed", on ? "true" : "false");
+        mt.title = on ? "Maintenance is ON — tap to turn OFF" : "Maintenance is OFF — tap to turn ON";
+      };
+      window.__fbBadge = () => {
+        const n = Object.values(window.__fb || {}).filter((x) => x && x.status === "unread").length;
+        fbCount.textContent = n > 99 ? "99+" : String(n);
+        fbCount.classList.toggle("hidden", n === 0);
+        fb.title = n ? `Feedback — ${n} unread` : "Feedback";
+      };
       window.__mtBadge(); window.__fbBadge();
       mt.onclick = async () => {
         if (!(isFirebaseLive && rtdb)) { showToast("Not connected to cloud.", "error"); return; }
@@ -2080,7 +2106,11 @@
         ov.appendChild(card); ov.onclick = (e) => { if (e.target === ov) ov.remove(); };
         document.body.appendChild(ov);
       };
-      setInterval(() => { box.style.display = isAdminLoggedIn ? "flex" : "none"; who.textContent = (currentUser ? ("Signed in: " + (currentUser.email || "ANONYMOUS") + " | UID: " + currentUser.uid) : "Not signed in") + " | Cloud accounts: " + allAccounts.length + " (riders: " + allAccounts.filter((x) => x.role === "rider").length + ")"; }, 1000);
+      // Sign-in / cloud-account diagnostics (formerly a floating box) now live in the live badge tooltip.
+      setInterval(() => {
+        const badge = document.getElementById("admin-live-badge");
+        if (badge) badge.title = (currentUser ? ("Signed in: " + (currentUser.email || "ANONYMOUS") + " | UID: " + currentUser.uid) : "Not signed in") + " | Cloud accounts: " + allAccounts.length + " (riders: " + allAccounts.filter((x) => x.role === "rider").length + ")";
+      }, 1000);
     })();
   </script>
 
