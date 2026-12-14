@@ -3497,7 +3497,8 @@
         const pickupNoteEl = document.getElementById("rider-active-pickup-note");
         const dropoffNoteEl = document.getElementById("rider-active-dropoff-note");
         // Sugo: the store has its own row, so the "Store: X" pickup note is not repeated; the drop-off note is shown.
-        const formattedPickupNote = formatQuotedNote(isSugo ? "" : active.pickupNote);
+        // Sugo: pickupNote is the store's zone/landmark (legacy "Store: X" notes are already shown in the Store box).
+        const formattedPickupNote = formatQuotedNote(isSugo && /^store:/i.test(String(active.pickupNote || "").trim()) ? "" : active.pickupNote);
         const formattedDropoffNote = formatQuotedNote(isSugo ? active.dropoffNote : (active.dropoffNote || active.note));
 
         if (pickupNoteEl) {

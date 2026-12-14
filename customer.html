@@ -393,6 +393,57 @@
     </div>
   </div>
 
+  <!-- "Set on Map" picker: Area -> Barangay (zooms map) -> drag map under the center pin -> Confirm -->
+  <div id="map-picker-modal" class="fixed inset-0 z-50 hidden bg-slate-900/50 flex items-stretch justify-center">
+    <div class="bg-white w-full max-w-[480px] flex flex-col h-full eh-map-picker">
+      <div class="px-4 pt-3 pb-2 border-b border-slate-100 flex items-center justify-between gap-2">
+        <div class="min-w-0">
+          <span id="map-picker-tag" class="text-[11px] font-bold uppercase tracking-wider text-amber-600">Drop-off Location</span>
+          <h3 id="map-picker-title" class="text-base font-extrabold text-slate-900 truncate">Set Drop-off on Map</h3>
+        </div>
+        <button type="button" id="btn-map-picker-close" onclick="playTapSound(); closeMapPicker()" title="Close"
+          class="w-9 h-9 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-600 flex items-center justify-center shrink-0">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+      <div class="px-3.5 py-2.5 bg-slate-50 border-b border-slate-100 space-y-2">
+        <p id="map-picker-hint" class="text-[11px] font-bold text-emerald-800 flex items-center gap-1.5">
+          <span id="map-picker-step-num" class="w-5 h-5 rounded-full bg-emerald-600 text-white text-[10px] flex items-center justify-center shrink-0">1</span>
+          <span id="map-picker-hint-text">Select Area</span>
+        </p>
+        <div id="map-picker-areas" class="grid grid-cols-4 gap-1.5">
+          <button type="button" data-area="Alubijid" onclick="playTapSound(); selectMapPickerArea('Alubijid')" class="map-picker-area">Alubijid</button>
+          <button type="button" data-area="El Salvador City" onclick="playTapSound(); selectMapPickerArea('El Salvador City')" class="map-picker-area">El Salvador City</button>
+          <button type="button" data-area="Laguindingan" onclick="playTapSound(); selectMapPickerArea('Laguindingan')" class="map-picker-area">Laguindingan</button>
+          <button type="button" data-area="Opol" onclick="playTapSound(); selectMapPickerArea('Opol')" class="map-picker-area">Opol</button>
+        </div>
+      </div>
+      <div class="relative flex-1 min-h-0">
+        <div id="map-picker-map" class="absolute inset-0 z-0"></div>
+        <div id="map-picker-pin" class="eh-center-pin hidden" aria-hidden="true">
+          <i class="fa-solid fa-location-dot"></i>
+          <span class="eh-center-pin-dot"></span>
+        </div>
+        <div id="map-picker-selected" class="hidden absolute top-2 left-2 right-2 z-[500] rounded-xl bg-white/95 border border-emerald-200 shadow-sm px-3 py-1.5">
+          <span id="map-picker-selected-city" class="text-[10px] font-extrabold uppercase tracking-wider text-emerald-700 block"></span>
+          <span id="map-picker-selected-name" class="text-sm font-extrabold text-slate-900 block truncate"></span>
+        </div>
+        <div id="map-picker-list" class="hidden absolute inset-0 z-[600] bg-white overflow-y-auto divide-y divide-slate-100 p-2"></div>
+        <div id="map-picker-empty" class="absolute inset-0 z-[550] bg-white/85 flex items-center justify-center p-6 text-center">
+          <p class="text-xs font-semibold text-slate-600"><i class="fa-solid fa-hand-pointer text-emerald-600 mr-1"></i>Choose an Area above to see its barangays.</p>
+        </div>
+      </div>
+      <div class="px-3.5 pt-2.5 pb-[calc(.75rem+env(safe-area-inset-bottom,0px))] border-t border-slate-100 space-y-1.5">
+        <p id="map-picker-coords" class="text-[10px] font-semibold text-slate-500 text-center">Pick a barangay, then drag the map so the pin sits on the exact spot.</p>
+        <button type="button" id="btn-map-picker-confirm" onclick="playTapSound(); confirmMapPicker()" disabled
+          class="w-full min-h-[50px] rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:bg-slate-300 disabled:shadow-none text-white font-extrabold text-sm shadow-md shadow-emerald-600/20 flex items-center justify-center gap-2 transition">
+          <i class="fa-solid fa-circle-check"></i>
+          <span>Confirm Pin Location</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
   <!-- Suggestion / Comment / Report Modal -->
   <div id="feedback-modal" class="fixed inset-0 z-50 hidden bg-slate-900/50 flex items-end sm:items-center justify-center sm:p-4">
     <div class="bg-white w-full max-w-[480px] rounded-t-3xl sm:rounded-2xl border border-slate-200 shadow-2xl flex flex-col max-h-[90vh]">
@@ -787,6 +838,34 @@
           </div>
         </section>
 
+        <!-- Home selection screen (after login) -->
+        <section id="customer-home-card" class="hidden space-y-3">
+          <div class="bg-white rounded-2xl border border-slate-200/90 p-4 shadow-xs space-y-3">
+            <h2 id="home-greeting" class="text-lg font-extrabold text-slate-900 leading-snug">Good day! Where are we heading, or what can we run for you today?</h2>
+            <button type="button" id="home-gps-badge" onclick="playTapSound(); triggerLiveGPS(true)" title="Refresh GPS"
+              class="eh-gps-badge max-w-full inline-flex items-center gap-2 rounded-full bg-emerald-50 border border-emerald-200 pl-2.5 pr-3 py-1.5 text-left transition">
+              <i id="home-gps-icon" class="fa-solid fa-location-crosshairs text-emerald-600 text-xs shrink-0"></i>
+              <span id="home-gps-text" class="text-xs font-extrabold text-emerald-900 truncate">Detecting your location...</span>
+            </button>
+          </div>
+          <button type="button" id="btn-home-ride" onclick="playTapSound(); openBookingScreen('ride')" class="eh-home-action">
+            <span class="eh-home-icon"><i class="fa-solid fa-motorcycle"></i></span>
+            <span class="min-w-0 flex-1">
+              <span class="eh-home-title">Book Ride Now</span>
+              <span class="eh-home-tagline">Fast, safe, and reliable rides wherever you need to go.</span>
+            </span>
+            <i class="fa-solid fa-chevron-right text-emerald-600 shrink-0"></i>
+          </button>
+          <button type="button" id="btn-home-sugo" onclick="playTapSound(); openBookingScreen('sugo')" class="eh-home-action">
+            <span class="eh-home-icon"><i class="fa-solid fa-bag-shopping"></i></span>
+            <span class="min-w-0 flex-1">
+              <span class="eh-home-title">Book Sugo Now</span>
+              <span class="eh-home-tagline">Need food, groceries, or errands delivered? Let us handle it for you.</span>
+            </span>
+            <i class="fa-solid fa-chevron-right text-emerald-600 shrink-0"></i>
+          </button>
+        </section>
+
         <!-- Active Ride / Sugo Tracker Card -->
         <section id="passenger-tracker-card" class="hidden bg-white rounded-2xl border-2 border-emerald-500 p-4 shadow-md space-y-4">
           <div class="flex items-center justify-between border-b border-slate-100 pb-3">
@@ -795,7 +874,7 @@
                 <i class="fa-solid fa-magnifying-glass-location"></i>
               </div>
               <div class="min-w-0">
-                <span id="tracker-status-title" class="text-xs font-extrabold uppercase tracking-wider text-amber-600 block">Finding a Rider...</span>
+                <span id="tracker-status-title" class="text-xs font-extrabold uppercase tracking-wider text-amber-600 block">Searching for Rider...</span>
                 <span id="tracker-service-badge" class="hidden"></span>
                 <p id="tracker-booking-code" class="hidden"></p>
               </div>
@@ -808,8 +887,7 @@
             </button>
           </div>
 
-          <div id="tracker-meter-box" class="eh-meter hidden rounded-xl border border-emerald-200 bg-emerald-50/60 p-3 space-y-2 text-xs">
-            <div id="meter-rider-header" class="hidden flex items-center justify-between gap-2 pb-2 mb-1 border-b border-emerald-200/80">
+          <div id="meter-rider-header" class="hidden flex items-center justify-between gap-2 rounded-xl border border-emerald-200 bg-emerald-50/60 px-3 py-2">
               <button type="button" id="meter-rider-profile-btn" onclick="playTapSound(); openRiderPhotoPreview()" title="View Rider Profile Picture"
                 class="flex items-center justify-start gap-2 min-w-0 text-left group cursor-pointer">
                 <img id="meter-rider-photo" src="" alt="Rider Profile"
@@ -827,6 +905,7 @@
                 </a>
               </div>
             </div>
+          <div id="tracker-meter-box" class="eh-meter hidden rounded-xl border border-emerald-200 bg-emerald-50/60 p-3 space-y-2 text-xs">
             <div id="meter-paused-banner" class="hidden rounded-lg bg-red-100 border border-red-300 px-2.5 py-1.5 flex items-center justify-between text-red-900">
               <span class="font-extrabold flex items-center gap-1.5">
                 <i class="fa-solid fa-circle-pause text-red-600"></i>
@@ -916,21 +995,27 @@
             <span id="tracker-helper-text" class="text-xs text-slate-500">Waiting for an available rider...</span>
             <button id="btn-passenger-cancel-ride" type="button" onclick="playTapSound(); cancelActivePassengerBooking()"
               class="min-h-[40px] px-3.5 rounded-xl bg-slate-100 hover:bg-red-50 text-slate-600 hover:text-red-600 font-semibold text-xs border border-slate-200 transition shrink-0">
-              Cancel Ride
+              Cancel
             </button>
           </div>
         </section>
 
         <!-- Booking Form Card -->
         <section id="passenger-booking-card" class="bg-white rounded-2xl border border-slate-200/90 p-4 sm:p-5 shadow-xs space-y-4">
-          <div class="flex items-center justify-between gap-2">
-            <div>
-              <h2 id="booking-card-title" class="text-lg font-extrabold text-slate-900">Book an E-Hatud</h2>
-              <p id="booking-card-subtitle" class="text-xs text-slate-500">Fare runs on Pick Up (Base Fare + Distance + Waiting Time).</p>
+          <div class="flex items-center gap-2.5">
+            <button type="button" id="btn-booking-back" onclick="playTapSound(); goBackFromBooking()" title="Back"
+              class="w-10 h-10 rounded-xl bg-slate-100 hover:bg-emerald-50 border border-slate-200 text-slate-700 flex items-center justify-center shrink-0 transition">
+              <i class="fa-solid fa-arrow-left"></i>
+            </button>
+            <div class="min-w-0 flex-1">
+              <h2 id="booking-card-title" class="text-lg font-extrabold text-slate-900 truncate">Book Ride Now</h2>
+              <p id="booking-card-subtitle" class="text-xs text-slate-500 truncate">Fare runs on Pick Up (Base Fare + Distance + Waiting Time).</p>
             </div>
+            <span id="booking-step-pill" class="hidden text-[10px] font-extrabold uppercase px-2 py-1 rounded-lg bg-emerald-100 text-emerald-800 whitespace-nowrap shrink-0">Step 1 of 2</span>
           </div>
 
-          <div class="grid grid-cols-2 gap-2 bg-slate-100 p-1 rounded-xl">
+          <!-- Ride/Sugo switch kept for compatibility; the Home screen now chooses the service. -->
+          <div id="booking-mode-toggle" class="hidden grid grid-cols-2 gap-2 bg-slate-100 p-1 rounded-xl">
             <button type="button" id="btn-mode-ride" onclick="playTapSound(); setServiceMode('ride')"
               class="py-2.5 px-3 rounded-lg text-xs font-extrabold bg-emerald-600 text-white shadow-xs flex items-center justify-center gap-1.5 transition">
               <i class="fa-solid fa-motorcycle"></i>
@@ -949,7 +1034,7 @@
               <div class="flex items-center justify-between">
                 <label for="input-sugo-store" class="text-xs font-extrabold text-slate-900 flex items-center gap-1.5">
                   <i class="fa-solid fa-store text-emerald-600"></i>
-                  <span>Store *</span>
+                  <span>Store Name *</span>
                 </label>
                 <span class="text-[10px] font-extrabold px-2 py-0.5 rounded bg-emerald-100 text-emerald-800">SUGO</span>
               </div>
@@ -960,37 +1045,58 @@
               <div>
                 <label for="input-sugo-message" class="text-xs font-extrabold text-slate-900 flex items-center gap-1.5 mb-1.5">
                   <i class="fa-solid fa-message text-emerald-600"></i>
-                  <span>Sugo Message *</span>
+                  <span>Sugo Message / Order List *</span>
                 </label>
-                <textarea id="input-sugo-message" rows="3" placeholder="Type your order or instructions"
+                <textarea id="input-sugo-message" rows="8" placeholder="Type your order list or instructions (e.g., 2 Chickenjoy, 1 spaghetti, extra gravy)"
                   class="w-full px-3.5 py-2.5 rounded-xl bg-white border border-slate-200 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/15 text-sm text-slate-900 placeholder-slate-400 outline-none resize-none transition"></textarea>
               </div>
+            </div>
+
+            <button type="button" id="btn-sugo-next" onclick="playTapSound(); goSugoStep2()"
+              class="hidden w-full min-h-[52px] px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 active:scale-[0.99] text-white font-extrabold text-base shadow-md shadow-emerald-600/20 flex items-center justify-center gap-2 transition">
+              <span>Next: Set Locations</span>
+              <i class="fa-solid fa-arrow-right"></i>
+            </button>
+
+            <!-- Sugo step 2: compact summary of step 1 -->
+            <div id="sugo-summary" class="hidden rounded-xl border border-emerald-200 bg-emerald-50/60 px-3 py-2 flex items-start gap-2.5">
+              <i class="fa-solid fa-store text-emerald-600 mt-0.5 shrink-0"></i>
+              <div class="min-w-0 flex-1">
+                <span id="sugo-summary-store" class="text-sm font-extrabold text-slate-900 block truncate">---</span>
+                <span id="sugo-summary-message" class="text-xs text-slate-600 block eh-clamp-2">---</span>
+              </div>
+              <button type="button" id="btn-sugo-edit" onclick="playTapSound(); editSugoDetails()"
+                class="text-[11px] font-extrabold text-emerald-700 bg-white hover:bg-emerald-100 border border-emerald-200 rounded-lg px-2.5 py-1 shrink-0 transition">
+                <i class="fa-solid fa-pen mr-1"></i>Edit
+              </button>
             </div>
 
             <div id="sugo-pickup-barangay-section" class="hidden space-y-2">
               <label class="text-xs font-bold text-slate-700 flex items-center gap-1.5">
                 <span class="w-2.5 h-2.5 rounded-full bg-emerald-600"></span>
-                <span>Pickup Location *</span>
-                <span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 whitespace-nowrap">Barangay Only</span>
+                <span>Pickup Location (Store / Errand Spot) *</span>
               </label>
 
-              <button type="button" onclick="playTapSound(); openLocationModal('sugo_pickup')"
+              <button type="button" id="btn-sugo-pickup-set-map" onclick="playTapSound(); openMapPicker('sugo_pickup')"
                 class="w-full min-h-[50px] px-3.5 py-2.5 rounded-xl bg-slate-50 hover:bg-slate-100 border border-slate-200 focus:border-emerald-500 text-left flex items-center justify-between gap-2 transition">
                 <div class="min-w-0 flex-1">
                   <span id="sugo-pickup-display-city" class="hidden text-[10px] font-bold uppercase tracking-wider text-emerald-700"></span>
-                  <span id="sugo-pickup-display-name" class="text-sm font-semibold text-slate-400 truncate block">Select Pickup Barangay</span>
+                  <span id="sugo-pickup-display-name" class="text-sm font-semibold text-slate-400 truncate block">Set store / errand spot on map</span>
                 </div>
-                <span id="sugo-pickup-action-pill" class="text-xs font-bold text-emerald-700 bg-white px-2.5 py-1 rounded-lg border border-slate-200 shrink-0">
-                  Select
+                <span id="sugo-pickup-action-pill" class="eh-set-map-pill">
+                  <i class="fa-solid fa-map-location-dot"></i><span>Set on Map</span>
                 </span>
               </button>
+
+              <input type="text" id="input-sugo-pickup-note" placeholder="Pickup Zone / Landmark *"
+                class="w-full min-h-[44px] px-3.5 py-2 rounded-xl bg-white border border-slate-200 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/15 text-sm text-slate-900 placeholder-slate-400 outline-none transition" />
             </div>
 
             <div id="gps-location-section" class="space-y-2">
               <div class="flex items-center justify-between gap-2">
                 <label class="text-xs font-bold text-slate-700 flex items-center gap-1.5">
                   <span id="gps-section-dot" class="w-2.5 h-2.5 rounded-full bg-emerald-600"></span>
-                  <span id="gps-section-label">Pickup Location *</span>
+                  <span id="gps-section-label">Pickup / Customer GPS Location *</span>
                 </label>
               </div>
 
@@ -1017,33 +1123,33 @@
                 </div>
               </div>
 
-              <input type="text" id="input-pickup-note" required oninput="updateBookingPreviewMap()" placeholder="Location Note / Purok *"
+              <input type="text" id="input-pickup-note" required oninput="updateBookingPreviewMap()" placeholder="Pickup Note / Purok / Landmark *"
                 class="w-full min-h-[44px] px-3.5 py-2 rounded-xl bg-white border border-slate-200 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/15 text-sm text-slate-900 placeholder-slate-400 outline-none transition" />
             </div>
 
             <div id="dropoff-barangay-section" class="space-y-2">
               <label class="text-xs font-bold text-slate-700 flex items-center gap-1.5">
                 <span class="w-2.5 h-2.5 rounded-full bg-amber-500"></span>
-                <span>Drop-off Barangay *</span>
-                <span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-50 text-amber-700 whitespace-nowrap">Barangay Only</span>
+                <span>Drop-off Location *</span>
               </label>
 
-              <button type="button" onclick="playTapSound(); openLocationModal('ride_dropoff')"
+              <button type="button" id="btn-dropoff-set-map" onclick="playTapSound(); openMapPicker('ride_dropoff')"
                 class="w-full min-h-[50px] px-3.5 py-2.5 rounded-xl bg-slate-50 hover:bg-slate-100 border border-slate-200 focus:border-emerald-500 text-left flex items-center justify-between gap-2 transition">
                 <div class="min-w-0 flex-1">
                   <span id="dropoff-display-city" class="hidden text-[10px] font-bold uppercase tracking-wider text-amber-600"></span>
-                  <span id="dropoff-display-name" class="text-sm font-semibold text-slate-400 truncate block">Select Drop-off Barangay</span>
+                  <span id="dropoff-display-name" class="text-sm font-semibold text-slate-400 truncate block">Set drop-off on map</span>
                 </div>
-                <span id="dropoff-action-pill" class="text-xs font-bold text-emerald-700 bg-white px-2.5 py-1 rounded-lg border border-slate-200 shrink-0">
-                  Select
+                <span id="dropoff-action-pill" class="eh-set-map-pill">
+                  <i class="fa-solid fa-map-location-dot"></i><span>Set on Map</span>
                 </span>
               </button>
 
-              <input type="text" id="input-dropoff-note" placeholder="Drop-off Note / Purok *"
+              <input type="text" id="input-dropoff-note" placeholder="Drop-off Zone / Landmark *"
                 class="w-full min-h-[44px] px-3.5 py-2 rounded-xl bg-white border border-slate-200 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/15 text-sm text-slate-900 placeholder-slate-400 outline-none transition" />
             </div>
 
-            <div id="booking-map-wrap" class="eh-map-wrap space-y-1.5">
+            <!-- Route preview map kept for compatibility (pins are now set in the "Set on Map" picker). -->
+            <div id="booking-map-wrap" class="eh-map-wrap hidden space-y-1.5">
               <div class="flex items-center justify-between text-[11px] gap-2">
                 <span class="font-bold text-slate-700 flex items-center gap-1.5 min-w-0">
                   <i class="fa-solid fa-route text-emerald-600 shrink-0"></i>
@@ -1059,7 +1165,7 @@
 
             <div id="booking-estimate-box" class="rounded-2xl bg-amber-50/90 border border-amber-200 px-3.5 py-3 flex items-center justify-between gap-3">
               <div class="min-w-0 flex-1">
-                <span id="estimate-fare-title" class="text-[11px] font-extrabold uppercase tracking-wider text-amber-800 block">Estimate Fare</span>
+                <span id="estimate-fare-title" class="text-[11px] font-extrabold uppercase tracking-wider text-amber-800 block">Estimated Ride Fare &amp; Distance</span>
                 <div class="flex items-center gap-1.5 mt-1 flex-wrap">
                   <span id="summary-distance" class="text-xs font-extrabold text-slate-900 whitespace-nowrap">-- km</span>
                   <span class="text-slate-400">•</span>
@@ -1075,7 +1181,7 @@
             <button type="submit" id="btn-submit-booking"
               class="w-full min-h-[52px] px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 active:scale-[0.99] text-white font-extrabold text-base shadow-md shadow-emerald-600/20 flex items-center justify-center gap-2 transition">
               <i id="btn-submit-icon" class="fa-solid fa-motorcycle"></i>
-              <span id="btn-submit-label">Book E-Hatud Now</span>
+              <span id="btn-submit-label">Book Ride Now</span>
             </button>
           </form>
         </section>
@@ -1218,6 +1324,8 @@
 
     let currentPassengerAccount = null;
     let serviceMode = "ride";
+    let customerScreen = "home"; // "home" | "ride" | "sugo" (booking flow screen after login)
+    let sugoStep = 1;            // Sugo: 1 = Store & Errand Details, 2 = Pickup & Drop-off Locations
     let selectedDropoffId = "";
     let selectedSugoPickupId = "";
     let activeLocationModalTarget = "ride_dropoff";
@@ -1466,7 +1574,7 @@
         submitBtn.classList.remove("opacity-60", "cursor-not-allowed");
       }
       if (submitLabel && !(currentPassengerAccount && isRecordSuspended(currentPassengerAccount))) {
-        submitLabel.textContent = serviceMode === "sugo" ? "Send Sugo Now" : "Book E-Hatud Now";
+        submitLabel.textContent = serviceMode === "sugo" ? "Book Sugo Now" : "Book Ride Now";
       }
     }
 
@@ -1828,7 +1936,7 @@
       if (appSuspendedCard) appSuspendedCard.classList.toggle("hidden", !suspended);
 
       if (bookingCard && !passengerActiveBookingId) {
-        bookingCard.classList.toggle("hidden", suspended);
+        applyCustomerScreen(suspended);
       }
       if (submitBtn) {
         submitBtn.disabled = suspended || isMaintenanceLocked || isSubmittingBooking;
@@ -1872,6 +1980,7 @@
       const centerLabel = document.getElementById("btn-gps-center-label");
       const exactView = document.getElementById("gps-exact-location-view");
       const refreshIcon = document.getElementById("btn-refresh-gps-icon");
+      syncHomeGpsBadge(state);
       if (!centerBtn || !exactView) return;
 
       if (state === "locating") {
@@ -1946,12 +2055,12 @@
         dropoffNoteInput.required = false;
         gpsSectionLabel.textContent = "Drop-off / Customer GPS Location *";
         gpsSectionDot.className = "w-2.5 h-2.5 rounded-full bg-amber-500";
-        pickupNoteInput.placeholder = "Drop-off Note / Purok *";
-        cardTitle.textContent = "Sugo";
-        cardSubtitle.textContent = "Enter Store and Message, choose Pickup Barangay, and use GPS for drop-off.";
-        estTitle.textContent = "Estimate Sugo Fee";
+        pickupNoteInput.placeholder = "Drop-off Note / Purok / Landmark *";
+        cardTitle.textContent = "Book Sugo Now";
+        cardSubtitle.textContent = "Store & errand details, then pickup and drop-off.";
+        estTitle.textContent = "Estimated Sugo Fee & Distance";
         submitIcon.className = "fa-solid fa-bag-shopping";
-        submitLabel.textContent = "Send Sugo Now";
+        submitLabel.textContent = "Book Sugo Now";
       } else {
         sugoBtn.className = "py-2.5 px-3 rounded-lg text-xs font-bold text-slate-600 hover:text-slate-900 flex items-center justify-center gap-1.5 transition";
         rideBtn.className = "py-2.5 px-3 rounded-lg text-xs font-extrabold bg-emerald-600 text-white shadow-xs flex items-center justify-center gap-1.5 transition";
@@ -1959,15 +2068,16 @@
         sugoPickupSection.classList.add("hidden");
         dropoffBarangaySection.classList.remove("hidden");
         dropoffNoteInput.required = true;
-        gpsSectionLabel.textContent = "Pickup Location *";
+        gpsSectionLabel.textContent = "Pickup / Customer GPS Location *";
         gpsSectionDot.className = "w-2.5 h-2.5 rounded-full bg-emerald-600";
-        pickupNoteInput.placeholder = "Location Note / Purok *";
-        cardTitle.textContent = "Book an E-Hatud";
+        pickupNoteInput.placeholder = "Pickup Note / Purok / Landmark *";
+        cardTitle.textContent = "Book Ride Now";
         cardSubtitle.textContent = "Fare runs on Pick Up (Base Fare + Distance + Waiting Time).";
-        estTitle.textContent = "Estimate Fare";
+        estTitle.textContent = "Estimated Ride Fare & Distance";
         submitIcon.className = "fa-solid fa-motorcycle";
-        submitLabel.textContent = "Book E-Hatud Now";
+        submitLabel.textContent = "Book Ride Now";
       }
+      applyBookingStep();
 
       if (currentPassengerAccount) updateSelectedRouteUI();
       syncSuspendedStateUI();
@@ -2332,6 +2442,7 @@
       lastKnownMeterStarted = false;
       customPickupCoords = null; customDropoffCoords = null; customSugoPickupCoords = null;
       selectedDropoffId = ""; selectedSugoPickupId = "";
+      customerScreen = "home"; sugoStep = 1;
       allBookings = loadLocalBookings();
       try { localStorage.removeItem(STORAGE_KEY_ACTIVE_PASSENGER_ID); } catch (e) {}
       localStorage.removeItem(STORAGE_KEY_PASSENGER_SESSION);
@@ -2768,6 +2879,10 @@
     window.updateBookingPreviewMap = async function (forceFit = false) {
       initMapsIfNeeded();
       if (!bookingPreviewMap) return;
+      // The preview map is hidden in the booking flow (pins are set in the "Set on Map" picker);
+      // Leaflet cannot fit bounds in a 0x0 box, so skip drawing until it is visible.
+      const previewEl = document.getElementById("booking-preview-map");
+      if (!previewEl || previewEl.offsetWidth === 0 || previewEl.offsetHeight === 0) return;
       const seq = ++previewMapSeq;
       attachManualMapGuards(bookingPreviewMap, () => { previewUserInteracted = true; });
       bookingPreviewMap.invalidateSize();
@@ -3414,6 +3529,7 @@
       const timeRatePerMin = Math.max(0, Number(fareConfig.timeRatePerMin ?? DEFAULT_FARE_CONFIG.timeRatePerMin));
       const baseFare = Math.max(0, Number(fareConfig.baseFare ?? DEFAULT_FARE_CONFIG.baseFare));
 
+      syncHomeGpsBadge();
       const isSugo = serviceMode === "sugo";
       const dLoc = selectedDropoffId ? LOCATIONS.find((l) => l.id === selectedDropoffId) : null;
       const sugoPickupLoc = selectedSugoPickupId ? LOCATIONS.find((l) => l.id === selectedSugoPickupId) : null;
@@ -3425,18 +3541,18 @@
       const dropoffPillEl = document.getElementById("dropoff-action-pill");
 
       if (dLoc) {
-        dropoffCityEl.textContent = `${dLoc.city} • Drop-off Barangay`;
+        dropoffCityEl.textContent = `${dLoc.city} • ${customDropoffCoords ? "Pinned on Map" : "Barangay"}`;
         dropoffCityEl.classList.remove("hidden");
         dropoffCityEl.classList.add("block");
         dropoffNameEl.textContent = `${dLoc.name}, ${dLoc.city}`;
         dropoffNameEl.className = "text-sm font-bold text-slate-900 truncate block";
-        if (dropoffPillEl) dropoffPillEl.textContent = "Change";
+        setMapPill(dropoffPillEl, true);
       } else {
         dropoffCityEl.classList.add("hidden");
         dropoffCityEl.classList.remove("block");
-        dropoffNameEl.textContent = "Select Drop-off Barangay";
+        dropoffNameEl.textContent = "Set drop-off on map";
         dropoffNameEl.className = "text-sm font-semibold text-slate-400 truncate block";
-        if (dropoffPillEl) dropoffPillEl.textContent = "Select";
+        setMapPill(dropoffPillEl, false);
       }
 
       const sugoPickupCityEl = document.getElementById("sugo-pickup-display-city");
@@ -3444,18 +3560,18 @@
       const sugoPickupPillEl = document.getElementById("sugo-pickup-action-pill");
 
       if (sugoPickupLoc && sugoPickupNameEl) {
-        sugoPickupCityEl.textContent = `${sugoPickupLoc.city} • Pickup Barangay`;
+        sugoPickupCityEl.textContent = `${sugoPickupLoc.city} • ${customSugoPickupCoords ? "Pinned on Map" : "Barangay"}`;
         sugoPickupCityEl.classList.remove("hidden");
         sugoPickupCityEl.classList.add("block");
         sugoPickupNameEl.textContent = `${sugoPickupLoc.name}, ${sugoPickupLoc.city}`;
         sugoPickupNameEl.className = "text-sm font-bold text-slate-900 truncate block";
-        if (sugoPickupPillEl) sugoPickupPillEl.textContent = "Change";
+        setMapPill(sugoPickupPillEl, true);
       } else if (sugoPickupNameEl) {
         sugoPickupCityEl.classList.add("hidden");
         sugoPickupCityEl.classList.remove("block");
-        sugoPickupNameEl.textContent = "Select Pickup Barangay";
+        sugoPickupNameEl.textContent = "Set store / errand spot on map";
         sugoPickupNameEl.className = "text-sm font-semibold text-slate-400 truncate block";
-        if (sugoPickupPillEl) sugoPickupPillEl.textContent = "Select";
+        setMapPill(sugoPickupPillEl, false);
       }
 
       const cityEl = document.getElementById("pickup-display-city");
@@ -3525,6 +3641,246 @@
         return null;
       }
     }
+
+    // ================= Booking flow: Home -> Ride (1 step) / Sugo (2 steps) =================
+    function setMapPill(el, isSet) {
+      if (!el) return;
+      el.innerHTML = isSet
+        ? `<i class="fa-solid fa-pen-to-square"></i><span>Change Pin</span>`
+        : `<i class="fa-solid fa-map-location-dot"></i><span>Set on Map</span>`;
+    }
+
+    function syncHomeGpsBadge(state) {
+      const textEl = document.getElementById("home-gps-text");
+      const iconEl = document.getElementById("home-gps-icon");
+      if (!textEl || !iconEl) return;
+      if (customPickupCoords) {
+        const n = findNearestLocation(customPickupCoords.lat, customPickupCoords.lng);
+        textEl.textContent = `${n.name}, ${n.city}`;
+        iconEl.className = state === "locating" ? "fa-solid fa-rotate fa-spin text-emerald-600 text-xs shrink-0" : "fa-solid fa-location-dot text-emerald-600 text-xs shrink-0";
+      } else if (state === "locating") {
+        textEl.textContent = "Detecting your location...";
+        iconEl.className = "fa-solid fa-spinner fa-spin text-emerald-600 text-xs shrink-0";
+      } else {
+        textEl.textContent = "Tap to detect your GPS location";
+        iconEl.className = "fa-solid fa-location-crosshairs text-emerald-600 text-xs shrink-0";
+      }
+    }
+
+    // Which parts of the booking card are visible for the current service + Sugo step.
+    function applyBookingStep() {
+      const isSugo = serviceMode === "sugo";
+      const step1 = isSugo && sugoStep === 1;
+      const show = (id, on) => { const el = document.getElementById(id); if (el) el.classList.toggle("hidden", !on); };
+      show("sugo-fields-box", step1);
+      show("btn-sugo-next", step1);
+      show("sugo-summary", isSugo && !step1);
+      show("sugo-pickup-barangay-section", isSugo && !step1);
+      show("gps-location-section", !step1);
+      show("dropoff-barangay-section", !isSugo);
+      show("booking-estimate-box", !step1);
+      show("btn-submit-booking", !step1);
+      const pill = document.getElementById("booking-step-pill");
+      if (pill) { pill.classList.toggle("hidden", !isSugo); pill.textContent = `Step ${step1 ? 1 : 2} of 2`; }
+      const sub = document.getElementById("booking-card-subtitle");
+      if (sub) sub.textContent = isSugo ? (step1 ? "Store & Errand Details" : "Pickup & Drop-off Locations") : "Fare runs on Pick Up (Base Fare + Distance + Waiting Time).";
+      const card = document.getElementById("passenger-booking-card");
+      if (card) card.classList.toggle("eh-sugo-step1", step1);
+      if (isSugo && !step1) {
+        const store = document.getElementById("input-sugo-store").value.trim();
+        const msg = document.getElementById("input-sugo-message").value.trim();
+        document.getElementById("sugo-summary-store").textContent = store || "---";
+        document.getElementById("sugo-summary-message").textContent = msg || "---";
+      }
+    }
+
+    function setSugoStep(step) {
+      sugoStep = step === 2 ? 2 : 1;
+      applyBookingStep();
+    }
+
+    function autoDetectGpsForForm() {
+      if (!customPickupCoords && currentPassengerAccount && "geolocation" in navigator) triggerLiveGPS(false);
+    }
+
+    // Home vs booking form (only while there is no active booking).
+    function applyCustomerScreen(suspended) {
+      if (suspended === undefined) suspended = Boolean(currentPassengerAccount && isRecordSuspended(currentPassengerAccount));
+      const home = document.getElementById("customer-home-card");
+      const book = document.getElementById("passenger-booking-card");
+      const onHome = customerScreen === "home";
+      if (home) home.classList.toggle("hidden", suspended || !onHome);
+      if (book) book.classList.toggle("hidden", suspended || onHome);
+      applyBookingStep();
+      syncHomeGpsBadge();
+    }
+
+    window.openBookingScreen = function (mode) {
+      const isSugo = mode === "sugo";
+      customerScreen = isSugo ? "sugo" : "ride";
+      sugoStep = 1;
+      setServiceMode(isSugo ? "sugo" : "ride");
+      applyCustomerScreen();
+      const card = document.getElementById("passenger-booking-card");
+      if (card) card.scrollTop = 0;
+      if (isSugo) setTimeout(() => { const el = document.getElementById("input-sugo-store"); if (el && !el.value) el.focus({ preventScroll: true }); }, 120);
+      else autoDetectGpsForForm();
+    };
+
+    window.goSugoStep2 = function () {
+      const storeEl = document.getElementById("input-sugo-store");
+      const msgEl = document.getElementById("input-sugo-message");
+      if (!storeEl.value.trim()) { showToast("Please enter the store name (required).", "warning"); storeEl.focus(); return; }
+      if (!msgEl.value.trim()) { showToast("Please enter your Sugo message / order list.", "warning"); msgEl.focus(); return; }
+      setSugoStep(2);
+      const card = document.getElementById("passenger-booking-card");
+      if (card) card.scrollTop = 0;
+      autoDetectGpsForForm();
+      updateSelectedRouteUI();
+    };
+
+    window.editSugoDetails = function () {
+      setSugoStep(1);
+      setTimeout(() => document.getElementById("input-sugo-message").focus({ preventScroll: true }), 80);
+    };
+
+    window.goBackFromBooking = function () {
+      if (serviceMode === "sugo" && sugoStep === 2) { setSugoStep(1); return; }
+      customerScreen = "home";
+      sugoStep = 1;
+      applyCustomerScreen();
+    };
+
+    // ================= "Set on Map" picker =================
+    // Step 1 Area -> Step 2 Barangay (zooms the map, closes the list) -> Step 3 drag the map under the
+    // fixed center pin -> Step 4 Confirm: returns Area, Barangay and exact coordinates to the form.
+    let pickerMap = null, pickerTarget = "ride_dropoff", pickerArea = "", pickerLocId = "";
+    function pickerHint(step, text) {
+      document.getElementById("map-picker-step-num").textContent = String(step);
+      document.getElementById("map-picker-hint-text").textContent = text;
+    }
+    function pickerSyncAreas() {
+      document.querySelectorAll("#map-picker-areas .map-picker-area").forEach((b) => b.classList.toggle("is-active", b.getAttribute("data-area") === pickerArea));
+    }
+    function pickerSyncCoords() {
+      const el = document.getElementById("map-picker-coords");
+      if (!el) return;
+      if (!pickerMap || !pickerLocId) { el.textContent = "Pick a barangay, then drag the map so the pin sits on the exact spot."; return; }
+      const c = pickerMap.getCenter();
+      el.textContent = `Drag the map to fine-tune • ${c.lat.toFixed(5)}, ${c.lng.toFixed(5)}`;
+    }
+    function ensurePickerMap() {
+      if (pickerMap || typeof L === "undefined") return;
+      pickerMap = L.map("map-picker-map", { zoomControl: false, touchZoom: true, dragging: true, doubleClickZoom: true, bounceAtZoomLimits: false }).setView([8.5675, 124.4750], 12);
+      addMapTileLayers(pickerMap);
+      L.control.zoom({ position: "bottomright" }).addTo(pickerMap);
+      pickerMap.on("move", pickerSyncCoords);
+      pickerMap.on("moveend", pickerSyncCoords);
+    }
+    function pickerShowBarangay(loc) {
+      document.getElementById("map-picker-selected-city").textContent = loc.city;
+      document.getElementById("map-picker-selected-name").textContent = loc.name;
+      document.getElementById("map-picker-selected").classList.remove("hidden");
+      document.getElementById("map-picker-pin").classList.remove("hidden");
+      document.getElementById("map-picker-empty").classList.add("hidden");
+      document.getElementById("btn-map-picker-confirm").disabled = false;
+    }
+
+    window.openMapPicker = function (target = "ride_dropoff") {
+      pickerTarget = target === "sugo_pickup" ? "sugo_pickup" : "ride_dropoff";
+      const isPickup = pickerTarget === "sugo_pickup";
+      const tag = document.getElementById("map-picker-tag");
+      tag.textContent = isPickup ? "Pickup Location (Store / Errand Spot)" : "Drop-off Location";
+      tag.className = `text-[11px] font-bold uppercase tracking-wider ${isPickup ? "text-emerald-700" : "text-amber-600"}`;
+      document.getElementById("map-picker-title").textContent = isPickup ? "Set Store / Errand Spot on Map" : "Set Drop-off on Map";
+      const curId = isPickup ? selectedSugoPickupId : selectedDropoffId;
+      const curLoc = curId ? LOCATIONS.find((l) => l.id === curId) : null;
+      const curCoords = curLoc ? ((isPickup ? customSugoPickupCoords : customDropoffCoords) || { lat: curLoc.lat, lng: curLoc.lng }) : null;
+      pickerArea = curLoc ? curLoc.city : "";
+      pickerLocId = curLoc ? curLoc.id : "";
+      document.getElementById("map-picker-list").classList.add("hidden");
+      document.getElementById("map-picker-selected").classList.add("hidden");
+      document.getElementById("map-picker-pin").classList.add("hidden");
+      document.getElementById("map-picker-empty").classList.toggle("hidden", Boolean(curLoc));
+      document.getElementById("btn-map-picker-confirm").disabled = true;
+      pickerSyncAreas();
+      document.getElementById("map-picker-modal").classList.remove("hidden");
+      ensurePickerMap();
+      requestAnimationFrame(() => {
+        if (!pickerMap) return;
+        pickerMap.invalidateSize({ pan: false });
+        if (curLoc) {
+          pickerMap.setView([curCoords.lat, curCoords.lng], 17, { animate: false });
+          pickerShowBarangay(curLoc);
+          pickerHint(3, "Drag the map to place the pin on the exact spot");
+        } else {
+          pickerMap.setView([8.5675, 124.4750], 12, { animate: false });
+          pickerHint(1, "Select Area");
+        }
+        pickerSyncCoords();
+      });
+    };
+
+    window.closeMapPicker = function () {
+      document.getElementById("map-picker-modal").classList.add("hidden");
+    };
+
+    window.selectMapPickerArea = function (city) {
+      pickerArea = city;
+      pickerSyncAreas();
+      const list = sortBarangaysPoblacionFirst(LOCATIONS.filter((l) => l.city === city));
+      const listEl = document.getElementById("map-picker-list");
+      listEl.innerHTML = `<div class="px-3 pt-2 pb-1 text-[10px] font-extrabold uppercase tracking-wider text-slate-500">${escapeHTML(city)} • ${list.length} barangays</div>` +
+        list.map((loc) => `
+          <button type="button" data-loc="${loc.id}" onclick="playTapSound(); selectMapPickerBarangay('${loc.id}')"
+            class="w-full px-3.5 py-3 text-left rounded-xl flex items-center justify-between gap-3 transition ${loc.id === pickerLocId ? "bg-emerald-50 text-emerald-900" : "hover:bg-slate-50 text-slate-800"}">
+            <span class="text-sm font-bold truncate">${escapeHTML(loc.name)}</span>
+            <i class="fa-solid ${loc.id === pickerLocId ? "fa-circle-check text-emerald-600" : "fa-chevron-right text-slate-300"} text-xs shrink-0"></i>
+          </button>`).join("");
+      listEl.scrollTop = 0;
+      listEl.classList.remove("hidden");
+      pickerHint(2, `Select Barangay in ${city}`);
+    };
+
+    window.selectMapPickerBarangay = function (locId) {
+      const loc = LOCATIONS.find((l) => l.id === locId);
+      if (!loc) return;
+      pickerLocId = loc.id;
+      pickerArea = loc.city;
+      pickerSyncAreas();
+      document.getElementById("map-picker-list").classList.add("hidden");
+      pickerShowBarangay(loc);
+      ensurePickerMap();
+      if (pickerMap) { pickerMap.invalidateSize({ pan: false }); pickerMap.setView([loc.lat, loc.lng], 17); }
+      pickerHint(3, "Drag the map to place the pin on the exact spot");
+      pickerSyncCoords();
+    };
+
+    window.confirmMapPicker = function () {
+      if (!pickerMap || !pickerLocId) { showToast("Select an Area and Barangay first.", "warning"); return; }
+      const c = pickerMap.getCenter();
+      const coords = { lat: Number(c.lat.toFixed(6)), lng: Number(c.lng.toFixed(6)) };
+      let loc = LOCATIONS.find((l) => l.id === pickerLocId);
+      // If the pin was dragged well into another barangay, label it with the nearest one.
+      const nearest = findNearestLocation(coords.lat, coords.lng);
+      if (nearest && nearest.id !== loc.id && computeHaversineKm(coords.lat, coords.lng, loc.lat, loc.lng) > 1.5) loc = nearest;
+      if (pickerTarget === "sugo_pickup") {
+        selectedSugoPickupId = loc.id;
+        customSugoPickupCoords = coords;
+      } else {
+        selectedDropoffId = loc.id;
+        customDropoffCoords = coords;
+      }
+      previewUserInteracted = false;
+      closeMapPicker();
+      updateSelectedRouteUI();
+      const focusId = pickerTarget === "sugo_pickup" ? "input-sugo-pickup-note" : "input-dropoff-note";
+      setTimeout(() => {
+        const el = document.getElementById(focusId);
+        if (el) { el.focus(); try { el.scrollIntoView({ block: "center", behavior: "smooth" }); } catch (e) {} }
+      }, 60);
+      showToast(`Pin set: ${loc.name}, ${loc.city}`, "success");
+    };
 
     window.openLocationModal = function (target = "ride_dropoff") {
       activeLocationModalTarget = target;
@@ -3665,6 +4021,8 @@
     function focusMapOnUserGps(lat, lng) {
       initMapsIfNeeded();
       if (!bookingPreviewMap) return;
+      const previewEl = document.getElementById("booking-preview-map");
+      if (!previewEl || previewEl.offsetWidth === 0 || previewEl.offsetHeight === 0) return; // hidden: flyTo would yield NaN
       previewUserInteracted = false;
       previewAutoFitKey = `gps-focus:${lat.toFixed(5)},${lng.toFixed(5)}`;
       bookingPreviewMap.invalidateSize();
@@ -3799,19 +4157,20 @@
       const sugoMessage = document.getElementById("input-sugo-message").value.trim();
 
       if (isSugo) {
-        if (!sugoStore) {
-          showToast("Please enter the store name (required).", "warning");
-          document.getElementById("input-sugo-store").focus();
-          return;
-        }
-        if (!sugoMessage) {
-          showToast("Please enter your Sugo message or items.", "warning");
-          document.getElementById("input-sugo-message").focus();
+        if (!sugoStore || !sugoMessage) {
+          setSugoStep(1);
+          showToast(!sugoStore ? "Please enter the store name (required)." : "Please enter your Sugo message / order list.", "warning");
+          document.getElementById(!sugoStore ? "input-sugo-store" : "input-sugo-message").focus();
           return;
         }
         if (!selectedSugoPickupId) {
-          showToast("Please select a Pickup Barangay first.", "warning");
-          openLocationModal("sugo_pickup");
+          showToast("Set the store / errand spot on the map first.", "warning");
+          openMapPicker("sugo_pickup");
+          return;
+        }
+        if (!document.getElementById("input-sugo-pickup-note").value.trim()) {
+          showToast("Please enter the Pickup Zone / Landmark (required).", "warning");
+          document.getElementById("input-sugo-pickup-note").focus();
           return;
         }
       }
@@ -3831,21 +4190,21 @@
       const locNoteInput = document.getElementById("input-pickup-note");
       const locNote = locNoteInput.value.trim();
       if (!locNote) {
-        showToast(isSugo ? "Please enter a Drop-off Note / Purok (required)." : "Please enter a Location Note / Purok (required).", "warning");
+        showToast(isSugo ? "Please enter a Drop-off Note / Purok / Landmark (required)." : "Please enter a Pickup Note / Purok / Landmark (required).", "warning");
         locNoteInput.focus();
         return;
       }
 
       if (!isSugo && !selectedDropoffId) {
-        showToast("Please select your Drop-off Barangay first.", "warning");
-        openLocationModal("ride_dropoff");
+        showToast("Set your drop-off on the map first.", "warning");
+        openMapPicker("ride_dropoff");
         return;
       }
 
       const dropoffNoteInput = document.getElementById("input-dropoff-note");
       const dNote = isSugo ? locNote : dropoffNoteInput.value.trim();
       if (!isSugo && !dNote) {
-        showToast("Please enter a Drop-off Note / Purok (required).", "warning");
+        showToast("Please enter the Drop-off Zone / Landmark (required).", "warning");
         dropoffNoteInput.focus();
         return;
       }
@@ -3860,6 +4219,7 @@
       const gpsAreaText = `${route.dropoffLoc.name}, ${route.dropoffLoc.city}`;
       const rideGpsAreaText = `${route.pickupLoc.name}, ${route.pickupLoc.city}`;
       const sugoPickupLabel = `${route.pickupLoc.name}, ${route.pickupLoc.city}`;
+      const sugoPickupLandmark = isSugo ? document.getElementById("input-sugo-pickup-note").value.trim() : "";
       const generatedRefNo = `${isSugo ? "SG" : "BK"}-${String(EHatud.now()).slice(-6)}`;
       const nowMs = EHatud.now();
 
@@ -3873,12 +4233,12 @@
         passengerName: currentPassengerAccount.name,
         passengerPhone: currentPassengerAccount.phone,
         pickupName: isSugo ? sugoPickupLabel : rideGpsAreaText,
-        pickupMethod: isSugo ? "Barangay" : "Live GPS",
+        pickupMethod: isSugo ? (customSugoPickupCoords ? "Map Pin" : "Barangay") : "Live GPS",
         pickupCity: route.pickupLoc ? route.pickupLoc.city : "",
-        pickupNote: isSugo ? `Store: ${sugoStore}` : locNote,
+        pickupNote: isSugo ? sugoPickupLandmark : locNote,
         pickupCoords: route.pickupCoords ? { lat: Number(route.pickupCoords.lat), lng: Number(route.pickupCoords.lng) } : null,
         dropoffName: isSugo ? gpsAreaText : `${route.dropoffLoc.name}, ${route.dropoffLoc.city}`,
-        dropoffMethod: isSugo ? "Live GPS" : "Barangay",
+        dropoffMethod: isSugo ? "Live GPS" : (customDropoffCoords ? "Map Pin" : "Barangay"),
         dropoffNote: dNote,
         dropoffCoords: route.dropoffCoords ? { lat: Number(route.dropoffCoords.lat), lng: Number(route.dropoffCoords.lng) } : null,
         distance: route.distance,
@@ -3929,7 +4289,10 @@
         if (isSugo) {
           document.getElementById("input-sugo-message").value = "";
           document.getElementById("input-sugo-store").value = "";
+          document.getElementById("input-sugo-pickup-note").value = "";
         }
+        customerScreen = "home"; // after the trip ends the customer lands on the Home selection screen
+        sugoStep = 1;
 
         lastKnownStatus = "pending";
         lastKnownMeterStarted = false;
@@ -3957,7 +4320,7 @@
       } finally {
         btn.disabled = false;
         const stillSugo = serviceMode === "sugo";
-        btn.innerHTML = `<i id="btn-submit-icon" class="fa-solid ${stillSugo ? "fa-bag-shopping" : "fa-motorcycle"}"></i><span id="btn-submit-label">${stillSugo ? "Send Sugo Now" : "Book E-Hatud Now"}</span>`;
+        btn.innerHTML = `<i id="btn-submit-icon" class="fa-solid ${stillSugo ? "fa-bag-shopping" : "fa-motorcycle"}"></i><span id="btn-submit-label">${stillSugo ? "Book Sugo Now" : "Book Ride Now"}</span>`;
         syncMaintenanceUI();
       }
     }
@@ -4115,14 +4478,16 @@
       const book = document.getElementById("passenger-booking-card");
       const trip = document.getElementById("passenger-tracker-card");
       const app = document.getElementById("passenger-app-content");
-      const fit = Boolean(currentPassengerAccount && app && !app.classList.contains("hidden") && book && !book.classList.contains("hidden") && trip && trip.classList.contains("hidden"));
+      const home = document.getElementById("customer-home-card");
+      const formOrHome = (book && !book.classList.contains("hidden")) || (home && !home.classList.contains("hidden"));
+      const fit = Boolean(currentPassengerAccount && app && !app.classList.contains("hidden") && formOrHome && trip && trip.classList.contains("hidden"));
       if (document.body.classList.contains("eh-book-fit") !== fit) {
         document.body.classList.toggle("eh-book-fit", fit);
         requestAnimationFrame(() => { try { if (bookingPreviewMap) bookingPreviewMap.invalidateSize({ pan: false }); } catch (e) {} });
       }
     }
     new MutationObserver(syncBookingFitLayout).observe(document.getElementById("passenger-app-content"), { attributes: true, attributeFilter: ["class"], subtree: true });
-    ["passenger-booking-card", "passenger-tracker-card"].forEach((id) => {
+    ["passenger-booking-card", "passenger-tracker-card", "customer-home-card"].forEach((id) => {
       const el = document.getElementById(id);
       if (el) new MutationObserver(syncBookingFitLayout).observe(el, { attributes: true, attributeFilter: ["class"] });
     });
@@ -4158,8 +4523,7 @@
         trackerCard.classList.add("hidden");
         setTripLayout(false);
         syncTripChat(null);
-        bookingCard.classList.toggle("hidden", suspended);
-        if (!suspended) updateBookingPreviewMap();
+        applyCustomerScreen(suspended);
         return;
       }
 
@@ -4175,8 +4539,7 @@
         trackerCard.classList.add("hidden");
         setTripLayout(false);
         syncTripChat(null);
-        bookingCard.classList.toggle("hidden", suspended);
-        if (!suspended) updateBookingPreviewMap();
+        applyCustomerScreen(suspended);
         if (booking && booking.status === "cancelled") {
           showToast(booking.cancelledBy && booking.cancelledBy !== currentPassengerAccount.id ? "Request was cancelled by rider." : "Request was cancelled.", "info");
         }
@@ -4192,8 +4555,7 @@
         trackerCard.classList.add("hidden");
         setTripLayout(false);
         syncTripChat(null);
-        bookingCard.classList.toggle("hidden", suspended);
-        if (!suspended) updateBookingPreviewMap();
+        applyCustomerScreen(suspended);
         playChimeSound();
         const finalFare = booking.meterFare ?? booking.fare ?? booking.estimateFare ?? 0;
         const items = booking.serviceType === "sugo" ? Math.round(Number(booking.itemCost) || 0) : 0;
@@ -4217,6 +4579,7 @@
 
       trackerCard.classList.remove("hidden");
       bookingCard.classList.add("hidden");
+      document.getElementById("customer-home-card").classList.add("hidden");
       setTripLayout(true);
       syncTripChat(booking);
 
@@ -4327,7 +4690,7 @@
 
       const pNoteEl = document.getElementById("tracker-pickup-note");
       // Sugo: the store is shown on its own row inside the route card, so the "Store: X" pickup note is not repeated.
-      if (booking.pickupNote && !isSugo) {
+      if (booking.pickupNote && !(isSugo && /^store:/i.test(String(booking.pickupNote).trim()))) {
         pNoteEl.textContent = `"${booking.pickupNote}"`;
         pNoteEl.classList.remove("hidden");
       } else {
@@ -4364,8 +4727,8 @@
         statusTitle.textContent = meterStarted
           ? (meterCalc.isPaused ? "Meter Paused • On Hold" : "Picked Up")
           : (booking.arrivedAtMs
-            ? (isSugo ? "Rider Arrived at Store" : "Rider Has Arrived")
-            : "Rider Assigned • Heading to Pick-up");
+            ? (isSugo ? "Rider Details • Arrived at Store" : "Rider Details • Rider Has Arrived")
+            : "Rider Details • Heading to Pick-up");
         if (cancelBtn) {
           cancelBtn.disabled = true;
           cancelBtn.className = "min-h-[40px] px-3.5 rounded-xl bg-slate-100 text-slate-400 font-semibold text-xs border border-slate-200 cursor-not-allowed opacity-60 shrink-0";
@@ -4375,7 +4738,7 @@
         statusIcon.className = "w-10 h-10 rounded-full bg-amber-100 text-amber-600 flex items-center justify-center animate-soft-pulse";
         statusIcon.innerHTML = `<i class="fa-solid fa-magnifying-glass-location"></i>`;
         statusTitle.className = "text-xs font-extrabold uppercase tracking-wider text-amber-600";
-        statusTitle.textContent = "Finding a Rider...";
+        statusTitle.textContent = "Searching for Rider...";
         if (cancelBtn) {
           cancelBtn.disabled = false;
           cancelBtn.className = "min-h-[40px] px-3.5 rounded-xl bg-slate-100 hover:bg-red-50 text-slate-600 hover:text-red-600 font-semibold text-xs border border-slate-200 transition shrink-0";
