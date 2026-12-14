@@ -748,7 +748,6 @@ body.eh-rider-trip #rider-active-card [data-trip-action] { min-height: 44px; pad
   body.eh-rider-trip #rider-shell > header { padding-top: 4px; padding-bottom: 4px; }
   body.eh-rider-trip .eh-store-box { padding: 5px 9px; }
   body.eh-rider-trip .eh-sugo-msg-box { padding: 5px 9px; }
-  body.eh-rider-trip #rider-active-card .eh-box-text { -webkit-line-clamp: 3; display: -webkit-box; -webkit-box-orient: vertical; overflow: hidden; }
 }
 /* Meter rows side by side during an active trip (saves vertical space). */
 body.eh-rider-trip #rider-meter-box { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); column-gap: 8px; }
@@ -852,3 +851,31 @@ body.eh-book-fit #passenger-booking-card.eh-sugo-step1 #input-sugo-message { fle
 body.eh-book-fit #customer-home-card:not(.hidden) { flex: 1 1 auto; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: clamp(.5rem, 1.6vh, .85rem); }
 body.eh-book-fit #customer-home-card > * { margin-top: 0 !important; flex-shrink: 0; }
 body.eh-book-fit #customer-home-card .eh-home-action { flex: 1 1 0; max-height: 11rem; min-height: 5.5rem; }
+
+/* ===== v15: Rider active trip — single meter toggle, expanded map, full Sugo order list ===== */
+.eh-retired { display: none !important; }
+.eh-meter-toggle { background: #059669; box-shadow: 0 8px 16px -10px rgba(5, 150, 105, .9); }
+.eh-meter-toggle:hover { background: #047857; }
+.eh-meter-toggle[data-meter-state="resume"] { background: #d97706; box-shadow: 0 8px 16px -10px rgba(217, 119, 6, .9); }
+.eh-meter-toggle[data-meter-state="resume"]:hover { background: #b45309; }
+.eh-meter-toggle[data-meter-state="pause"] { background: #fff; color: #b91c1c; border: 2px solid #fca5a5; box-shadow: none; }
+.eh-meter-toggle[data-meter-state="pause"]:hover { background: #fef2f2; }
+/* The Sugo Message / Order List is shown in full (no clamping) so every item is readable. */
+#rider-active-card .eh-sugo-msg-box .eh-box-text { display: block; -webkit-line-clamp: unset; overflow: visible; white-space: pre-line; }
+/* The space freed by the old Pause bar goes to the Live Map. */
+body.eh-rider-trip #rider-active-card #rider-map-wrap { min-height: clamp(150px, 26vh, 260px); }
+@media (max-height: 740px) {
+  body.eh-rider-trip #rider-active-card #rider-map-wrap { min-height: 140px; }
+}
+/* Customer tracker: keep the status title on one line so longer stages never push Cancel below the fold. */
+#tracker-status-title { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+/* Active trip on a phone: details scroll inside their own block; map + meter toggle + actions never get covered. */
+body.eh-rider-trip #rider-active-card { overflow: hidden; }
+body.eh-rider-trip #rider-active-card > #rider-trip-details {
+  flex: 0 1 auto; min-height: 72px; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch;
+  display: flex; flex-direction: column; gap: clamp(5px, 0.9vh, 10px); scroll-padding-block: 8px;
+}
+body.eh-rider-trip #rider-trip-details > * { margin-top: 0 !important; flex-shrink: 0; }
+body.eh-rider-trip #rider-active-card > #rider-map-wrap { flex: 1 0 auto; }
+body.eh-rider-trip #rider-trip-actions { position: static; box-shadow: none; padding-top: 0; }
+body.eh-rider-trip #rider-meter-bottom-total { font-size: 1.4rem; }
