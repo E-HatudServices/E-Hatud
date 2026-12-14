@@ -604,11 +604,13 @@
               <a id="rider-call-passenger" href="tel:" onclick="playTapSound()" title="Call Passenger"
                 class="min-h-[36px] px-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold flex items-center gap-1.5 shadow-xs transition shrink-0">
                 <i class="fa-solid fa-phone"></i>
-                <span>Call Passenger</span>
+                <span id="rider-call-label">Call Passenger</span>
               </a>
             </div>
           </div>
 
+          <!-- Trip details (fare + locations). On a phone this block scrolls on its own so the map and buttons stay fully visible. -->
+          <div id="rider-trip-details" class="space-y-4">
           <!-- Fare breakdown: Base Fare -> Distance -> Waiting Time -> Store Receipt (Sugo) -> Total -->
           <div id="rider-meter-box" class="eh-meter rounded-xl border border-emerald-200 bg-emerald-50/60 p-3 space-y-2 text-xs">
             <div class="flex items-center justify-between">
@@ -690,6 +692,8 @@
             </div>
           </div>
 
+          </div>
+
           <div id="rider-map-wrap" class="eh-map-wrap space-y-1.5">
             <div class="flex items-center justify-between text-[11px] gap-2">
               <span class="font-bold text-slate-700 flex items-center gap-1.5">
@@ -713,27 +717,29 @@
               <i class="fa-solid fa-location-pin-lock"></i>
               <span id="btn-rider-arrived-label">Arrived at Customer</span>
             </button>
-            <button type="button" id="btn-rider-pickup" data-trip-action onclick="playTapSound(); startPickupMeter()"
-              class="hidden w-full min-h-[44px] px-4 rounded-xl bg-amber-500 hover:bg-amber-600 text-white font-extrabold text-xs shadow-sm flex items-center justify-center gap-2 transition">
-              <i class="fa-solid fa-play"></i>
-              <span id="btn-rider-pickup-label">Pick Up Passenger (Start Meter)</span>
+            <!-- Single meter toggle: Start Meter -> Pause Meter <-> Resume Meter (one button, one slot). -->
+            <button type="button" id="btn-rider-pickup" data-trip-action data-meter-state="start" onclick="playTapSound(); toggleRiderMeter()"
+              class="eh-meter-toggle hidden w-full min-h-[48px] px-4 rounded-xl text-white font-extrabold text-sm shadow-sm flex items-center justify-center gap-2 transition">
+              <i id="btn-rider-pickup-icon" class="fa-solid fa-play"></i>
+              <span id="btn-rider-pickup-label">Start Meter</span>
             </button>
 
             <div class="eh-rider-actions grid grid-cols-2 gap-2.5">
-              <button type="button" data-trip-action onclick="playTapSound(); cancelRideAsRider()"
+              <button type="button" id="btn-rider-cancel" data-trip-action onclick="playTapSound(); cancelRideAsRider()"
                 class="min-h-[44px] px-3 rounded-xl bg-slate-100 hover:bg-slate-200 border border-slate-300 text-slate-700 font-bold text-xs flex items-center justify-center gap-1.5 transition">
                 <i class="fa-solid fa-ban"></i>
                 <span>Cancel</span>
               </button>
 
-              <button type="button" data-trip-action onclick="playTapSound(); completeActiveRide()"
+              <button type="button" id="btn-rider-complete" data-trip-action onclick="playTapSound(); riderCompleteAction()"
                 class="min-h-[44px] px-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-xs shadow-sm flex items-center justify-center gap-1.5 transition">
-                <i class="fa-solid fa-flag-checkered"></i>
+                <i id="btn-rider-complete-icon" class="fa-solid fa-flag-checkered"></i>
                 <span id="btn-rider-complete-label">Complete Trip</span>
               </button>
             </div>
 
-            <div id="rider-emergency-meter-box" class="hidden pt-2 mt-1 border-t border-slate-200/80">
+            <!-- Legacy separate Pause bar: replaced by the single meter toggle above; kept hidden for compatibility. -->
+            <div id="rider-emergency-meter-box" class="hidden eh-retired pt-2 mt-1 border-t border-slate-200/80">
               <button type="button" id="btn-rider-pause-meter" data-trip-action onclick="playTapSound(); togglePauseMeter()"
                 class="w-full min-h-[36px] px-3 rounded-xl bg-red-50 hover:bg-red-100 border border-red-300 text-red-700 font-bold text-xs flex items-center justify-center gap-1.5 transition">
                 <i id="btn-rider-pause-icon" class="fa-solid fa-pause"></i>
@@ -2606,7 +2612,7 @@
       const isSugo = booking.serviceType === "sugo";
       const itemRow = document.getElementById("rider-meter-itemcost-row");
       const dueRow = document.getElementById("rider-meter-totaldue-row");
-      if (itemRow) itemRow.classList.toggle("hidden", !isSugo);
+      if (itemRow) itemRow.classList.toggle("hidden", !isSugo || !(booking.meterStartedAtMs || booking.arrivedAtMs));
       if (dueRow) dueRow.classList.add("hidden");
       const itemEl = document.getElementById("rider-meter-itemcost");
       const dueEl = document.getElementById("rider-meter-totaldue");
@@ -2875,15 +2881,53 @@
       }
     };
 
-    window.togglePauseMeter = async function () {
+    // One button below the map: Start Meter (after Arrived) -> Pause Meter <-> Resume Meter.
+    window.toggleRiderMeter = async function () {
+      const active = getMyActiveBooking();
+      if (!active) return;
+      if (!active.meterStartedAtMs) return startPickupMeter();
+      return togglePauseMeter({ confirm: false });
+    };
+
+    // Sugo: the right-hand action is "Items Picked Up" first, then "Complete Sugo".
+    window.markItemsPickedUp = async function () {
+      if (tripActionBusy) return;
+      if (isMaintenanceActiveForRider()) {
+        showToast(maintenanceConfig.message || "Rider actions disabled during maintenance.", "warning");
+        return;
+      }
+      const active = getMyActiveBooking();
+      if (!active || active.serviceType !== "sugo" || active.itemsPickedUpAtMs) return;
+      if (!active.arrivedAtMs) {
+        showToast("Tap \"Arrived at Store\" first.", "warning");
+        return;
+      }
+      setTripActionBusy(true);
+      try {
+        const ok = await patchBooking(active.id, { itemsPickedUpAtMs: EHatud.now(), riderStage: "items_picked_up" }, { guard: true });
+        if (ok) showToast("Items picked up. Customer notified — head to the drop-off.", "success");
+      } finally {
+        setTripActionBusy(false);
+      }
+    };
+
+    window.riderCompleteAction = function () {
+      const active = getMyActiveBooking();
+      if (!active) return;
+      if (active.serviceType === "sugo" && !active.itemsPickedUpAtMs) return markItemsPickedUp();
+      return completeActiveRide();
+    };
+
+    window.togglePauseMeter = async function (opts = {}) {
       if (tripActionBusy) return;
       const active = getMyActiveBooking();
       if (!active || !active.meterStartedAtMs) return;
+      const needConfirm = opts.confirm !== false;
 
       setTripActionBusy(true);
       try {
         if (!active.meterPaused) {
-          const ok = await askConfirm(
+          const ok = !needConfirm || await askConfirm(
             "Pause Meter (Emergency)?",
             "Hold time and distance computation during an emergency so the customer is not overcharged?"
           );
@@ -2910,7 +2954,7 @@
           EHatud.voice.meterEvent("paused", `${live.id}:${pausedAt}`);
           showToast("Meter paused for emergency.", "warning");
         } else {
-          const ok = await askConfirm(
+          const ok = !needConfirm || await askConfirm(
             "Resume Meter?",
             "Continue running the meter from where it was paused?"
           );
@@ -3372,6 +3416,9 @@
         }
 
         const callBtn = document.getElementById("rider-call-passenger");
+        const callLabel = document.getElementById("rider-call-label");
+        if (callLabel) callLabel.textContent = isSugo ? "Call Customer" : "Call Passenger";
+        if (callBtn) callBtn.title = isSugo ? "Call Customer" : "Call Passenger";
         if (active.passengerPhone) {
           callBtn.href = `tel:${active.passengerPhone.replace(/\s+/g, "")}`;
           callBtn.classList.remove("opacity-50", "pointer-events-none");
@@ -3405,7 +3452,9 @@
           const savedReceipt = Number(active.itemCost ?? active.itemsReceiptTotal);
           itemInput.value = savedReceipt > 0 ? String(savedReceipt) : "";
         }
-        if (isSugo) document.getElementById("rider-meter-itemcost-row").classList.remove("hidden");
+        // Store Receipt row (Sugo) appears once the rider is at the store; before that it is always ₱0.
+        const itemCostRow = document.getElementById("rider-meter-itemcost-row");
+        if (itemCostRow) itemCostRow.classList.toggle("hidden", !isSugo || !(meterStarted || active.arrivedAtMs));
 
         // Step button: Arrived at Customer/Store -> Pick Up (start meter). Hidden once arrived or the meter runs.
         const arrivedBtn = document.getElementById("btn-rider-arrived");
@@ -3428,9 +3477,7 @@
         const pauseBtn = document.getElementById("btn-rider-pause-meter");
         const pauseIcon = document.getElementById("btn-rider-pause-icon");
         const pauseLabel = document.getElementById("btn-rider-pause-label");
-        if (emergencyBox) {
-          emergencyBox.classList.toggle("hidden", !meterStarted);
-        }
+        if (emergencyBox) emergencyBox.classList.add("hidden"); // replaced by the single meter toggle
         if (pauseBtn && pauseIcon && pauseLabel) {
           if (meterPaused) {
             pauseBtn.className = "w-full min-h-[36px] px-3 rounded-xl bg-amber-100 hover:bg-amber-200 border border-amber-400 text-amber-900 font-extrabold text-xs flex items-center justify-center gap-1.5 transition";
@@ -3474,20 +3521,25 @@
           dropoffLabel.textContent = "DROP-OFF AREA";
           dropoffBadge.textContent = active.dropoffMethod || "Sugo Drop-off";
           pickupBtn.classList.toggle("hidden", !meterGateOpen);
-          pickupBtnLabel.textContent = meterStarted ? "Sugo Meter Running" : "Start Sugo Meter";
-          completeBtnLabel.textContent = "Complete Sugo";
+          completeBtnLabel.textContent = active.itemsPickedUpAtMs ? "Complete Sugo" : "Items Picked Up";
         } else {
           sugoBox.classList.add("hidden");
           if (pickupLabelEl) pickupLabelEl.textContent = "PICKUP AREA";
           if (pickupBadgeEl) pickupBadgeEl.textContent = active.pickupMethod || "Live GPS";
           dropoffLabel.textContent = "DROP-OFF BARANGAY";
-          dropoffBadge.textContent = "Barangay";
+          dropoffBadge.textContent = active.dropoffMethod || "Barangay";
           pickupBtn.classList.toggle("hidden", !meterGateOpen);
-          pickupBtnLabel.textContent = meterStarted
-            ? (meterPaused ? "Meter Paused" : "Meter Running")
-            : "Pick Up Passenger (Start Meter)";
           completeBtnLabel.textContent = "Complete Trip";
         }
+        // Single meter toggle: label/icon/colour follow the RTDB meter state (survives reloads).
+        const meterState = !meterStarted ? "start" : (meterPaused ? "resume" : "pause");
+        pickupBtn.setAttribute("data-meter-state", meterState);
+        pickupBtnLabel.textContent = meterState === "start" ? "Start Meter" : (meterState === "resume" ? "Resume Meter" : "Pause Meter");
+        const pickupIconEl = document.getElementById("btn-rider-pickup-icon");
+        if (pickupIconEl) pickupIconEl.className = meterState === "pause" ? "fa-solid fa-pause" : "fa-solid fa-play";
+        pickupBtn.title = pickupBtnLabel.textContent;
+        const completeIconEl = document.getElementById("btn-rider-complete-icon");
+        if (completeIconEl) completeIconEl.className = isSugo && !active.itemsPickedUpAtMs ? "fa-solid fa-basket-shopping" : "fa-solid fa-flag-checkered";
 
         const cleanActivePickup = sanitizeLocationText(active.pickupName, active.pickupCoords);
         const cleanActiveDropoff = sanitizeLocationText(active.dropoffName, active.dropoffCoords || active.pickupCoords);

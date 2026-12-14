@@ -4725,7 +4725,7 @@
         statusIcon.innerHTML = `<i class="fa-solid ${isSugo ? "fa-bag-shopping" : "fa-motorcycle"}"></i>`;
         statusTitle.className = "text-xs font-extrabold uppercase tracking-wider text-emerald-700";
         statusTitle.textContent = meterStarted
-          ? (meterCalc.isPaused ? "Meter Paused • On Hold" : "Picked Up")
+          ? (meterCalc.isPaused ? "Meter Paused • On Hold" : (isSugo && booking.itemsPickedUpAtMs ? "Items Picked Up • On the Way" : "Picked Up"))
           : (booking.arrivedAtMs
             ? (isSugo ? "Rider Details • Arrived at Store" : "Rider Details • Rider Has Arrived")
             : "Rider Details • Heading to Pick-up");
