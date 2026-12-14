@@ -319,13 +319,9 @@
             </div>
           </div>
 
+          <!-- Feedback lives on each Booking & Sugo History card below (tied to that trip and its rider). -->
           <div class="pt-2.5 border-t border-slate-200/80 flex items-center justify-between gap-2">
-            <button type="button" onclick="playTapSound(); closeSettingsModal(); openFeedbackModal('Suggestion')"
-              class="flex-1 min-h-[38px] px-3 rounded-xl bg-white hover:bg-emerald-50 border border-slate-200 text-slate-700 hover:text-emerald-700 text-xs font-bold flex items-center justify-center gap-1.5 transition">
-              <i class="fa-solid fa-comment-dots"></i>
-              <span>Feedback</span>
-            </button>
-            <button type="button" onclick="playTapSound(); closeSettingsModal(); logoutPassengerAccount()"
+            <button type="button" id="btn-settings-logout" onclick="playTapSound(); closeSettingsModal(); logoutPassengerAccount()"
               class="flex-1 min-h-[38px] px-3 rounded-xl bg-red-50 hover:bg-red-100 border border-red-200 text-red-600 text-xs font-bold flex items-center justify-center gap-1.5 transition">
               <i class="fa-solid fa-right-from-bracket"></i>
               <span>Log Out</span>
@@ -449,8 +445,8 @@
     <div class="bg-white w-full max-w-[480px] rounded-t-3xl sm:rounded-2xl border border-slate-200 shadow-2xl flex flex-col max-h-[90vh]">
       <div class="p-4 border-b border-slate-100 flex items-center justify-between">
         <div>
-          <span class="text-[11px] font-bold uppercase tracking-wider text-emerald-600">Passenger Voice</span>
-          <h3 class="text-base font-extrabold text-slate-900">Suggestion, Comment, or Report</h3>
+          <span id="fb-modal-kicker" class="text-[11px] font-bold uppercase tracking-wider text-emerald-600">Passenger Voice</span>
+          <h3 id="fb-modal-title" class="text-base font-extrabold text-slate-900">Suggestion, Comment, or Report</h3>
         </div>
         <button type="button" onclick="playTapSound(); closeFeedbackModal()" class="w-9 h-9 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-600 flex items-center justify-center">
           <i class="fa-solid fa-xmark"></i>
@@ -458,6 +454,24 @@
       </div>
 
       <form id="feedback-form" onsubmit="submitPassengerFeedback(event)" class="p-4 space-y-3.5 overflow-y-auto">
+        <!-- Trip context: filled when Feedback is opened from a Booking & Sugo History card; sent with the feedback. -->
+        <div id="fb-trip-context" class="hidden rounded-xl border border-emerald-200 bg-emerald-50/70 p-3 space-y-1.5">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-[10px] font-extrabold uppercase tracking-wider text-emerald-700">Trip Details (sent to Admin)</span>
+            <span id="fb-trip-service" class="text-[10px] font-extrabold uppercase px-1.5 py-0.5 rounded bg-emerald-600 text-white shrink-0">RIDE</span>
+          </div>
+          <dl class="grid grid-cols-[auto,1fr] gap-x-2.5 gap-y-1 text-xs">
+            <dt class="font-bold text-slate-500">Ref</dt>
+            <dd id="fb-trip-ref" class="font-extrabold text-slate-900 break-all">—</dd>
+            <dt class="font-bold text-slate-500">Rider</dt>
+            <dd id="fb-trip-rider" class="font-semibold text-slate-800 break-words">—</dd>
+            <dt id="fb-trip-store-label" class="hidden font-bold text-slate-500">Store</dt>
+            <dd id="fb-trip-store" class="hidden font-semibold text-slate-800 break-words">—</dd>
+            <dt class="font-bold text-slate-500">Route</dt>
+            <dd id="fb-trip-route" class="font-semibold text-slate-800 break-words">—</dd>
+          </dl>
+        </div>
+
         <div>
           <label class="block text-xs font-bold text-slate-700 mb-1.5">Select Type *</label>
           <div class="grid grid-cols-3 gap-2">
@@ -479,7 +493,7 @@
           </div>
         </div>
 
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+        <div id="fb-identity-fields" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
           <div>
             <label class="block text-xs font-bold text-slate-700 mb-1">Your Name</label>
             <input type="text" id="fb-name" readonly
@@ -1340,6 +1354,8 @@
 
     let modalCityFilter = ""; // no "All" chip: the user picks an area (search still covers every area)
     let selectedFeedbackType = "Suggestion";
+    let feedbackTripContext = null; // set when Feedback is opened from a history card
+    const STORAGE_KEY_TRIP_FEEDBACK_SENT = "e_hatud_trip_feedback_sent_v1";
     let draftRegisterPhoto = "";
 
     let allBookings = [];
@@ -2579,6 +2595,8 @@
         showToast("Please Log In or Create an Account first.", "warning");
         return;
       }
+      feedbackTripContext = null;
+      applyFeedbackModalMode();
       setFeedbackType(type);
       document.getElementById("fb-name").value = currentPassengerAccount.name;
       document.getElementById("fb-contact").value = currentPassengerAccount.phone;
@@ -2586,8 +2604,88 @@
       setTimeout(() => document.getElementById("fb-message").focus(), 100);
     };
 
+    // Builds the trip summary that travels with per-trip feedback, so Admin can see the booking and its rider.
+    function buildTripFeedbackContext(item) {
+      const isSugo = item.serviceType === "sugo";
+      const pLabel = sanitizeLocationText(item.pickupName, item.pickupCoords);
+      const dLabel = sanitizeLocationText(item.dropoffName, item.dropoffCoords);
+      const riderName = String(item.riderName || "").trim();
+      const riderId = String(item.riderId || "").trim();
+      return {
+        bookingId: String(item.id || ""),
+        bookingRef: getBookingRefNo(item),
+        serviceType: isSugo ? "SUGO" : "RIDE",
+        riderId: riderId || null,
+        riderName: riderName || null,
+        riderPhone: String(item.riderPhone || "").trim() || null,
+        riderPlate: String(item.riderPlate || "").trim() || null,
+        routeSummary: `${pLabel} → ${dLabel}`,
+        storeName: isSugo ? (String(item.sugoStore || "").trim() || null) : null,
+        tripStatus: String(item.status || "pending"),
+        tripCreatedAtMs: Number(item.createdAtMs) || null
+      };
+    }
+
+    function applyFeedbackModalMode() {
+      const ctx = feedbackTripContext;
+      document.getElementById("fb-trip-context").classList.toggle("hidden", !ctx);
+      document.getElementById("fb-identity-fields").classList.toggle("hidden", !!ctx);
+      document.getElementById("fb-modal-kicker").textContent = ctx ? "Trip Feedback" : "Passenger Voice";
+      document.getElementById("fb-modal-title").textContent = ctx ? "Feedback for this Trip" : "Suggestion, Comment, or Report";
+      if (!ctx) return;
+      document.getElementById("fb-trip-service").textContent = ctx.serviceType;
+      document.getElementById("fb-trip-ref").textContent = ctx.bookingRef;
+      document.getElementById("fb-trip-rider").textContent = (ctx.riderName || ctx.riderId)
+        ? [ctx.riderName || "Rider", ctx.riderId ? `(ID: ${ctx.riderId})` : ""].filter(Boolean).join(" ")
+        : "No rider assigned";
+      const hasStore = !!ctx.storeName;
+      document.getElementById("fb-trip-store-label").classList.toggle("hidden", !hasStore);
+      document.getElementById("fb-trip-store").classList.toggle("hidden", !hasStore);
+      document.getElementById("fb-trip-store").textContent = ctx.storeName || "—";
+      document.getElementById("fb-trip-route").textContent = ctx.routeSummary;
+    }
+
+    window.openTripFeedback = function (bookingId) {
+      if (!currentPassengerAccount) {
+        showToast("Please Log In or Create an Account first.", "warning");
+        return;
+      }
+      const item = allBookings.find((b) => b && String(b.id) === String(bookingId));
+      if (!item) {
+        showToast("That trip is no longer in your history.", "error");
+        return;
+      }
+      feedbackTripContext = buildTripFeedbackContext(item);
+      applyFeedbackModalMode();
+      setFeedbackType(item.status === "cancelled" ? "Report" : "Comment");
+      document.getElementById("fb-name").value = currentPassengerAccount.name;
+      document.getElementById("fb-contact").value = currentPassengerAccount.phone;
+      document.getElementById("feedback-modal").classList.remove("hidden");
+      setTimeout(() => document.getElementById("fb-message").focus(), 100);
+    };
+
+    function loadTripFeedbackSent() {
+      try {
+        const all = JSON.parse(localStorage.getItem(STORAGE_KEY_TRIP_FEEDBACK_SENT) || "{}");
+        const mine = currentPassengerAccount && all && typeof all === "object" ? all[currentPassengerAccount.id] : null;
+        return mine && typeof mine === "object" ? mine : {};
+      } catch (e) { return {}; }
+    }
+
+    function markTripFeedbackSent(bookingId) {
+      if (!currentPassengerAccount || !bookingId) return;
+      try {
+        const all = JSON.parse(localStorage.getItem(STORAGE_KEY_TRIP_FEEDBACK_SENT) || "{}") || {};
+        const mine = all[currentPassengerAccount.id] && typeof all[currentPassengerAccount.id] === "object" ? all[currentPassengerAccount.id] : {};
+        mine[bookingId] = EHatud.now();
+        all[currentPassengerAccount.id] = mine;
+        localStorage.setItem(STORAGE_KEY_TRIP_FEEDBACK_SENT, JSON.stringify(all));
+      } catch (e) {}
+    }
+
     window.closeFeedbackModal = function () {
       document.getElementById("feedback-modal").classList.add("hidden");
+      feedbackTripContext = null;
     };
 
     window.setFeedbackType = function (type) {
@@ -2646,6 +2744,11 @@
         status: "unread",
         createdAtMs: EHatud.now()
       };
+      const tripCtx = feedbackTripContext;
+      if (tripCtx) {
+        Object.assign(feedbackPayload, { source: "history" }, tripCtx);
+        feedbackPayload.contact = currentPassengerAccount.phone;
+      }
 
       try {
         if (isFirebaseLive && rtdb) {
@@ -2664,7 +2767,13 @@
         document.getElementById("fb-message").value = "";
         closeFeedbackModal();
         playChimeSound();
-        showToast(`${selectedFeedbackType} sent to Admin!`, "success");
+        if (tripCtx) {
+          markTripFeedbackSent(tripCtx.bookingId);
+          renderPassengerHistory();
+          showToast(`Feedback for ${tripCtx.bookingRef} sent to Admin!`, "success");
+        } else {
+          showToast(`${selectedFeedbackType} sent to Admin!`, "success");
+        }
       } catch (err) {
         showToast("Unable to send right now. Please try again.", "error");
       } finally {
@@ -3180,6 +3289,17 @@
         return;
       }
 
+      if (!listEl.dataset.fbBound) {
+        listEl.dataset.fbBound = "1";
+        listEl.addEventListener("click", (e) => {
+          const btn = e.target.closest("[data-fb-booking]");
+          if (!btn) return;
+          playTapSound();
+          openTripFeedback(btn.getAttribute("data-fb-booking"));
+        });
+      }
+      const fbSent = loadTripFeedbackSent();
+
       listEl.innerHTML = userItems.map((item) => {
         const isSugo = item.serviceType === "sugo";
         const statusColors = {
@@ -3213,7 +3333,13 @@
             ${isSugo ? EHatud.sugoBoxesHTML(item, { compact: true }) : ""}
             ${isSugo && Number(item.itemCost) > 0 ? `<p class="text-[10px] font-semibold text-emerald-800">+ Items ₱${escapeHTML(String(Math.round(Number(item.itemCost))))} (store receipt) • Total paid ₱${escapeHTML(String(Number(amount) + Math.round(Number(item.itemCost))))}</p>` : ""}
             ${Number(item.meterExtraKm) > 0 ? `<p class="text-[10px] font-semibold text-amber-700">Includes +${escapeHTML(Number(item.meterExtraKm).toFixed(1))} km past the pinned drop-off</p>` : ""}
-            <p class="text-[10px] text-slate-400">${escapeHTML(dateStr)}</p>
+            <div class="flex items-center justify-between gap-2 pt-0.5">
+              <p class="text-[10px] text-slate-400">${escapeHTML(dateStr)}</p>
+              ${item.id ? `<button type="button" data-fb-booking="${escapeHTML(String(item.id))}" title="Send feedback about this trip"
+                class="eh-trip-fb-btn shrink-0 min-h-[32px] px-2.5 rounded-lg border text-[11px] font-bold flex items-center gap-1.5 transition ${fbSent[item.id] ? "bg-emerald-50 border-emerald-200 text-emerald-700 hover:bg-emerald-100" : "bg-white border-slate-200 text-slate-700 hover:bg-emerald-50 hover:text-emerald-700 hover:border-emerald-200"}">
+                <i class="fa-solid ${fbSent[item.id] ? "fa-circle-check" : "fa-comment-dots"}"></i><span>${fbSent[item.id] ? "Feedback Sent" : "Feedback"}</span>
+              </button>` : ""}
+            </div>
           </div>
         `;
       }).join("");

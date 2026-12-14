@@ -2221,7 +2221,21 @@
           row.style.cssText = "border:1px solid #e2e8f0;border-radius:10px;padding:8px;margin-bottom:6px;" + (f.status === "unread" ? "background:#fffbeb" : "");
           const h = document.createElement("b"); h.textContent = (f.type || "Feedback") + " • " + (f.senderName || "") + " • " + (f.contact || "");
           const p = document.createElement("div"); p.style.whiteSpace = "pre-wrap"; p.textContent = f.message || "";
-          row.append(h, p);
+          row.append(h);
+          // Per-trip feedback (sent from a customer's history card): show the booking and the rider involved.
+          if (f.bookingRef || f.bookingId) {
+            const t = document.createElement("div");
+            t.className = "eh-fb-trip";
+            t.style.cssText = "margin:4px 0;padding:6px 8px;border-radius:8px;background:#ecfdf5;border:1px solid #a7f3d0;color:#065f46;line-height:1.45";
+            const line = (label, value) => { if (!value) return; const d = document.createElement("div"); const b = document.createElement("b"); b.textContent = label + ": "; d.append(b, document.createTextNode(String(value))); t.appendChild(d); };
+            line("Trip", [f.serviceType, f.bookingRef || f.bookingId, f.tripStatus].filter(Boolean).join(" • "));
+            line("Rider", (f.riderName || f.riderId) ? [f.riderName || "Rider", f.riderId ? "(ID: " + f.riderId + ")" : "", f.riderPlate ? "• " + f.riderPlate : "", f.riderPhone ? "• " + f.riderPhone : ""].filter(Boolean).join(" ") : "No rider assigned");
+            line("Store", f.storeName);
+            line("Route", f.routeSummary);
+            if (f.tripCreatedAtMs) line("Booked", new Date(f.tripCreatedAtMs).toLocaleString());
+            row.appendChild(t);
+          }
+          row.appendChild(p);
           if (f.status === "unread") { const m = document.createElement("button"); m.textContent = "Mark read"; m.style.cssText = "margin-top:4px;font-weight:700;color:#059669;cursor:pointer"; m.onclick = async () => { try { await update(ref(rtdb, "e_hatud/feedbacks/" + id), { status: "read" }); m.remove(); } catch (e) {} }; row.appendChild(m); }
           card.appendChild(row);
         });
