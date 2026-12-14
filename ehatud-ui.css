@@ -651,7 +651,7 @@ body.eh-book-fit #customer-shell > main { flex: 1 1 auto; min-height: 0; overflo
 body.eh-book-fit #customer-shell > main > *,
 body.eh-book-fit #passenger-app-content > * { margin-top: 0 !important; }
 body.eh-book-fit #passenger-app-content { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; gap: .5rem; }
-body.eh-book-fit #passenger-booking-card {
+body.eh-book-fit #passenger-booking-card:not(.hidden) {
   flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; gap: clamp(.35rem, 1.1vh, .6rem);
   padding: clamp(.5rem, 1.4vh, .8rem) .7rem; border-radius: 1rem;
   overflow-y: auto; overscroll-behavior: contain; scroll-padding-block: 12px;
@@ -672,7 +672,7 @@ body.eh-book-fit #passenger-form [id$="-section"] > * + * { margin-top: .3rem !i
 body.eh-book-fit #passenger-form [id$="-section"] > button { min-height: clamp(38px, 5vh, 50px); padding-top: .3rem; padding-bottom: .3rem; }
 body.eh-book-fit #gps-box-container { min-height: clamp(44px, 6vh, 64px); padding-top: .35rem; padding-bottom: .35rem; }
 body.eh-book-fit #btn-use-gps-center { min-height: clamp(46px, 6.4vh, 54px); }
-body.eh-book-fit #booking-map-wrap { flex: 1 1 auto; min-height: 150px; display: flex; flex-direction: column; }
+body.eh-book-fit #booking-map-wrap:not(.hidden) { flex: 1 1 auto; min-height: 150px; display: flex; flex-direction: column; }
 body.eh-book-fit #booking-map-wrap > * + * { margin-top: .3rem !important; }
 body.eh-book-fit #booking-preview-map { flex: 1 1 auto; height: auto !important; min-height: 120px; }
 body.eh-book-fit #booking-estimate-box { padding: .4rem .7rem; border-radius: .9rem; }
@@ -682,10 +682,9 @@ body.eh-book-fit #customer-footer { padding-top: .3rem; padding-bottom: calc(.3r
 @media (max-height: 740px) {
   body.eh-book-fit #customer-shell > .eh-header { padding-top: .3rem; padding-bottom: .3rem; }
   body.eh-book-fit #customer-shell > .eh-header .eh-brand-mark { width: 30px; height: 30px; }
-  body.eh-book-fit #booking-card-title { display: none; }
   body.eh-book-fit #booking-estimate-box [id="summary-fare-rule"],
   body.eh-book-fit #booking-estimate-box .text-right > span + span { display: none; }
-  body.eh-book-fit #booking-map-wrap { min-height: 132px; }
+  body.eh-book-fit #booking-map-wrap:not(.hidden) { min-height: 132px; }
   body.eh-book-fit #booking-preview-map { min-height: 110px; }
   body.eh-book-fit #customer-footer { font-size: 10px; }
 }
@@ -696,7 +695,6 @@ body.eh-book-fit #customer-footer { padding-top: .3rem; padding-bottom: calc(.3r
 @media (prefers-reduced-motion: reduce) { .eh-reveal { animation: none; } }
 /* Sugo mode carries two extra fields: drop the duplicate title, keep the estimate to one row. */
 body.eh-book-fit #btn-mode-ride, body.eh-book-fit #btn-mode-sugo { min-height: 36px !important; height: 36px; }
-body.eh-book-fit #passenger-booking-card:has(#sugo-fields-box:not(.hidden)) #booking-card-title { display: none; }
 body.eh-book-fit #summary-fare-rule,
 body.eh-book-fit #booking-estimate-box .text-right > span + span { display: none; }
 body.eh-book-fit #booking-estimate-box .mt-1 { margin-top: .1rem; }
@@ -799,3 +797,58 @@ body.eh-rider-trip #rider-meter-box > :nth-child(n+4).hidden { display: none !im
 .eh-splash-sub { font-size: .75rem; font-weight: 600; color: #64748b; margin: -6px 0 0; text-transform: uppercase; letter-spacing: .08em; }
 @keyframes eh-splash-out { to { opacity: 0; visibility: hidden; } }
 @media (prefers-reduced-motion: reduce) { .eh-splash { transition: none; } }
+
+/* ===== v14: Customer booking flow — Home selection, Ride (1 step), Sugo (2 steps), Set-on-Map picker ===== */
+.eh-gps-badge:hover { background: #d1fae5; }
+.eh-home-action {
+  width: 100%; display: flex; align-items: center; gap: .85rem; text-align: left;
+  background: #fff; border: 2px solid #a7f3d0; border-radius: 1.25rem; padding: 1rem;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, .05), 0 10px 24px -16px rgba(5, 150, 105, .55);
+  transition: transform .12s ease, border-color .15s ease, background-color .15s ease;
+}
+.eh-home-action:hover { border-color: #10b981; background: #f0fdf4; }
+.eh-home-action:active { transform: scale(.99); }
+.eh-home-icon {
+  width: 3.25rem; height: 3.25rem; border-radius: 1rem; flex-shrink: 0;
+  display: flex; align-items: center; justify-content: center;
+  background: #059669; color: #fff; font-size: 1.35rem;
+  box-shadow: 0 8px 16px -8px rgba(5, 150, 105, .8);
+}
+.eh-home-title { display: block; font-size: 1.05rem; font-weight: 800; color: #064e3b; line-height: 1.2; }
+.eh-home-tagline { display: block; font-size: .78rem; color: #475569; margin-top: .2rem; line-height: 1.35; }
+.eh-set-map-pill {
+  display: inline-flex; align-items: center; gap: .35rem; flex-shrink: 0; white-space: nowrap;
+  font-size: .72rem; font-weight: 800; color: #fff; background: #059669;
+  padding: .4rem .65rem; border-radius: .6rem; box-shadow: 0 4px 10px -6px rgba(5, 150, 105, .9);
+}
+.eh-clamp-2 { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; white-space: pre-line; }
+#input-sugo-message { min-height: 180px; }
+#sugo-summary { overflow-wrap: anywhere; }
+
+/* Picker */
+#map-picker-modal .eh-map-picker { height: 100vh; height: 100dvh; }
+.map-picker-area {
+  min-height: 40px; padding: .35rem .25rem; border-radius: .7rem; font-size: .72rem; font-weight: 700; line-height: 1.1;
+  background: #fff; border: 1px solid #e2e8f0; color: #334155; transition: background-color .15s ease, color .15s ease;
+}
+.map-picker-area:hover { background: #f1f5f9; }
+.map-picker-area.is-active { background: #059669; border-color: #059669; color: #fff; font-weight: 800; }
+.eh-center-pin {
+  position: absolute; left: 50%; top: 50%; z-index: 450; pointer-events: none;
+  transform: translate(-50%, -100%); color: #dc2626; font-size: 2.6rem; line-height: 1;
+  filter: drop-shadow(0 4px 4px rgba(15, 23, 42, .35));
+}
+.eh-center-pin-dot {
+  position: absolute; left: 50%; bottom: -5px; width: 10px; height: 10px; margin-left: -5px;
+  border-radius: 9999px; background: rgba(15, 23, 42, .35);
+}
+#map-picker-map { background: #e2e8f0; }
+
+/* One-screen fit: Sugo step 1 gives the order list all the spare height. */
+body.eh-book-fit #passenger-booking-card.eh-sugo-step1 #passenger-form { flex: 1 1 auto; }
+body.eh-book-fit #passenger-booking-card.eh-sugo-step1 #sugo-fields-box { flex: 1 1 auto; display: flex; flex-direction: column; }
+body.eh-book-fit #passenger-booking-card.eh-sugo-step1 #sugo-fields-box > div:last-child { flex: 1 1 auto; display: flex; flex-direction: column; min-height: 0; }
+body.eh-book-fit #passenger-booking-card.eh-sugo-step1 #input-sugo-message { flex: 1 1 auto; height: auto !important; min-height: 160px; }
+body.eh-book-fit #customer-home-card:not(.hidden) { flex: 1 1 auto; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: clamp(.5rem, 1.6vh, .85rem); }
+body.eh-book-fit #customer-home-card > * { margin-top: 0 !important; flex-shrink: 0; }
+body.eh-book-fit #customer-home-card .eh-home-action { flex: 1 1 0; max-height: 11rem; min-height: 5.5rem; }
