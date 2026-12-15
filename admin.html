@@ -1487,13 +1487,15 @@
                 </div>
               </div>
 
-              ${(acc.motorFront || acc.motorBack || acc.driversLicense || acc.orCr) ? `
-                <div class="grid grid-cols-4 gap-1.5 pt-1">
+              ${(acc.motorFront || acc.motorBack || acc.driversLicense || acc.orPhoto || acc.crPhoto || acc.orCr) ? `
+                <div class="grid grid-cols-5 gap-1.5 pt-1">
                   ${[
                     { key: "motorFront", label: "Front", src: acc.motorFront },
                     { key: "motorBack", label: "Back", src: acc.motorBack },
                     { key: "driversLicense", label: "License", src: acc.driversLicense },
-                    { key: "orCr", label: "OR/CR", src: acc.orCr }
+                    // Separate OR and CR; an older combined OR/CR upload shows as OR.
+                    { key: "orPhoto", label: "OR", src: acc.orPhoto || acc.orCr },
+                    { key: "crPhoto", label: "CR", src: acc.crPhoto }
                   ].map((docItem) => {
                     if (!docItem.src) {
                       return `

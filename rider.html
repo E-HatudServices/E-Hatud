@@ -149,7 +149,8 @@
   <input type="file" id="rider-motor-front-input" accept="image/*" class="hidden" onchange="handleSettingsPhotoUpload(event, 'motorFront')" />
   <input type="file" id="rider-motor-back-input" accept="image/*" class="hidden" onchange="handleSettingsPhotoUpload(event, 'motorBack')" />
   <input type="file" id="rider-license-input" accept="image/*" class="hidden" onchange="handleSettingsPhotoUpload(event, 'driversLicense')" />
-  <input type="file" id="rider-orcr-input" accept="image/*" class="hidden" onchange="handleSettingsPhotoUpload(event, 'orCr')" />
+  <input type="file" id="rider-or-input" accept="image/*" class="hidden" onchange="handleSettingsPhotoUpload(event, 'orPhoto')" />
+  <input type="file" id="rider-cr-input" accept="image/*" class="hidden" onchange="handleSettingsPhotoUpload(event, 'crPhoto')" />
 
   <!-- Rider Settings Modal -->
   <div id="rider-settings-modal" class="fixed inset-0 z-50 hidden bg-slate-900/50 flex items-end sm:items-center justify-center sm:p-4">
@@ -228,6 +229,11 @@
             </button>
           </div>
 
+          <div class="eh-photo-notice flex items-start gap-2 rounded-xl border border-emerald-200 bg-emerald-50/70 px-2.5 py-2" id="settings-photo-notice">
+            <i class="fa-solid fa-circle-info text-emerald-600 text-xs mt-0.5" aria-hidden="true"></i>
+            <p class="text-[11px] leading-snug text-emerald-900"><span class="font-extrabold">Profile photo:</span> <span class="font-bold">white background</span> &amp; <span class="font-bold">formal attire</span>. Don&rsquo;t have one? Edit your current photo with <span class="font-bold">Gemini</span> or <span class="font-bold">ChatGPT</span>.</p>
+          </div>
+
           <div class="space-y-1.5">
             <span class="text-[10px] font-extrabold uppercase tracking-wider text-slate-500 block">Motorcycle Photos (Front & Back)</span>
             <div class="grid grid-cols-2 gap-2.5">
@@ -256,28 +262,39 @@
           </div>
 
           <div class="space-y-1.5">
-            <span class="text-[10px] font-extrabold uppercase tracking-wider text-slate-500 block">Driver's License & OR/CR</span>
-            <div class="grid grid-cols-2 gap-2.5">
+            <span class="text-[10px] font-extrabold uppercase tracking-wider text-slate-500 block">Driver's License, OR &amp; CR</span>
+            <div id="settings-doc-slots" class="grid grid-cols-3 gap-2">
               <button type="button" onclick="playTapSound(); triggerSettingsPhotoPicker('driversLicense')"
                 class="group relative h-24 rounded-xl bg-white border border-dashed border-slate-300 hover:border-emerald-500 overflow-hidden flex flex-col items-center justify-center text-center transition">
                 <img id="settings-license-img" src="" alt="Driver's License" class="w-full h-full object-cover hidden" />
-                <div id="settings-license-placeholder" class="flex flex-col items-center justify-center gap-1 px-2 text-slate-500 group-hover:text-emerald-700">
+                <div id="settings-license-placeholder" class="flex flex-col items-center justify-center gap-1 px-1.5 text-slate-500 group-hover:text-emerald-700">
                   <i class="fa-solid fa-id-badge text-sm"></i>
-                  <span class="text-[11px] font-bold">Driver's License</span>
+                  <span class="text-[11px] font-bold leading-tight">Driver's License</span>
                   <span class="text-[10px] text-slate-400">Tap to upload</span>
                 </div>
                 <span class="text-[9px] font-extrabold uppercase px-1.5 py-0.5 rounded bg-slate-900/70 text-white absolute bottom-1.5 left-1.5">License</span>
               </button>
 
-              <button type="button" onclick="playTapSound(); triggerSettingsPhotoPicker('orCr')"
+              <button type="button" onclick="playTapSound(); triggerSettingsPhotoPicker('orPhoto')"
                 class="group relative h-24 rounded-xl bg-white border border-dashed border-slate-300 hover:border-emerald-500 overflow-hidden flex flex-col items-center justify-center text-center transition">
-                <img id="settings-orcr-img" src="" alt="OR/CR" class="w-full h-full object-cover hidden" />
-                <div id="settings-orcr-placeholder" class="flex flex-col items-center justify-center gap-1 px-2 text-slate-500 group-hover:text-emerald-700">
-                  <i class="fa-solid fa-file-lines text-sm"></i>
-                  <span class="text-[11px] font-bold">OR / CR</span>
+                <img id="settings-or-img" src="" alt="Official Receipt (OR)" class="w-full h-full object-cover hidden" />
+                <div id="settings-or-placeholder" class="flex flex-col items-center justify-center gap-1 px-1.5 text-slate-500 group-hover:text-emerald-700">
+                  <i class="fa-solid fa-receipt text-sm"></i>
+                  <span class="text-[11px] font-bold leading-tight">Official Receipt</span>
                   <span class="text-[10px] text-slate-400">Tap to upload</span>
                 </div>
-                <span class="text-[9px] font-extrabold uppercase px-1.5 py-0.5 rounded bg-slate-900/70 text-white absolute bottom-1.5 left-1.5">OR/CR</span>
+                <span class="text-[9px] font-extrabold uppercase px-1.5 py-0.5 rounded bg-slate-900/70 text-white absolute bottom-1.5 left-1.5">OR</span>
+              </button>
+
+              <button type="button" onclick="playTapSound(); triggerSettingsPhotoPicker('crPhoto')"
+                class="group relative h-24 rounded-xl bg-white border border-dashed border-slate-300 hover:border-emerald-500 overflow-hidden flex flex-col items-center justify-center text-center transition">
+                <img id="settings-cr-img" src="" alt="Certificate of Registration (CR)" class="w-full h-full object-cover hidden" />
+                <div id="settings-cr-placeholder" class="flex flex-col items-center justify-center gap-1 px-1.5 text-slate-500 group-hover:text-emerald-700">
+                  <i class="fa-solid fa-file-lines text-sm"></i>
+                  <span class="text-[11px] font-bold leading-tight">Cert. of Registration</span>
+                  <span class="text-[10px] text-slate-400">Tap to upload</span>
+                </div>
+                <span class="text-[9px] font-extrabold uppercase px-1.5 py-0.5 rounded bg-slate-900/70 text-white absolute bottom-1.5 left-1.5">CR</span>
               </button>
             </div>
           </div>
@@ -466,6 +483,10 @@
               <span class="text-[11px] text-slate-500 block">Tap the circle to select rider photo</span>
             </div>
           </div>
+          <div class="eh-photo-notice flex items-start gap-2 rounded-xl border border-emerald-200 bg-emerald-50/70 px-2.5 py-2" id="reg-photo-notice">
+            <i class="fa-solid fa-circle-info text-emerald-600 text-xs mt-0.5" aria-hidden="true"></i>
+            <p class="text-[11px] leading-snug text-emerald-900"><span class="font-extrabold">Profile photo:</span> <span class="font-bold">white background</span> &amp; <span class="font-bold">formal attire</span>. Don&rsquo;t have one? Edit your current photo with <span class="font-bold">Gemini</span> or <span class="font-bold">ChatGPT</span>.</p>
+          </div>
 
           <div>
             <label class="block text-xs font-bold text-slate-700 mb-1">Rider Full Name *</label>
@@ -516,27 +537,37 @@
           </div>
 
           <div class="space-y-1.5">
-            <label class="block text-xs font-bold text-slate-700">Driver's License & OR/CR</label>
-            <div class="grid grid-cols-2 gap-2.5">
+            <label class="block text-xs font-bold text-slate-700">Driver's License, OR &amp; CR</label>
+            <div id="reg-doc-slots" class="grid grid-cols-3 gap-2">
               <label for="reg-license-file" class="relative h-24 rounded-xl bg-slate-50 border border-dashed border-slate-300 hover:border-emerald-500 overflow-hidden flex flex-col items-center justify-center text-center cursor-pointer transition">
                 <img id="reg-license-preview" src="" alt="Driver's License Preview" class="w-full h-full object-cover hidden" />
-                <div id="reg-license-placeholder" class="flex flex-col items-center justify-center gap-1 px-2 text-slate-500">
+                <div id="reg-license-placeholder" class="flex flex-col items-center justify-center gap-1 px-1.5 text-slate-500">
                   <i class="fa-solid fa-id-badge text-sm"></i>
-                  <span class="text-[11px] font-bold">Driver's License</span>
+                  <span class="text-[11px] font-bold leading-tight">Driver's License</span>
                 </div>
                 <span class="text-[9px] font-extrabold uppercase px-1.5 py-0.5 rounded bg-slate-900/70 text-white absolute bottom-1.5 left-1.5">License</span>
               </label>
               <input type="file" id="reg-license-file" accept="image/*" class="hidden" onchange="handleRegisterPhotoChange(event, 'driversLicense')" />
 
-              <label for="reg-orcr-file" class="relative h-24 rounded-xl bg-slate-50 border border-dashed border-slate-300 hover:border-emerald-500 overflow-hidden flex flex-col items-center justify-center text-center cursor-pointer transition">
-                <img id="reg-orcr-preview" src="" alt="OR/CR Preview" class="w-full h-full object-cover hidden" />
-                <div id="reg-orcr-placeholder" class="flex flex-col items-center justify-center gap-1 px-2 text-slate-500">
-                  <i class="fa-solid fa-file-lines text-sm"></i>
-                  <span class="text-[11px] font-bold">OR / CR</span>
+              <label for="reg-or-file" class="relative h-24 rounded-xl bg-slate-50 border border-dashed border-slate-300 hover:border-emerald-500 overflow-hidden flex flex-col items-center justify-center text-center cursor-pointer transition">
+                <img id="reg-or-preview" src="" alt="Official Receipt (OR) Preview" class="w-full h-full object-cover hidden" />
+                <div id="reg-or-placeholder" class="flex flex-col items-center justify-center gap-1 px-1.5 text-slate-500">
+                  <i class="fa-solid fa-receipt text-sm"></i>
+                  <span class="text-[11px] font-bold leading-tight">Official Receipt</span>
                 </div>
-                <span class="text-[9px] font-extrabold uppercase px-1.5 py-0.5 rounded bg-slate-900/70 text-white absolute bottom-1.5 left-1.5">OR/CR</span>
+                <span class="text-[9px] font-extrabold uppercase px-1.5 py-0.5 rounded bg-slate-900/70 text-white absolute bottom-1.5 left-1.5">OR</span>
               </label>
-              <input type="file" id="reg-orcr-file" accept="image/*" class="hidden" onchange="handleRegisterPhotoChange(event, 'orCr')" />
+              <input type="file" id="reg-or-file" accept="image/*" class="hidden" onchange="handleRegisterPhotoChange(event, 'orPhoto')" />
+
+              <label for="reg-cr-file" class="relative h-24 rounded-xl bg-slate-50 border border-dashed border-slate-300 hover:border-emerald-500 overflow-hidden flex flex-col items-center justify-center text-center cursor-pointer transition">
+                <img id="reg-cr-preview" src="" alt="Certificate of Registration (CR) Preview" class="w-full h-full object-cover hidden" />
+                <div id="reg-cr-placeholder" class="flex flex-col items-center justify-center gap-1 px-1.5 text-slate-500">
+                  <i class="fa-solid fa-file-lines text-sm"></i>
+                  <span class="text-[11px] font-bold leading-tight">Cert. of Registration</span>
+                </div>
+                <span class="text-[9px] font-extrabold uppercase px-1.5 py-0.5 rounded bg-slate-900/70 text-white absolute bottom-1.5 left-1.5">CR</span>
+              </label>
+              <input type="file" id="reg-cr-file" accept="image/*" class="hidden" onchange="handleRegisterPhotoChange(event, 'crPhoto')" />
             </div>
           </div>
 
@@ -920,7 +951,8 @@
       motorFront: "",
       motorBack: "",
       driversLicense: "",
-      orCr: ""
+      orPhoto: "",
+      crPhoto: ""
     };
 
     // Leaflet measures its container once; when the active card appears, a modal closes, the phone rotates or
@@ -1263,7 +1295,8 @@
         motorFront: { imgId: "reg-motor-front-preview", iconId: "reg-motor-front-placeholder" },
         motorBack: { imgId: "reg-motor-back-preview", iconId: "reg-motor-back-placeholder" },
         driversLicense: { imgId: "reg-license-preview", iconId: "reg-license-placeholder" },
-        orCr: { imgId: "reg-orcr-preview", iconId: "reg-orcr-placeholder" }
+        orPhoto: { imgId: "reg-or-preview", iconId: "reg-or-placeholder" },
+        crPhoto: { imgId: "reg-cr-preview", iconId: "reg-cr-placeholder" }
       }[kind];
       if (!config) return;
 
@@ -1300,7 +1333,8 @@
         motorFront: "rider-motor-front-input",
         motorBack: "rider-motor-back-input",
         driversLicense: "rider-license-input",
-        orCr: "rider-orcr-input"
+        orPhoto: "rider-or-input",
+        crPhoto: "rider-cr-input"
       };
       const el = document.getElementById(inputMap[kind]);
       if (el) {
@@ -1357,7 +1391,9 @@
         { keys: ["motorFront", "motorFrontUrl", "motor_front", "frontMotorPhoto"], imgId: "settings-motor-front-img", phId: "settings-motor-front-placeholder" },
         { keys: ["motorBack", "motorBackUrl", "motor_back", "backMotorPhoto"], imgId: "settings-motor-back-img", phId: "settings-motor-back-placeholder" },
         { keys: ["driversLicense", "licenseUrl", "drivers_license", "licensePhoto"], imgId: "settings-license-img", phId: "settings-license-placeholder" },
-        { keys: ["orCr", "orCrUrl", "or_cr", "orcrPhoto"], imgId: "settings-orcr-img", phId: "settings-orcr-placeholder" }
+        // OR and CR are separate documents now; an older combined OR/CR upload shows in the OR slot until replaced.
+        { keys: ["orPhoto", "orCr", "orCrUrl", "or_cr", "orcrPhoto"], imgId: "settings-or-img", phId: "settings-or-placeholder" },
+        { keys: ["crPhoto"], imgId: "settings-cr-img", phId: "settings-cr-placeholder" }
       ];
 
       slots.forEach((s) => {
@@ -1815,7 +1851,8 @@
         motorFront: regPhotos.motorFront || "",
         motorBack: regPhotos.motorBack || "",
         driversLicense: regPhotos.driversLicense || "",
-        orCr: regPhotos.orCr || "",
+        orPhoto: regPhotos.orPhoto || "",
+        crPhoto: regPhotos.crPhoto || "",
         approvalStatus: "pending",
         createdAtMs: EHatud.now()
       };
