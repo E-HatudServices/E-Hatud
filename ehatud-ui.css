@@ -780,7 +780,7 @@ body.eh-rider-trip #rider-meter-box > :nth-child(n+4).hidden { display: none !im
   body.eh-rider-trip #rider-active-dropoff-note:not(.hidden) { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 }
 
-/* ===== v33: Startup splash — light screen, no box behind the logo, never darkened =====
+/* ===== v33/v35: Startup splash — light screen, light logo tile, never darkened =====
    color-scheme "only light" opts the splash out of the browser's automatic dark mode (Chrome/Android
    "darken websites", Samsung Internet), which painted the screen near-black and the logo tile as a
    dark square. The logo sits straight on the light screen (transparent PNG, no tile). */
@@ -802,9 +802,12 @@ body.eh-rider-trip #rider-meter-box > :nth-child(n+4).hidden { display: none !im
   background: transparent; box-shadow: none; border: 0;
   display: flex; align-items: center; justify-content: center;
 }
+/* v35: the splash uses the white maskable icon (solid light background): show it as a rounded
+   light tile with a soft green shadow, never a dark box. */
 .eh-splash-logo img {
-  display: block; width: 100%; height: 100%; object-fit: contain; background: transparent;
-  filter: drop-shadow(0 10px 18px rgba(5, 150, 105, .22));
+  display: block; width: 100%; height: 100%; object-fit: cover; background: #f1f5f9;
+  border-radius: 24%;
+  box-shadow: 0 12px 28px -12px rgba(5, 150, 105, .35), 0 0 0 1px rgba(16, 185, 129, .14);
 }
 .eh-splash-name { font-weight: 800; font-size: 1.3rem; letter-spacing: -.01em; color: #065f46; margin: 0; line-height: 1.2; }
 .eh-splash-sub { font-size: .75rem; font-weight: 600; color: #64748b; margin: 0; text-transform: uppercase; letter-spacing: .08em; }
