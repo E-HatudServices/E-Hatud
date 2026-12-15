@@ -589,7 +589,7 @@
     return;
   }
 
-  /* ---- Voice: meter/trip announcements ONLY (Meter Started / Paused / Resumed / Trip Completed) ----
+  /* ---- Voice: meter/trip announcements ONLY (Arrived / Meter Started / Paused / Resumed / Trip Completed) ----
      Ordinary taps, buttons, accordions, map controls and toggles never speak. Each transition is
      announced once: callers pass a key that names the transition (booking id + the RTDB timestamp
      of that transition), and a key already spoken is ignored on every later snapshot refresh,
@@ -599,7 +599,9 @@
     started: "Meter started",
     paused: "Meter paused",
     resumed: "Meter resumed",
-    completed: "Trip completed"
+    completed: "Trip completed",
+    arrivedStore: "Rider has arrived at the store",
+    arrivedPickup: "Rider has arrived at the pickup point"
   };
   var lastSpokenAt = {};
   function loadSpoken() {
@@ -620,7 +622,7 @@
         speechSynthesis.speak(u);
       } catch (e) {}
     },
-    // kind: started | paused | resumed | completed. key: unique id of this transition.
+    // kind: started | paused | resumed | completed | arrivedStore | arrivedPickup. key: unique id of this transition.
     meterEvent: function (kind, key) {
       var line = METER_LINES[kind];
       if (!line) return false;

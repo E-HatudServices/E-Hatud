@@ -712,12 +712,8 @@
           </div>
 
           <div id="rider-trip-actions" class="space-y-2 pt-1">
-            <button type="button" id="btn-rider-arrived" data-trip-action onclick="playTapSound(); markArrivedAtCustomer()"
-              class="hidden w-full min-h-[44px] px-4 rounded-xl bg-sky-600 hover:bg-sky-700 text-white font-extrabold text-xs shadow-sm flex items-center justify-center gap-2 transition">
-              <i class="fa-solid fa-location-pin-lock"></i>
-              <span id="btn-rider-arrived-label">Arrived at Customer</span>
-            </button>
-            <!-- Single meter toggle: Start Meter -> Pause Meter <-> Resume Meter (one button, one slot). -->
+            <!-- Single meter toggle: Start Meter -> Pause Meter <-> Resume Meter (one button, one slot).
+                 Arrival at the pickup/store pin is detected from GPS (no manual Arrived / Items Picked Up buttons). -->
             <button type="button" id="btn-rider-pickup" data-trip-action data-meter-state="start" onclick="playTapSound(); toggleRiderMeter()"
               class="eh-meter-toggle hidden w-full min-h-[48px] px-4 rounded-xl text-white font-extrabold text-sm shadow-sm flex items-center justify-center gap-2 transition">
               <i id="btn-rider-pickup-icon" class="fa-solid fa-play"></i>
@@ -908,6 +904,7 @@
     let riderMapPickupMarker = null;
     let riderMapDropoffMarker = null;
     let riderMapRouteLine = null;
+    let riderMapApproachLine = null; // green line: rider -> pickup/store pin until arrival
     let lastMappedBookingKey = "";
     let lastMappedRouteKey = "";
     let mapRenderToken = 0;
@@ -982,6 +979,7 @@
       riderMapPickupMarker = null;
       riderMapDropoffMarker = null;
       riderMapRouteLine = null;
+      riderMapApproachLine = null;
       lastMappedBookingKey = "";
       lastMappedRouteKey = "";
     }
@@ -2316,27 +2314,48 @@
       }
     };
 
-    // Step 1 of an accepted trip: the rider tells the customer they are at the pickup point (or store, for Sugo).
-    // Writes arrivedAtMs once; the shared trip-action lock stops double taps.
-    window.markArrivedAtCustomer = async function () {
-      if (tripActionBusy) return;
-      if (isMaintenanceActiveForRider()) {
-        showToast(maintenanceConfig.message || "Rider actions disabled during maintenance.", "warning");
-        return;
-      }
+    // Arrival at the pickup point (or store, for Sugo) is detected from the rider's GPS: the first
+    // fix within ARRIVAL_RADIUS_M of the pickup pin (with usable accuracy) records arrivedAtMs once.
+    // Rider and customer both get an arrival notice; the rider then taps Start Meter.
+    const ARRIVAL_RADIUS_M = 60;
+    const ARRIVAL_MAX_ACCURACY_M = 100;
+    let arrivalInFlightId = null;
+
+    function distanceToPickupM(booking, coords) {
+      const p = booking && booking.pickupCoords;
+      if (!p || !coords || typeof p.lat !== "number" || typeof coords.lat !== "number") return null;
+      return Math.round(EHatud.meter.haversineKm(p, coords) * 1000);
+    }
+
+    function formatMeters(m) {
+      return m >= 1000 ? `${(m / 1000).toFixed(1)} km` : `${Math.max(0, Math.round(m))} m`;
+    }
+
+    async function checkAutoArrival(coords, accuracyMeters) {
       const active = getMyActiveBooking();
-      if (!active || active.arrivedAtMs || active.meterStartedAtMs) return;
-      setTripActionBusy(true);
+      if (!active || active.status !== "accepted" || active.arrivedAtMs || active.meterStartedAtMs) return;
+      if (arrivalInFlightId === String(active.id) || finalizingBookingId === String(active.id)) return;
+      if (accuracyMeters != null && Number(accuracyMeters) > ARRIVAL_MAX_ACCURACY_M) return;
+      const dM = distanceToPickupM(active, coords);
+      if (dM == null || dM > ARRIVAL_RADIUS_M) return;
+      arrivalInFlightId = String(active.id);
       try {
-        const ok = await patchBooking(active.id, { arrivedAtMs: EHatud.now(), riderStage: "arrived" }, { guard: true });
-        if (ok) {
-          const isSugo = active.serviceType === "sugo";
-          showToast(isSugo ? "Marked as arrived at the store. Start the Sugo meter when ready." : "Customer notified that you have arrived. Start the meter on pick up.", "success");
-        }
+        const now = EHatud.now();
+        const ok = await patchBooking(active.id, { arrivedAtMs: now, riderStage: "arrived", arrivalSource: "auto", arrivalDistanceM: dM }, { guard: true });
+        if (ok) notifyRiderArrived(getMyActiveBooking() || { ...active, arrivedAtMs: now });
       } finally {
-        setTripActionBusy(false);
+        arrivalInFlightId = null;
       }
-    };
+    }
+
+    function notifyRiderArrived(booking) {
+      const isSugo = booking.serviceType === "sugo";
+      EHatud.voice.meterEvent(isSugo ? "arrivedStore" : "arrivedPickup", `${booking.id}:${booking.arrivedAtMs}`);
+      try { if (navigator.vibrate) navigator.vibrate([180, 80, 180]); } catch (e) {}
+      showToast(isSugo
+        ? "You've arrived at the store. Customer notified — tap Start Meter to begin."
+        : "You've arrived at the pickup point. Customer notified — tap Start Meter on pick up.", "success");
+    }
 
     function formatElapsed(ms) {
       const totalSec = Math.max(0, Math.floor(ms / 1000));
@@ -2492,6 +2511,7 @@
       updateRiderLocationUI();
       syncRiderPresence(false);
       updateActiveRiderPosition(riderCoords, pos.coords.accuracy, sampleT);
+      checkAutoArrival(riderCoords, pos.coords.accuracy);
       const active = getMyActiveBooking();
       if (active) {
         updateRiderMap(active);
@@ -2850,15 +2870,23 @@
         showToast("Meter is already active!", "info");
         return;
       }
+      const arrivalPatch = {};
       if (!active.arrivedAtMs) {
-        showToast(active.serviceType === "sugo" ? "Tap \"Arrived at Store\" first." : "Tap \"Arrived at Customer\" first.", "warning");
-        return;
+        // GPS has not detected arrival yet (weak signal or the pin is slightly off): confirm before starting.
+        const dM = distanceToPickupM(active, active.riderCoords || riderCoords);
+        if (dM != null && dM > ARRIVAL_RADIUS_M) {
+          const place = active.serviceType === "sugo" ? "store / pickup pin" : "pickup pin";
+          const ok = await askConfirm("Start Meter Now?", `You are about ${formatMeters(dM)} from the ${place}. Start the meter anyway?`);
+          if (!ok) return;
+        }
+        Object.assign(arrivalPatch, { arrivedAtMs: EHatud.now(), riderStage: "arrived", arrivalSource: "manual_start", arrivalDistanceM: dM });
       }
       setTripActionBusy(true);
       try {
         const now = EHatud.now();
         resetMeterDistance(active.id, 0);
         const started = await patchBooking(active.id, {
+          ...arrivalPatch,
           meterMode: "gps",
           meterStartedAtMs: now,
           meterSegmentStartedAtMs: now,
@@ -2881,7 +2909,7 @@
       }
     };
 
-    // One button below the map: Start Meter (after Arrived) -> Pause Meter <-> Resume Meter.
+    // One button below the map: Start Meter -> Pause Meter <-> Resume Meter.
     window.toggleRiderMeter = async function () {
       const active = getMyActiveBooking();
       if (!active) return;
@@ -2889,32 +2917,10 @@
       return togglePauseMeter({ confirm: false });
     };
 
-    // Sugo: the right-hand action is "Items Picked Up" first, then "Complete Sugo".
-    window.markItemsPickedUp = async function () {
-      if (tripActionBusy) return;
-      if (isMaintenanceActiveForRider()) {
-        showToast(maintenanceConfig.message || "Rider actions disabled during maintenance.", "warning");
-        return;
-      }
-      const active = getMyActiveBooking();
-      if (!active || active.serviceType !== "sugo" || active.itemsPickedUpAtMs) return;
-      if (!active.arrivedAtMs) {
-        showToast("Tap \"Arrived at Store\" first.", "warning");
-        return;
-      }
-      setTripActionBusy(true);
-      try {
-        const ok = await patchBooking(active.id, { itemsPickedUpAtMs: EHatud.now(), riderStage: "items_picked_up" }, { guard: true });
-        if (ok) showToast("Items picked up. Customer notified — head to the drop-off.", "success");
-      } finally {
-        setTripActionBusy(false);
-      }
-    };
-
+    // Right-hand action: "Complete Trip" (Ride) / "Complete Sugo" (Sugo).
     window.riderCompleteAction = function () {
       const active = getMyActiveBooking();
       if (!active) return;
-      if (active.serviceType === "sugo" && !active.itemsPickedUpAtMs) return markItemsPickedUp();
       return completeActiveRide();
     };
 
@@ -3194,6 +3200,7 @@
         riderMapPickupMarker = null;
         riderMapDropoffMarker = null;
         riderMapRouteLine = null;
+        riderMapApproachLine = null;
         riderMapMotoMarker = null;
 
         if (!isSugo || booking.pickupCoords) {
@@ -3225,7 +3232,11 @@
         if (routeKey !== lastMappedRouteKey) {
           lastMappedRouteKey = routeKey;
           const route = await fetchHighwayRoute(pCoords, dCoords);
-          if (token !== mapRenderToken || !riderMapLayerGroup) return;
+          if (token !== mapRenderToken || !riderMapLayerGroup) {
+            // A newer render took over while the route loaded: let it draw the route (cached) instead.
+            if (lastMappedRouteKey === routeKey) lastMappedRouteKey = "";
+            return;
+          }
           if (route && Array.isArray(route.latLngs) && route.latLngs.length >= 2) {
             if (riderMapRouteLine) {
               riderMapRouteLine.setLatLngs(route.latLngs);
@@ -3259,14 +3270,33 @@
         points.push([rLoc.lat, rLoc.lng]);
       }
 
-      if (captionEl) {
-        if (isSugo) {
-          captionEl.textContent = booking.meterStartedAtMs ? "Delivering Sugo" : "Ready for Sugo";
+      // Green line from the rider's live position to the pickup/store pin while heading there.
+      const heading = !booking.arrivedAtMs && !booking.meterStartedAtMs && hasRouteEnds && rLoc && typeof rLoc.lat === "number";
+      if (heading) {
+        const seg = [[rLoc.lat, rLoc.lng], [pCoords.lat, pCoords.lng]];
+        if (riderMapApproachLine) {
+          riderMapApproachLine.setLatLngs(seg);
         } else {
-          captionEl.textContent = booking.meterPaused
-            ? "Paused (Emergency)"
-            : (booking.meterStartedAtMs ? "Picked Up • Meter Running" : "Heading to Pickup");
+          riderMapApproachLine = L.polyline(seg, { color: "#22c55e", weight: 5, opacity: 0.95, lineCap: "round", className: "eh-approach-line" }).addTo(riderMapLayerGroup);
         }
+      } else if (riderMapApproachLine) {
+        riderMapLayerGroup.removeLayer(riderMapApproachLine);
+        riderMapApproachLine = null;
+      }
+
+      if (captionEl) {
+        const dM = heading ? distanceToPickupM(booking, rLoc) : null;
+        if (booking.meterPaused && booking.meterStartedAtMs) {
+          captionEl.textContent = "Paused (Emergency)";
+        } else if (booking.meterStartedAtMs) {
+          captionEl.textContent = isSugo ? "Delivering Sugo" : "Picked Up • Meter Running";
+        } else if (booking.arrivedAtMs) {
+          captionEl.textContent = isSugo ? "Arrived at Store" : "Arrived at Pickup";
+        } else {
+          captionEl.textContent = `${isSugo ? "Heading to Store" : "Heading to Pickup"}${dM != null ? ` • ${formatMeters(dM)}` : ""}`;
+        }
+        captionEl.classList.toggle("text-sky-700", Boolean(booking.arrivedAtMs) && !booking.meterStartedAtMs);
+        captionEl.classList.toggle("text-emerald-700", !(booking.arrivedAtMs && !booking.meterStartedAtMs));
       }
 
       riderMapFitPoints = points;
@@ -3456,22 +3486,17 @@
         const itemCostRow = document.getElementById("rider-meter-itemcost-row");
         if (itemCostRow) itemCostRow.classList.toggle("hidden", !isSugo || !(meterStarted || active.arrivedAtMs));
 
-        // Step button: Arrived at Customer/Store -> Pick Up (start meter). Hidden once arrived or the meter runs.
-        const arrivedBtn = document.getElementById("btn-rider-arrived");
-        const arrivedLabel = document.getElementById("btn-rider-arrived-label");
+        // Arrival is detected from GPS (see checkAutoArrival); the single meter toggle is always in its slot.
         const hasArrived = Boolean(active.arrivedAtMs);
-        // Gate: Start Meter appears only after "Arrived" is recorded in RTDB (or once the meter already runs).
-        // Both buttons share one slot, so the swap never pushes the layout.
         const meterGateOpen = meterStarted || hasArrived;
-        if (arrivedBtn) arrivedBtn.classList.toggle("hidden", meterGateOpen);
         // The store-receipt input is only useful once the rider is at the store.
         const itemCostBox = document.getElementById("rider-sugo-itemcost-box");
         if (itemCostBox) itemCostBox.classList.toggle("hidden", !meterGateOpen);
         const pickupBtnEl = document.getElementById("btn-rider-pickup");
-        if (pickupBtnEl && meterGateOpen && pickupBtnEl.classList.contains("hidden")) {
+        if (pickupBtnEl && hasArrived && !meterStarted && pickupBtnEl.getAttribute("data-arrived") !== "1") {
           pickupBtnEl.classList.remove("eh-reveal"); void pickupBtnEl.offsetWidth; pickupBtnEl.classList.add("eh-reveal");
         }
-        if (arrivedLabel) arrivedLabel.textContent = isSugo ? "Arrived at Store" : "Arrived at Customer";
+        if (pickupBtnEl) pickupBtnEl.setAttribute("data-arrived", hasArrived ? "1" : "0");
 
         const emergencyBox = document.getElementById("rider-emergency-meter-box");
         const pauseBtn = document.getElementById("btn-rider-pause-meter");
@@ -3520,15 +3545,15 @@
           if (pickupBadgeEl) pickupBadgeEl.textContent = active.pickupMethod || "Barangay";
           dropoffLabel.textContent = "DROP-OFF AREA";
           dropoffBadge.textContent = active.dropoffMethod || "Sugo Drop-off";
-          pickupBtn.classList.toggle("hidden", !meterGateOpen);
-          completeBtnLabel.textContent = active.itemsPickedUpAtMs ? "Complete Sugo" : "Items Picked Up";
+          pickupBtn.classList.remove("hidden");
+          completeBtnLabel.textContent = "Complete Sugo";
         } else {
           sugoBox.classList.add("hidden");
           if (pickupLabelEl) pickupLabelEl.textContent = "PICKUP AREA";
           if (pickupBadgeEl) pickupBadgeEl.textContent = active.pickupMethod || "Live GPS";
           dropoffLabel.textContent = "DROP-OFF BARANGAY";
           dropoffBadge.textContent = active.dropoffMethod || "Barangay";
-          pickupBtn.classList.toggle("hidden", !meterGateOpen);
+          pickupBtn.classList.remove("hidden");
           completeBtnLabel.textContent = "Complete Trip";
         }
         // Single meter toggle: label/icon/colour follow the RTDB meter state (survives reloads).
@@ -3539,7 +3564,7 @@
         if (pickupIconEl) pickupIconEl.className = meterState === "pause" ? "fa-solid fa-pause" : "fa-solid fa-play";
         pickupBtn.title = pickupBtnLabel.textContent;
         const completeIconEl = document.getElementById("btn-rider-complete-icon");
-        if (completeIconEl) completeIconEl.className = isSugo && !active.itemsPickedUpAtMs ? "fa-solid fa-basket-shopping" : "fa-solid fa-flag-checkered";
+        if (completeIconEl) completeIconEl.className = "fa-solid fa-flag-checkered";
 
         const cleanActivePickup = sanitizeLocationText(active.pickupName, active.pickupCoords);
         const cleanActiveDropoff = sanitizeLocationText(active.dropoffName, active.dropoffCoords || active.pickupCoords);
