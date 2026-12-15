@@ -1015,3 +1015,13 @@ body.eh-call-open{overflow:hidden}
   #booking-filter-pills::-webkit-scrollbar { display: none; }
   #booking-filter-pills > button { flex: 1 1 auto; min-width: max-content; min-height: 32px; padding: 0 7px; font-size: 11px; white-space: nowrap; text-align: center; }
 }
+
+/* ---- v31: Sugo step 1 — "Sugo Message / Order List" box at ~half its old fill-the-screen height.
+   The box no longer stretches to fill spare space; Next sits right under it. Long lists scroll inside. ---- */
+body.eh-book-fit #passenger-booking-card.eh-sugo-step1 #sugo-fields-box,
+body.eh-book-fit #passenger-booking-card.eh-sugo-step1 #sugo-fields-box > div:last-child { flex: 0 0 auto; }
+body.eh-book-fit #passenger-booking-card.eh-sugo-step1 #input-sugo-message {
+  flex: 0 0 auto; min-height: 140px; overflow-y: auto;
+  height: clamp(140px, calc(50vh - 165px), 320px) !important;
+  height: clamp(140px, calc(50dvh - 165px), 320px) !important;
+}
