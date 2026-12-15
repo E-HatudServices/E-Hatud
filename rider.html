@@ -604,10 +604,10 @@
                 <span>Message</span>
                 <span id="rider-chat-unread" class="eh-unread-badge hidden">0</span>
               </button>
-              <a id="rider-call-passenger" href="tel:" onclick="playTapSound()" title="Call Passenger" class="eh-contact-btn">
+              <button type="button" id="rider-call-passenger" onclick="playTapSound(); startTripCall()" title="Call Passenger" class="eh-contact-btn">
                 <i class="fa-solid fa-phone"></i>
                 <span id="rider-call-label">Call Passenger</span>
-              </a>
+              </button>
             </div>
           </div>
 
@@ -776,7 +776,7 @@
     import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
     import { getAnalytics } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-analytics.js";
     import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
-    import { getDatabase, ref, set, update, get, push, onValue, runTransaction, onDisconnect, query, orderByChild, equalTo, limitToLast } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-database.js";
+    import { getDatabase, ref, set, update, get, push, onValue, onChildAdded, runTransaction, onDisconnect, query, orderByChild, equalTo, limitToLast } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-database.js";
 
     const firebaseConfig = {
       apiKey: "AIzaSyBNg991PhH-IugnTPbTUS6aBX2az60bLuE",
@@ -3427,6 +3427,7 @@
       }
       if (!currentRiderAccount) {
         EHatud.chat.bind(null);
+        EHatud.call.bind(null);
         document.body.classList.remove("eh-rider-trip", "eh-rider-gps-warn");
         syncRiderAuthGateUI();
         return;
@@ -3447,6 +3448,7 @@
       renderEarningsAndHistory();
 
       EHatud.chat.bind(active && active.status === "accepted" ? active.id : null);
+      EHatud.call.bind(active && active.status === "accepted" ? active.id : null);
       // Active trip: one-screen (100dvh) layout; the status card shows only if GPS needs attention.
       const tripFitChanged = document.body.classList.contains("eh-rider-trip") !== Boolean(active);
       document.body.classList.toggle("eh-rider-trip", Boolean(active));
@@ -3471,12 +3473,11 @@
         const callLabel = document.getElementById("rider-call-label");
         if (callLabel) callLabel.textContent = isSugo ? "Call Customer" : "Call Passenger";
         if (callBtn) callBtn.title = isSugo ? "Call Customer" : "Call Passenger";
-        if (active.passengerPhone) {
-          callBtn.href = `tel:${active.passengerPhone.replace(/\s+/g, "")}`;
-          callBtn.classList.remove("opacity-50", "pointer-events-none");
-        } else {
-          callBtn.href = "tel:";
-          callBtn.classList.add("opacity-50", "pointer-events-none");
+        // In-app voice call (no phone dialer): available while the trip is accepted.
+        if (callBtn) {
+          const callable = active.status === "accepted";
+          callBtn.disabled = !callable;
+          callBtn.classList.toggle("opacity-50", !callable);
         }
 
         document.getElementById("rider-meter-base").textContent = `₱${calc.baseFare}`;
@@ -3930,6 +3931,20 @@
       onError: () => showToast("Message not sent. Check your connection.", "error")
     });
     window.openTripChat = function () { EHatud.chat.open(); };
+
+    // In-app audio-only voice call with the passenger / Sugo customer (WebRTC; signaling at e_hatud/calls/{bookingId}).
+    EHatud.call.init({ db: () => rtdb, ref, set, update, push, onValue, onChildAdded, runTransaction, onDisconnect }, {
+      role: "rider",
+      myId: () => currentRiderAccount && currentRiderAccount.id,
+      peer: () => {
+        const a = getMyActiveBooking();
+        if (!a) return { name: "Customer", photo: FALLBACK_CUSTOMER_AVATAR };
+        const cached = customerPhotoCache.get(String(a.passengerAccountId || ""));
+        return { name: a.passengerName || (a.serviceType === "sugo" ? "Customer" : "Passenger"), photo: cached || a.passengerPhoto || FALLBACK_CUSTOMER_AVATAR };
+      },
+      onError: (msg) => showToast(msg || "Call not available right now.", "error")
+    });
+    window.startTripCall = function () { EHatud.call.start(); };
 
     async function initFirebase() {
       setRiderSyncBadge("Connecting...", "connecting");

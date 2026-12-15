@@ -915,10 +915,10 @@
                 <span>Message</span>
                 <span id="customer-chat-unread" class="eh-unread-badge hidden">0</span>
               </button>
-              <a id="meter-call-rider-link" href="tel:" onclick="playTapSound()" title="Call Rider" class="eh-contact-btn">
+              <button type="button" id="meter-call-rider-link" onclick="playTapSound(); startTripCall()" title="Call Rider (in-app voice call)" class="eh-contact-btn">
                 <i class="fa-solid fa-phone"></i>
                 <span>Call Rider</span>
-              </a>
+              </button>
             </div>
           </div>
           <div id="tracker-meter-box" class="eh-meter hidden rounded-xl border border-emerald-200 bg-emerald-50/60 p-3 space-y-2 text-xs">
@@ -1214,7 +1214,7 @@
     import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
     import { getAnalytics } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-analytics.js";
     import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
-    import { getDatabase, ref, set, update, get, push, onValue, runTransaction, query, orderByChild, equalTo, limitToLast } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-database.js";
+    import { getDatabase, ref, set, update, get, push, onValue, onChildAdded, onDisconnect, runTransaction, query, orderByChild, equalTo, limitToLast } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-database.js";
 
     const firebaseConfig = {
       apiKey: "AIzaSyBNg991PhH-IugnTPbTUS6aBX2az60bLuE",
@@ -4598,9 +4598,23 @@
       onError: () => showToast("Message not sent. Check your connection.", "error")
     });
     window.openTripChat = function () { EHatud.chat.open(); };
+    // In-app audio-only voice call with the assigned rider (WebRTC; signaling at e_hatud/calls/{bookingId}).
+    EHatud.call.init({ db: () => rtdb, ref, set, update, push, onValue, onChildAdded, runTransaction, onDisconnect }, {
+      role: "customer",
+      myId: () => currentPassengerAccount && currentPassengerAccount.id,
+      peer: () => {
+        const b = allBookings.find((x) => String(x.id) === String(passengerActiveBookingId));
+        if (!b) return { name: "Rider", photo: FALLBACK_RIDER_AVATAR };
+        const rec = findRiderRecordById(b.riderId);
+        return { name: b.riderName || (rec && rec.name) || "Rider", photo: resolveRiderPhotoUrl(b, b.riderId) || FALLBACK_RIDER_AVATAR };
+      },
+      onError: (msg) => showToast(msg || "Call not available right now.", "error")
+    });
+    window.startTripCall = function () { EHatud.call.start(); };
     function syncTripChat(booking) {
       const matched = Boolean(booking && booking.status === "accepted");
       EHatud.chat.bind(matched ? booking.id : null);
+      EHatud.call.bind(matched ? booking.id : null);
       const btn = document.getElementById("btn-customer-open-chat");
       if (btn) btn.classList.toggle("hidden", !matched);
     }
@@ -4759,14 +4773,11 @@
         currentRiderPreviewData = { name: rName, phone: rPhone, photo: rPhoto };
 
         if (meterRiderHeader) meterRiderHeader.classList.remove("hidden");
+        // In-app voice call (no phone dialer): available while the trip is accepted.
         if (meterCallLink) {
-          if (rPhone) {
-            meterCallLink.href = `tel:${String(rPhone).replace(/\s+/g, "")}`;
-            meterCallLink.classList.remove("opacity-50", "pointer-events-none");
-          } else {
-            meterCallLink.href = "tel:";
-            meterCallLink.classList.add("opacity-50", "pointer-events-none");
-          }
+          const callable = booking.status === "accepted";
+          meterCallLink.disabled = !callable;
+          meterCallLink.classList.toggle("opacity-50", !callable);
         }
         if (meterRiderName) meterRiderName.textContent = rName;
         if (meterRiderVehicle) {

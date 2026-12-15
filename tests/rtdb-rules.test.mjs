@@ -81,6 +81,25 @@ await check("lastReadAt only for customer/rider and numeric", async () => {
 await check("no chat on a booking that is not accepted", () => assertFails(push(ref(customer, "e_hatud/chats/BK-NOPE/messages"), msg("customer", "hello?"))));
 await check("admin can clear a chat", () => assertSucceeds(remove(ref(admin, "e_hatud/chats/BK-NOPE"))));
 
+console.log("In-app voice call signaling");
+const CALL = `e_hatud/calls/${BID}`;
+const callNode = (o = {}) => ({ callId: "c1", callerRole: "rider", callerId: RDR, status: "ringing", createdAt: 1797000056000, offer: { type: "offer", sdp: "v=0 o=- 1 2 IN IP4 127.0.0.1" }, ...o });
+await check("rider rings the customer (offer)", () => assertSucceeds(runTransaction(ref(rider, CALL), () => callNode())));
+await check("caller pushes ICE candidates", () => assertSucceeds(push(ref(rider, `${CALL}/callerCandidates`), { candidate: "candidate:1 1 udp 2122260223 10.0.0.2 5000 typ host", sdpMid: "0", sdpMLineIndex: 0 })));
+await check("customer reads the call node", () => assertSucceeds(get(ref(customer, CALL))));
+await check("guest cannot read the call node", () => assertFails(get(ref(guest, CALL))));
+await check("customer answers (answer + connected)", () => assertSucceeds(update(ref(customer, CALL), { answer: { type: "answer", sdp: "v=0 answer" }, status: "connected", connectedAt: 1797000058000 })));
+await check("callee pushes ICE candidates", () => assertSucceeds(push(ref(customer, `${CALL}/calleeCandidates`), { candidate: "candidate:2 1 udp 1 10.0.0.3 5001 typ host", sdpMid: "0", sdpMLineIndex: 0 })));
+await check("unknown call status rejected", () => assertFails(update(ref(customer, CALL), { status: "video" })));
+await check("extra fields on a call rejected (no video)", () => assertFails(update(ref(customer, CALL), { video: true })));
+await check("oversized sdp rejected", () => assertFails(update(ref(customer, CALL), { answer: { type: "answer", sdp: "x".repeat(20001) } })));
+await check("call without required fields rejected", () => assertFails(set(ref(rider, CALL), { status: "ringing" })));
+await check("hang up: status ended", () => assertSucceeds(update(ref(rider, CALL), { status: "ended", endReason: "hangup", endedBy: "rider", endedAt: 1797000070000 })));
+await check("signaling node removed after hang-up", () => assertSucceeds(remove(ref(customer, CALL))));
+await check("no call on a booking that is not accepted", () => assertFails(set(ref(customer, "e_hatud/calls/BK-NOPE"), callNode({ callerRole: "customer" }))));
+await check("stale call node can always be removed", () => assertSucceeds(remove(ref(customer, "e_hatud/calls/BK-NOPE"))));
+await check("clients cannot list all calls", () => assertFails(get(ref(customer, "e_hatud/calls"))));
+
 await check("rider starts meter", () => assertSucceeds(update(ref(rider, `e_hatud/bookings/${BID}`), { meterStartedAtMs: 1797000060000, meterSegmentStartedAtMs: 1797000060000, meterAccumulatedMs: 0, meterPaused: false })));
 await check("rider pushes GPS + meter (every 4s)", () => assertSucceeds(update(ref(rider, `e_hatud/bookings/${BID}`), { riderCoords: { lat: 8.57, lng: 124.47 }, meterDistanceKm: 0.42, meterTimeCharge: 1, meterFare: 105 })));
 await check("rider pauses meter", () => assertSucceeds(update(ref(rider, `e_hatud/bookings/${BID}`), { meterPaused: true, meterPauseReason: "emergency", meterAccumulatedMs: 90000, meterSegmentStartedAtMs: null })));
