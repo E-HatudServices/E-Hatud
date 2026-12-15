@@ -326,10 +326,30 @@
      rendered with textContent (never innerHTML). */
   var chat = (function () {
     var fb = null, opts = null, bookingId = null, unsubs = [], messages = [], lastReadMine = 0;
-    var isOpen = false, sending = false, seenIds = null, sheet = null, listEl = null, inputEl = null, sendBtn = null, titleEl = null, subEl = null;
+    var isOpen = false, sending = false, seenIds = null, sheet = null, listEl = null, inputEl = null, sendBtn = null, titleEl = null, headAvatar = null;
     var MAX_LEN = 500;
 
     function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+    function initials(name) {
+      var parts = String(name || "").trim().split(/\s+/).filter(function (w) { return /[A-Za-z0-9\u00C0-\uFFFF]/.test(w); });
+      if (!parts.length) return "?";
+      var f = parts[0].charAt(0), l = parts.length > 1 ? parts[parts.length - 1].charAt(0) : "";
+      return (f + l).toUpperCase();
+    }
+    function person(fn) {
+      var p = (opts && typeof fn === "function" && fn()) || {};
+      return { name: String(p.name || "").trim(), photo: String(p.photo || "").trim() };
+    }
+    // Fill a round avatar node: the photo, or the person's initials if there is none (or it fails to load).
+    function paintAvatar(node, p) {
+      node.textContent = ""; node.classList.remove("has-photo");
+      var showInitials = function () { node.textContent = ""; node.classList.remove("has-photo"); node.appendChild(el("span", "eh-chat-initials", initials(p.name))); };
+      if (p.photo) {
+        var img = el("img"); img.alt = ""; img.decoding = "async"; img.src = p.photo;
+        img.onerror = showInitials;
+        node.classList.add("has-photo"); node.appendChild(img);
+      } else showInitials();
+    }
     function fmtTime(ms) { try { return new Date(ms).toLocaleTimeString("en-PH", { timeZone: "Asia/Manila", hour: "numeric", minute: "2-digit" }); } catch (e) { return ""; } }
 
     function buildSheet() {
@@ -339,10 +359,11 @@
       var panel = el("div", "eh-chat-panel");
       var head = el("div", "flex items-center justify-between gap-3 px-4 py-3 border-b border-slate-200");
       head.style.cssText = "display:flex;align-items:center;justify-content:space-between;gap:.75rem;padding:.75rem 1rem;border-bottom:1px solid #e2e8f0";
-      var hl = el("div", ""); hl.style.minWidth = "0";
-      titleEl = el("h3", "", "Messages"); titleEl.id = "eh-chat-title"; titleEl.style.cssText = "font:800 15px/1.2 Inter,system-ui,sans-serif;color:#0f172a;margin:0";
-      subEl = el("p", "", ""); subEl.style.cssText = "font:600 11px/1.3 Inter,system-ui,sans-serif;color:#64748b;margin:.1rem 0 0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis";
-      hl.appendChild(titleEl); hl.appendChild(subEl);
+      // Header: the other person's round photo (or initials) + full name only.
+      var hl = el("div", "eh-chat-peer"); hl.id = "eh-chat-peer";
+      headAvatar = el("span", "eh-chat-avatar is-head"); headAvatar.id = "eh-chat-head-avatar"; headAvatar.setAttribute("aria-hidden", "true");
+      titleEl = el("h3", "eh-chat-peer-name", "Messages"); titleEl.id = "eh-chat-title";
+      hl.appendChild(headAvatar); hl.appendChild(titleEl);
       var close = el("button", "", "×"); close.type = "button"; close.id = "eh-chat-close"; close.setAttribute("aria-label", "Close chat");
       close.style.cssText = "width:36px;height:36px;border-radius:9999px;border:1px solid #e2e8f0;background:#f1f5f9;color:#334155;font:700 20px/1 system-ui;flex-shrink:0;cursor:pointer";
       close.onclick = function () { closeSheet(); };
@@ -393,13 +414,19 @@
         empty.style.cssText = "margin:auto;text-align:center;color:#94a3b8;font:600 12px Inter,system-ui,sans-serif";
         listEl.appendChild(empty);
       }
+      var me = person(opts.me), peer = person(opts.peer);
+      if (!peer.name) peer.name = opts.role === "customer" ? "Rider" : "Customer";
       messages.forEach(function (m) {
         var mine = m.senderRole === opts.role;
+        var row = el("div", "eh-chat-row " + (mine ? "is-mine" : "is-theirs"));
+        var av = el("span", "eh-chat-avatar"); av.setAttribute("aria-hidden", "true");
+        paintAvatar(av, mine ? me : peer);
         var b = el("div", "eh-chat-msg " + (mine ? "is-mine" : "is-theirs"));
         b.appendChild(document.createTextNode(m.text));
         var t = el("time", "", (mine ? "You" : (m.senderRole === "rider" ? "Rider" : "Customer")) + " • " + fmtTime(m.timestamp) + (m.pending ? " • sending" : ""));
         b.appendChild(t);
-        listEl.appendChild(b);
+        row.appendChild(av); row.appendChild(b);
+        listEl.appendChild(row);
       });
       if (isOpen && (nearBottom || listEl.dataset.forceScroll === "1")) {
         listEl.dataset.forceScroll = "";
@@ -459,12 +486,18 @@
       updateBadges();
     }
 
+    function paintHeader() {
+      var p = person(opts.peer);
+      if (!p.name) p.name = opts.role === "customer" ? "Rider" : "Customer";
+      if (titleEl) titleEl.textContent = p.name;
+      if (headAvatar) paintAvatar(headAvatar, p);
+    }
+
     function openSheet() {
       if (!bookingId) return;
       buildSheet();
       isOpen = true;
-      if (titleEl) titleEl.textContent = (opts.title && opts.title()) || "Messages";
-      if (subEl) subEl.textContent = (opts.subtitle && opts.subtitle()) || "";
+      paintHeader();
       sheet.classList.remove("hidden");
       listEl.dataset.forceScroll = "1";
       renderList();
@@ -506,6 +539,7 @@
     return {
       init: function (firebaseFns, o) { fb = firebaseFns; opts = o || {}; if (document.body) buildSheet(); else document.addEventListener("DOMContentLoaded", buildSheet); },
       bind: bind, open: openSheet, close: closeSheet,
+      refreshPeople: function () { if (isOpen) { paintHeader(); renderList(); } },
       unread: unreadCount, isOpen: function () { return isOpen; }, boundId: function () { return bookingId; }
     };
   })();

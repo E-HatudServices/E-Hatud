@@ -2391,7 +2391,10 @@
           const url = snap.exists() && typeof snap.val() === "string" ? snap.val() : "";
           customerPhotoCache.set(accId, url);
           const a = getMyActiveBooking();
-          if (a && String(a.passengerAccountId || "") === accId) apply(url);
+          if (a && String(a.passengerAccountId || "") === accId) {
+            apply(url);
+            if (window.EHatud && EHatud.chat && EHatud.chat.refreshPeople) EHatud.chat.refreshPeople();
+          }
         })
         .catch(() => { customerPhotoCache.delete(accId); });
     }
@@ -3925,8 +3928,16 @@
       myId: () => currentRiderAccount && currentRiderAccount.id,
       badgeIds: ["rider-chat-unread"],
       buttonIds: ["btn-rider-open-chat"],
-      title: () => { const a = getMyActiveBooking(); return `Message ${(a && a.passengerName) || "Passenger"}`; },
-      subtitle: () => { const a = getMyActiveBooking(); return a ? sanitizeLocationText(a.dropoffName, a.dropoffCoords) : ""; },
+      // Header + bubble avatars: the customer's real photo (initials if none) and the rider's own photo.
+      peer: () => {
+        const a = getMyActiveBooking();
+        if (!a) return { name: "Customer", photo: "" };
+        return { name: a.passengerName || (a.serviceType === "sugo" ? "Customer" : "Passenger"), photo: customerPhotoCache.get(String(a.passengerAccountId || "")) || "" };
+      },
+      me: () => ({
+        name: (currentRiderAccount && currentRiderAccount.name) || "You",
+        photo: (currentRiderAccount && (currentRiderAccount.avatar || currentRiderAccount.photoUrl || currentRiderAccount.riderPhoto || currentRiderAccount.photo)) || ""
+      }),
       onIncoming: () => { playTone(880, 0.12, "sine", 0.7, 0); playTone(1174.66, 0.14, "sine", 0.7, 0.12); },
       onError: () => showToast("Message not sent. Check your connection.", "error")
     });

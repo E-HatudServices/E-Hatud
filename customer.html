@@ -4586,14 +4586,17 @@
       myId: () => currentPassengerAccount && currentPassengerAccount.id,
       badgeIds: ["customer-chat-unread"],
       buttonIds: ["btn-customer-open-chat"],
-      title: () => {
+      // Header + bubble avatars: the rider's real photo (initials if none) and the customer's own photo.
+      peer: () => {
         const b = allBookings.find((x) => String(x.id) === String(passengerActiveBookingId));
-        return `Message ${(b && b.riderName) || "Rider"}`;
+        if (!b) return { name: "Rider", photo: "" };
+        const rec = findRiderRecordById(b.riderId);
+        return { name: b.riderName || (rec && rec.name) || "Rider", photo: resolveRiderPhotoUrl(b, b.riderId) };
       },
-      subtitle: () => {
-        const b = allBookings.find((x) => String(x.id) === String(passengerActiveBookingId));
-        return b ? [b.riderMotor, b.riderPlate].filter(Boolean).join(" • ") : "";
-      },
+      me: () => ({
+        name: (currentPassengerAccount && currentPassengerAccount.name) || "You",
+        photo: (currentPassengerAccount && (currentPassengerAccount.photo || currentPassengerAccount.photoUrl)) || ""
+      }),
       onIncoming: () => { if (typeof playChimeSound === "function") playChimeSound(); },
       onError: () => showToast("Message not sent. Check your connection.", "error")
     });
