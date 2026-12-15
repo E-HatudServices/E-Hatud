@@ -1180,7 +1180,15 @@
       }
       step1();
     }
-    return { hash: hash, verify: verify, strip: strip, tempPassword: tempPassword, promptNewPassword: promptNewPassword, openReset: openReset, normName: normName, normPlate: normPlate, ALGO: ALGO };
+    // One canonical form for Philippine mobile numbers, so "+63 917-123-4567", "639171234567",
+    // "9171234567" and "0917 123 4567" are all the same number: "09171234567". Other inputs keep their digits.
+    function normPhone(p) {
+      var d = String(p == null ? "" : p).replace(/\D/g, "");
+      if (d.length === 12 && d.slice(0, 2) === "63") return "0" + d.slice(2);
+      if (d.length === 10 && d.charAt(0) === "9") return "0" + d;
+      return d;
+    }
+    return { hash: hash, verify: verify, strip: strip, tempPassword: tempPassword, promptNewPassword: promptNewPassword, openReset: openReset, normName: normName, normPlate: normPlate, normPhone: normPhone, ALGO: ALGO };
   })();
 
   /* Safe mode: open any page with ?safe=1 to disable voice/updater/SW and wipe E-Hatud caches (for troubleshooting). */
