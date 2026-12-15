@@ -523,8 +523,9 @@
           </div>
           <div>
             <label class="block text-xs font-bold text-slate-700 mb-1">Mobile Number *</label>
-            <input type="tel" id="rider-reg-phone" required placeholder="09XX XXX XXXX"
+            <input type="tel" id="rider-reg-phone" required oninput="setRiderRegPhoneError('')" placeholder="09XX XXX XXXX"
               class="w-full min-h-[44px] px-3.5 py-2 rounded-xl bg-white border border-slate-200 focus:border-emerald-500 text-sm text-slate-900 outline-none" />
+            <p id="rider-reg-phone-error" class="hidden mt-1.5 text-[11px] font-bold text-red-600 leading-snug" role="alert"></p>
           </div>
           <div class="grid grid-cols-2 gap-2.5">
             <div>
@@ -1903,7 +1904,8 @@
     }
 
     function normalizePhone(p) {
-      return String(p || "").replace(/\D/g, "");
+      // Canonical PH mobile form (+63 / 63 / 9XX… → 09XXXXXXXXX), shared with the customer app.
+      return EHatud.creds.normPhone(p);
     }
 
     window.setHistoryFilter = function (filter) {
@@ -1922,6 +1924,7 @@
       const regForm = document.getElementById("rider-register-form");
       const loginTab = document.getElementById("rider-tab-login");
       const regTab = document.getElementById("rider-tab-register");
+      if (window.setRiderRegPhoneError) setRiderRegPhoneError("");
       const heading = document.getElementById("rider-auth-heading");
 
       if (mode === "register") {
@@ -1997,6 +2000,19 @@
       try { localStorage.setItem(STORAGE_KEY_ACCOUNTS, JSON.stringify(list)); } catch (e) {}
     }
 
+    const DUPLICATE_RIDER_MSG = "This mobile number already has a Rider account. Please log in or use Forgot Password / PIN.";
+    let riderRegisterBusy = false;
+    window.setRiderRegPhoneError = function (msg) {
+      const el = document.getElementById("rider-reg-phone-error");
+      const input = document.getElementById("rider-reg-phone");
+      if (el) { el.textContent = msg || ""; el.classList.toggle("hidden", !msg); }
+      if (input) {
+        input.classList.toggle("border-red-400", Boolean(msg));
+        input.classList.toggle("border-slate-200", !msg);
+        if (msg) input.setAttribute("aria-invalid", "true"); else input.removeAttribute("aria-invalid");
+      }
+    };
+
     window.handleRiderRegister = async function (e) {
       e.preventDefault();
       playTapSound();
@@ -2017,20 +2033,38 @@
         return;
       }
 
-      const accounts = loadAccounts();
-      const exists = accounts.find((a) => a.role === "rider" && normalizePhone(a.phone) === phoneKey);
-      if (exists) {
-        showToast("Rider mobile already registered. Please Log In.", "warning");
-        switchRiderAuthMode("login");
-        document.getElementById("rider-login-phone").value = phoneRaw;
-        return;
+      // 1 mobile number = at most 1 Rider account (a Passenger account on the same number is allowed).
+      if (riderRegisterBusy) return;
+      riderRegisterBusy = true;
+      try {
+        const accounts = loadAccounts();
+        let duplicate = accounts.some((a) => a.role === "rider" && normalizePhone(a.phone) === phoneKey);
+        if (!duplicate && isFirebaseLive && rtdb) {
+          try {
+            const snap = await withTimeout(get(ref(rtdb, "e_hatud/rider_accounts")), 8000);
+            duplicate = Object.values(snap.val() || {}).some((a) => a && normalizePhone(a.phone) === phoneKey);
+          } catch (err) {
+            showToast("Can't reach the server to check this mobile number. Please try again.", "error");
+            return;
+          }
+        }
+        if (duplicate) {
+          setRiderRegPhoneError(DUPLICATE_RIDER_MSG);
+          showToast(DUPLICATE_RIDER_MSG, "error");
+          return;
+        }
+        await createRiderAccount(accounts, { name, phoneKey, motor, plate, password });
+      } finally {
+        riderRegisterBusy = false;
       }
+    };
 
+    async function createRiderAccount(accounts, { name, phoneKey, motor, plate, password }) {
       const newAcc = {
         id: "RDR-" + EHatud.now(),
         role: "rider",
         name,
-        phone: phoneRaw,
+        phone: phoneKey,
         motor,
         plate,
         avatar: regPhotos.avatar || "",
@@ -2063,7 +2097,7 @@
 
       applyRiderSession(newAcc, { autoOnline: false });
       showToast("Account created! Check Settings for approval status.", "warning");
-    };
+    }
 
     let riderLoginBusy = false, riderLoginFails = 0, riderLoginLockUntilMs = 0;
     window.handleRiderLogin = async function (e) {
