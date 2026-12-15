@@ -1857,15 +1857,27 @@
       const acc = (list || []).find((a) => a && a.id === onlyId);
       if (!acc) return false;
       if (includeApproval) {
+        // New rider: the account and its claim on the mobile number (e_hatud/rider_phones/<09XXXXXXXXX>) are
+        // written together. The database rules refuse the pair if another rider already holds that number.
+        const phoneKey = normalizePhone(acc.phone);
         try {
           await Promise.race([
-            set(ref(rtdb, `e_hatud/rider_accounts/${onlyId}`), EHatud.creds.strip(JSON.parse(JSON.stringify(acc)))),
+            update(ref(rtdb, "e_hatud"), {
+              [`rider_accounts/${onlyId}`]: EHatud.creds.strip(JSON.parse(JSON.stringify(acc))),
+              [`rider_phones/${phoneKey}`]: onlyId
+            }),
             new Promise((_, rej) => setTimeout(() => rej(new Error("timeout - walay response gikan sa server")), 10000))
           ]);
           markSynced(onlyId);
           showToast("Account saved to cloud \u2713 (makita na sa admin)", "success");
           return true;
         } catch (e) {
+          if (/permission/i.test(String((e && (e.code || e.message)) || ""))) {
+            try {
+              const owner = await withTimeout(get(ref(rtdb, `e_hatud/rider_phones/${phoneKey}`)), 6000);
+              if (owner.exists() && owner.val() !== onlyId) return "duplicate";
+            } catch (e2) {}
+          }
           console.error("register cloud save failed", e);
           showToast("Cloud save failed: " + (e.code || e.message || e), "error");
           return false;
@@ -2085,6 +2097,13 @@
       }
       accounts.push({ ...newAcc, ...hashed });
       const saved = await saveAccounts(accounts, newAcc.id, true);
+      if (saved === "duplicate") {
+        // Another rider claimed this number first (checked by the database itself): undo the local copy.
+        saveAccounts(accounts.filter((a) => a.id !== newAcc.id), null);
+        setRiderRegPhoneError(DUPLICATE_RIDER_MSG);
+        showToast(DUPLICATE_RIDER_MSG, "error");
+        return;
+      }
       if (saved) {
         try { await createRiderCredential(newAcc.id, hashed); } catch (err) { console.error("credential save failed", err); }
       }

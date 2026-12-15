@@ -1080,6 +1080,43 @@
     // and customer hashes stored on the account record are moved to a hashed credential and removed.
     const migratedCredIds = new Set();
     let credMigrationBusy = false;
+    // Rider number index (e_hatud/rider_phones/<09XXXXXXXXX> = rider id). New riders claim their number when
+    // they register; this fills it in for riders created before the index existed. If two older riders share a
+    // number, the earliest account keeps it and the clash is reported here.
+    const riderPhoneChecked = new Set();
+    let riderPhoneBackfillBusy = false;
+    async function backfillRiderPhoneIndex(ridAcc) {
+      if (riderPhoneBackfillBusy || !(isFirebaseLive && rtdb && isAdminLoggedIn)) return;
+      const byKey = new Map();
+      Object.entries(ridAcc || {}).forEach(([id, x]) => {
+        if (!x || typeof x !== "object") return;
+        const key = EHatud.creds.normPhone(x.phone);
+        if (!/^[0-9]{7,15}$/.test(key) || riderPhoneChecked.has(key + "|" + id)) return;
+        if (!byKey.has(key)) byKey.set(key, []);
+        byKey.get(key).push({ id, createdAtMs: Number(x.createdAtMs) || 0 });
+      });
+      if (!byKey.size) return;
+      riderPhoneBackfillBusy = true;
+      try {
+        let index = {};
+        try { index = (await get(ref(rtdb, "e_hatud/rider_phones"))).val() || {}; } catch (e) { return; }
+        const updates = {};
+        const clashes = [];
+        byKey.forEach((list, key) => {
+          list.sort((a, b) => a.createdAtMs - b.createdAtMs);
+          if (!index[key] || !ridAcc[index[key]]) updates[`e_hatud/rider_phones/${key}`] = list[0].id;
+          if (list.length > 1) clashes.push(`${key}: ${list.map((r) => r.id).join(", ")}`);
+          list.forEach((r) => riderPhoneChecked.add(key + "|" + r.id));
+        });
+        if (Object.keys(updates).length) await update(ref(rtdb), updates);
+        if (clashes.length) console.warn("Riders sharing a mobile number (earliest keeps it):", clashes);
+      } catch (e) {
+        console.error("rider number index backfill failed", e);
+      } finally {
+        riderPhoneBackfillBusy = false;
+      }
+    }
+
     async function migrateLegacyCredentials(custAcc, ridAcc) {
       if (credMigrationBusy || !(isFirebaseLive && rtdb && isAdminLoggedIn)) return;
       const todo = [];
@@ -1237,6 +1274,12 @@
         Object.entries(legacy).forEach(([k, x]) => {
           if (x && typeof x === "object" && digits && phoneDigits(x.phone) === digits) updates[`e_hatud/accounts/${k}`] = null;
         });
+        if (targetRole === "rider") {
+          // Free the rider's mobile number so it can be registered again.
+          let index = {};
+          try { index = (await get(ref(rtdb, "e_hatud/rider_phones"))).val() || {}; } catch (e) {}
+          Object.entries(index).forEach(([key, owner]) => { if (ids.has(String(owner))) updates[`e_hatud/rider_phones/${key}`] = null; });
+        }
         Object.keys(updates).forEach((k) => { if (updates[k] === undefined) delete updates[k]; });
         await update(ref(rtdb), updates);
       } catch (e) {
@@ -1697,6 +1740,7 @@
         let custAcc = {}, ridAcc = {};
         const mergeCloud = () => {
           migrateLegacyCredentials(custAcc, ridAcc);
+          backfillRiderPhoneIndex(ridAcc);
           cloudAccounts = {};
           // Account records never carry password data into the admin UI or its local cache.
           Object.entries(custAcc).forEach(([k, x]) => { if (x && typeof x === "object") cloudAccounts[k] = { ...EHatud.creds.strip(x), role: "passenger" }; });

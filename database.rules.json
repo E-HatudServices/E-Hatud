@@ -91,9 +91,12 @@
       "rider_accounts": {
         ".read": "auth != null",
         "$id": {
-          ".write": "auth.uid === 'HwP4ubLT8Qh4JRJWxgJVwibWNso2' || (auth != null && !data.exists() && newData.child('suspended').val() !== true && (!newData.hasChild('approvalStatus') || newData.child('approvalStatus').val() === 'pending'))",
+          ".write": "auth.uid === 'HwP4ubLT8Qh4JRJWxgJVwibWNso2' || (auth != null && !data.exists() && newData.child('suspended').val() !== true && (!newData.hasChild('approvalStatus') || newData.child('approvalStatus').val() === 'pending') && newData.child('phone').isString() && newData.child('phone').val().matches(/^[0-9]{7,15}$/) && !newData.child('phone').val().matches(/^63[0-9]{10}$/) && !newData.child('phone').val().matches(/^9[0-9]{9}$/) && newData.parent().parent().child('rider_phones').child(newData.child('phone').val()).val() === $id)",
           "$field": {
             ".write": "auth.uid === 'HwP4ubLT8Qh4JRJWxgJVwibWNso2' || (auth != null && $field !== 'approvalStatus' && $field !== 'suspended' && $field !== 'accountStatus' && $field !== 'suspendedAtMs')"
+          },
+          "phone": {
+            ".write": "auth.uid === 'HwP4ubLT8Qh4JRJWxgJVwibWNso2' || (auth != null && data.exists() && newData.val() === data.val())"
           },
           "password": {
             ".write": "auth.uid === 'HwP4ubLT8Qh4JRJWxgJVwibWNso2' || (auth != null && !newData.exists())",
@@ -111,6 +114,13 @@
             ".write": "auth.uid === 'HwP4ubLT8Qh4JRJWxgJVwibWNso2' || (auth != null && !newData.exists())",
             ".validate": "auth.uid === 'HwP4ubLT8Qh4JRJWxgJVwibWNso2'"
           }
+        }
+      },
+      "rider_phones": {
+        ".read": "auth != null",
+        "$phone": {
+          ".write": "auth.uid === 'HwP4ubLT8Qh4JRJWxgJVwibWNso2' || (auth != null && !data.exists() && newData.isString() && newData.parent().parent().child('rider_accounts').child(newData.val()).child('phone').val() === $phone)",
+          ".validate": "newData.isString() && newData.val().length <= 64 && $phone.matches(/^[0-9]{7,15}$/) && !$phone.matches(/^63[0-9]{10}$/) && !$phone.matches(/^9[0-9]{9}$/)"
         }
       },
       "rider_active": {
