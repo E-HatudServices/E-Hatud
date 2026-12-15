@@ -879,3 +879,14 @@ body.eh-rider-trip #rider-trip-details > * { margin-top: 0 !important; flex-shri
 body.eh-rider-trip #rider-active-card > #rider-map-wrap { flex: 1 0 auto; }
 body.eh-rider-trip #rider-trip-actions { position: static; box-shadow: none; padding-top: 0; }
 body.eh-rider-trip #rider-meter-bottom-total { font-size: 1.4rem; }
+
+/* ---------- v18: clean Live Maps (rider + customer) ---------- */
+/* Tile seams: when the map is scaled between zoom levels (pinch, Fit), adjacent satellite tiles
+   leave hairline gaps that read as a small "+" crosshair in the middle of a phone-sized map.
+   Overlap each tile by 1px with normal blending so the edges always meet. */
+.eh-live-map.leaflet-container img.leaflet-tile {
+  mix-blend-mode: normal;
+  width: 257px !important;
+  height: 257px !important;
+}
+.eh-live-map.leaflet-container { background: #1f2d24; }
