@@ -883,7 +883,8 @@
 
         <!-- Active Ride / Sugo Tracker Card -->
         <section id="passenger-tracker-card" class="hidden bg-white rounded-2xl border-2 border-emerald-500 p-4 shadow-md space-y-4">
-          <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+          <!-- Status row: shown while searching; hidden once a rider is assigned (the rider card takes the top). -->
+          <div id="tracker-status-row" class="flex items-center justify-between border-b border-slate-100 pb-3">
             <div class="flex items-center gap-3 min-w-0">
               <div id="tracker-status-icon" class="w-10 h-10 rounded-full bg-amber-100 text-amber-600 flex items-center justify-center animate-soft-pulse shrink-0">
                 <i class="fa-solid fa-magnifying-glass-location"></i>
@@ -894,32 +895,32 @@
                 <p id="tracker-booking-code" class="hidden"></p>
               </div>
             </div>
-            <button type="button" id="btn-customer-open-chat" onclick="playTapSound(); openTripChat()" title="Message Rider"
-              class="eh-chat-pill hidden relative min-h-[34px] px-3 rounded-full bg-white hover:bg-emerald-50 border border-emerald-300 text-emerald-800 text-xs font-extrabold items-center gap-1.5 shadow-xs transition shrink-0">
-              <i class="fa-solid fa-comment-dots"></i>
-              <span>Message</span>
-              <span id="customer-chat-unread" class="eh-unread-badge hidden">0</span>
-            </button>
           </div>
 
-          <div id="meter-rider-header" class="hidden flex items-center justify-between gap-2 rounded-xl border border-emerald-200 bg-emerald-50/60 px-3 py-2">
-              <button type="button" id="meter-rider-profile-btn" onclick="playTapSound(); openRiderPhotoPreview()" title="View Rider Profile Picture"
-                class="flex items-center justify-start gap-2 min-w-0 text-left group cursor-pointer">
-                <img id="meter-rider-photo" src="" alt="Rider Profile"
-                  class="w-9 h-9 rounded-full object-cover border-2 border-emerald-600 bg-emerald-100 shrink-0" />
-                <div class="min-w-0">
-                  <span id="meter-rider-name" class="text-xs font-extrabold text-slate-900 group-hover:text-emerald-800 truncate block">Rider</span>
-                  <span id="meter-rider-vehicle" class="text-[10px] font-semibold text-slate-500 truncate block"></span>
-                </div>
-              </button>
-              <div class="flex items-center gap-1.5 shrink-0">
-                <a id="meter-call-rider-link" href="tel:" onclick="playTapSound()"
-                  class="min-h-[34px] px-3.5 rounded-full bg-emerald-700 hover:bg-emerald-800 text-white font-bold text-xs inline-flex items-center gap-1.5 shadow-xs transition shrink-0">
-                  <i class="fa-solid fa-phone text-[11px]"></i>
-                  <span>Call Rider</span>
-                </a>
+          <!-- Rider card: photo, full name and motorcycle model, then Message | Call Rider (identical white buttons). -->
+          <div id="meter-rider-header" class="eh-contact-card hidden rounded-xl border border-emerald-200 bg-emerald-50/60 px-3 py-2.5">
+            <button type="button" id="meter-rider-profile-btn" onclick="playTapSound(); openRiderPhotoPreview()" title="View Rider Profile Picture"
+              class="eh-contact-profile flex items-center justify-start gap-3 min-w-0 w-full text-left group cursor-pointer">
+              <img id="meter-rider-photo" src="" alt="Rider Profile"
+                class="eh-contact-photo w-11 h-11 rounded-full object-cover border-2 border-emerald-600 bg-emerald-100 shrink-0" />
+              <div class="min-w-0">
+                <span id="meter-rider-name" class="text-sm font-extrabold text-slate-900 group-hover:text-emerald-800 truncate block">Rider</span>
+                <span id="meter-rider-vehicle" class="text-xs font-semibold text-slate-500 truncate block"></span>
               </div>
+            </button>
+            <div class="eh-contact-actions grid grid-cols-2 gap-2">
+              <button type="button" id="btn-customer-open-chat" onclick="playTapSound(); openTripChat()" title="Message Rider"
+                class="eh-chat-pill eh-contact-btn hidden relative">
+                <i class="fa-solid fa-comment-dots"></i>
+                <span>Message</span>
+                <span id="customer-chat-unread" class="eh-unread-badge hidden">0</span>
+              </button>
+              <a id="meter-call-rider-link" href="tel:" onclick="playTapSound()" title="Call Rider" class="eh-contact-btn">
+                <i class="fa-solid fa-phone"></i>
+                <span>Call Rider</span>
+              </a>
             </div>
+          </div>
           <div id="tracker-meter-box" class="eh-meter hidden rounded-xl border border-emerald-200 bg-emerald-50/60 p-3 space-y-2 text-xs">
             <div id="meter-paused-banner" class="hidden rounded-lg bg-red-100 border border-red-300 px-2.5 py-1.5 flex items-center justify-between text-red-900">
               <span class="font-extrabold flex items-center gap-1.5">
@@ -4601,7 +4602,7 @@
       const matched = Boolean(booking && booking.status === "accepted");
       EHatud.chat.bind(matched ? booking.id : null);
       const btn = document.getElementById("btn-customer-open-chat");
-      if (btn) { btn.classList.toggle("hidden", !matched); btn.classList.toggle("inline-flex", matched); }
+      if (btn) btn.classList.toggle("hidden", !matched);
     }
 
     // Zero-scroll layout for the default (booking form) screen as well: Sugo fields, Pickup, Drop-off and the
@@ -4754,7 +4755,6 @@
         const rName = booking.riderName || riderRec?.name || "Rider";
         const rPhone = booking.riderPhone || riderRec?.phone || "";
         const rMotor = booking.riderMotor || riderRec?.motor || "";
-        const rPlate = booking.riderPlate || riderRec?.plate || "";
         const rPhoto = resolveRiderPhotoUrl(booking, booking.riderId);
         currentRiderPreviewData = { name: rName, phone: rPhone, photo: rPhoto };
 
@@ -4770,9 +4770,9 @@
         }
         if (meterRiderName) meterRiderName.textContent = rName;
         if (meterRiderVehicle) {
-          const vehParts = [rMotor, rPlate].filter(Boolean);
-          meterRiderVehicle.textContent = vehParts.join(" • ");
-          meterRiderVehicle.classList.toggle("hidden", vehParts.length === 0);
+          // Motorcycle model only; the plate number is not shown on the card.
+          meterRiderVehicle.textContent = rMotor;
+          meterRiderVehicle.classList.toggle("hidden", !rMotor);
         }
         if (meterRiderPhoto) {
           meterRiderPhoto.src = rPhoto || FALLBACK_RIDER_AVATAR;
@@ -4781,6 +4781,9 @@
       } else if (meterRiderHeader) {
         meterRiderHeader.classList.add("hidden");
       }
+      // The status row (service icon + status text) is only for the searching state.
+      const trackerStatusRow = document.getElementById("tracker-status-row");
+      if (trackerStatusRow) trackerStatusRow.classList.toggle("hidden", Boolean(meterRiderHeader && !meterRiderHeader.classList.contains("hidden")));
 
       if (meterStarted) {
         meterBox.classList.remove("hidden");

@@ -590,20 +590,21 @@
 
         <!-- 2. Active Accepted Ride / Sugo Card -->
         <section id="rider-active-card" class="hidden bg-white rounded-2xl border-2 border-emerald-500 p-4 shadow-md space-y-4">
-          <div class="flex items-center justify-between gap-2 border-b border-slate-100 pb-2.5">
-            <div id="rider-active-status-icon" class="w-10 h-10 rounded-full bg-emerald-100 text-emerald-700 flex items-center justify-center shrink-0">
-              <i class="fa-solid fa-motorcycle"></i>
+          <!-- Customer card: photo and full name, then Message | Call Passenger/Customer (identical white buttons). -->
+          <div id="rider-contact-card" class="eh-contact-card border-b border-slate-100 pb-2.5">
+            <div class="eh-contact-profile flex items-center gap-3 min-w-0">
+              <img id="rider-customer-photo" src="" alt="Customer Profile"
+                class="eh-contact-photo w-11 h-11 rounded-full object-cover border-2 border-emerald-600 bg-emerald-100 shrink-0" />
+              <span id="rider-customer-name" class="text-sm font-extrabold text-slate-900 truncate min-w-0">Customer</span>
             </div>
-
-            <div class="flex items-center gap-1.5 shrink-0">
+            <div class="eh-contact-actions grid grid-cols-2 gap-2">
               <button type="button" id="btn-rider-open-chat" onclick="playTapSound(); openTripChat()" title="Message Passenger"
-                class="eh-chat-pill relative min-h-[36px] px-3 rounded-xl bg-white hover:bg-emerald-50 border border-emerald-300 text-emerald-800 text-xs font-extrabold flex items-center gap-1.5 shadow-xs transition shrink-0">
+                class="eh-chat-pill eh-contact-btn relative">
                 <i class="fa-solid fa-comment-dots"></i>
                 <span>Message</span>
                 <span id="rider-chat-unread" class="eh-unread-badge hidden">0</span>
               </button>
-              <a id="rider-call-passenger" href="tel:" onclick="playTapSound()" title="Call Passenger"
-                class="min-h-[36px] px-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold flex items-center gap-1.5 shadow-xs transition shrink-0">
+              <a id="rider-call-passenger" href="tel:" onclick="playTapSound()" title="Call Passenger" class="eh-contact-btn">
                 <i class="fa-solid fa-phone"></i>
                 <span id="rider-call-label">Call Passenger</span>
               </a>
@@ -2357,6 +2358,44 @@
         : "You've arrived at the pickup point. Customer notified — tap Start Meter on pick up.", "success");
     }
 
+    // Customer card on the active trip: name from the booking, photo from the customer's own profile
+    // (e_hatud/customer_accounts/{id}/photo, readable by signed-in users). Fetched once per customer.
+    const FALLBACK_CUSTOMER_AVATAR =
+      "data:image/svg+xml;utf8," +
+      encodeURIComponent(
+        `<svg xmlns="http://www.w3.org/2000/svg" width="80" height="80" viewBox="0 0 80 80">
+          <rect width="80" height="80" rx="40" fill="#d1fae5"/>
+          <circle cx="40" cy="31" r="14" fill="#059669"/>
+          <path d="M14 70c3-14 14-22 26-22s23 8 26 22" fill="#059669"/>
+        </svg>`
+      );
+    const customerPhotoCache = new Map(); // accountId -> photo URL ("" = none)
+    function renderRiderCustomerProfile(booking) {
+      const nameEl = document.getElementById("rider-customer-name");
+      const photoEl = document.getElementById("rider-customer-photo");
+      if (nameEl) nameEl.textContent = booking.passengerName || (booking.serviceType === "sugo" ? "Customer" : "Passenger");
+      if (!photoEl) return;
+      const accId = String(booking.passengerAccountId || "");
+      const apply = (url) => {
+        const want = url || FALLBACK_CUSTOMER_AVATAR;
+        if (photoEl.getAttribute("src") !== want) photoEl.src = want;
+      };
+      photoEl.onerror = () => { photoEl.onerror = null; photoEl.src = FALLBACK_CUSTOMER_AVATAR; };
+      if (!accId) { apply(""); return; }
+      if (customerPhotoCache.has(accId)) { apply(customerPhotoCache.get(accId)); return; }
+      apply("");
+      if (!(isFirebaseLive && rtdb)) return;
+      customerPhotoCache.set(accId, "");
+      get(ref(rtdb, `e_hatud/customer_accounts/${accId}/photo`))
+        .then((snap) => {
+          const url = snap.exists() && typeof snap.val() === "string" ? snap.val() : "";
+          customerPhotoCache.set(accId, url);
+          const a = getMyActiveBooking();
+          if (a && String(a.passengerAccountId || "") === accId) apply(url);
+        })
+        .catch(() => { customerPhotoCache.delete(accId); });
+    }
+
     function formatElapsed(ms) {
       const totalSec = Math.max(0, Math.floor(ms / 1000));
       const mins = String(Math.floor(totalSec / 60)).padStart(2, "0");
@@ -3426,10 +3465,7 @@
         const calc = computeExactMeter(active);
         const displayTotal = meterStarted ? calc.total : (active.estimateFare ?? active.fare ?? calc.total);
 
-        const statusIcon = document.getElementById("rider-active-status-icon");
-        if (statusIcon) {
-          statusIcon.innerHTML = isSugo ? `<i class="fa-solid fa-bag-shopping"></i>` : `<i class="fa-solid fa-motorcycle"></i>`;
-        }
+        renderRiderCustomerProfile(active);
 
         const callBtn = document.getElementById("rider-call-passenger");
         const callLabel = document.getElementById("rider-call-label");

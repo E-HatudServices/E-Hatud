@@ -208,8 +208,7 @@ body.eh-app {
 }
 
 /* Live tracker: status pill and header. */
-#tracker-status-icon,
-#rider-active-status-icon {
+#tracker-status-icon {
   width: 44px;
   height: 44px;
 }
@@ -256,18 +255,10 @@ body.eh-app {
 }
 #meter-rider-photo { width: 44px; height: 44px; }
 #meter-rider-name { font-size: 0.875rem; }
-#meter-call-rider-link { min-height: 40px; }
 
 /* =====================================================================
    RIDER
    ===================================================================== */
-#rider-call-passenger {
-  min-height: 44px;
-  padding-left: 1rem;
-  padding-right: 1rem;
-  border-radius: 9999px;
-  font-size: 0.8125rem;
-}
 #btn-rider-pickup {
   min-height: 54px;
   border-radius: 1rem;
@@ -724,7 +715,6 @@ body.eh-rider-trip #rider-active-card {
 }
 body.eh-rider-trip #rider-active-card > * { margin-top: 0 !important; flex-shrink: 0; }
 body.eh-rider-trip #rider-active-card > :first-child { padding-bottom: clamp(4px, 0.8vh, 10px); }
-body.eh-rider-trip #rider-active-status-icon { width: 2rem; height: 2rem; }
 body.eh-rider-trip #rider-route-card { padding: clamp(6px, 1vh, 10px); }
 body.eh-rider-trip #rider-route-card > * + * { margin-top: 0 !important; }
 body.eh-rider-trip #rider-route-connector { height: 4px; }
@@ -890,3 +880,32 @@ body.eh-rider-trip #rider-meter-bottom-total { font-size: 1.4rem; }
   height: 257px !important;
 }
 .eh-live-map.leaflet-container { background: #1f2d24; }
+
+/* ---------- v19: active-trip contact cards (customer: rider card, rider: customer card) ---------- */
+/* Profile on top, then one balanced row: Message | Call, both the same clean white button. */
+.eh-contact-card:not(.hidden) { display: flex; flex-direction: column; gap: .6rem; }
+.eh-contact-btn {
+  min-height: 40px; padding: 0 .75rem; border-radius: .75rem;
+  background: #fff; border: 1px solid #a7f3d0; color: #065f46;
+  font-size: .75rem; font-weight: 800; line-height: 1;
+  align-items: center; justify-content: center; gap: .4rem;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, .06); transition: background-color .15s ease, border-color .15s ease;
+  text-decoration: none; white-space: nowrap; min-width: 0;
+}
+.eh-contact-btn:not(.hidden) { display: flex; }
+.eh-contact-btn:hover { background: #ecfdf5; border-color: #6ee7b7; }
+.eh-contact-btn:active { background: #d1fae5; }
+.eh-contact-btn i { color: #047857; font-size: .8125rem; }
+.eh-contact-btn > span:not(.eh-unread-badge) { overflow: hidden; text-overflow: ellipsis; }
+/* Compact sizes inside the zero-scroll trip layouts. */
+body.eh-trip-active #meter-rider-header:not(.hidden) { gap: .45rem; padding: .5rem .625rem; }
+body.eh-trip-active #meter-rider-photo { width: 38px; height: 38px; }
+body.eh-trip-active #meter-call-rider-link,
+body.eh-trip-active #btn-customer-open-chat { min-height: 36px; }
+body.eh-rider-trip #rider-contact-card { gap: clamp(6px, 1vh, 10px); }
+body.eh-rider-trip #rider-customer-photo { width: 38px; height: 38px; }
+body.eh-rider-trip #rider-contact-card .eh-contact-btn { min-height: clamp(34px, 4.6vh, 40px); }
+@media (max-height: 740px) {
+  body.eh-trip-active #meter-rider-photo, body.eh-rider-trip #rider-customer-photo { width: 32px; height: 32px; }
+  body.eh-trip-active #meter-call-rider-link, body.eh-trip-active #btn-customer-open-chat { min-height: 32px; }
+}
