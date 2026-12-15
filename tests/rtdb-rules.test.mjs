@@ -133,6 +133,7 @@ await check("admin reads private rider presence", () => assertSucceeds(get(ref(a
 console.log("Accounts");
 const pax = { id: PAX, role: "passenger", status: "active", suspended: false, name: "P", phone: "09171234567" };
 await check("customer registers (transaction create)", () => assertSucceeds(runTransaction(ref(customer, `e_hatud/customer_accounts/${PAX}`), (c) => (c ? undefined : pax))));
+await check("second Passenger account on the same number is refused (id comes from the number, create-only)", () => assertFails(set(ref(other, `e_hatud/customer_accounts/${PAX}`), { ...pax, name: "Someone Else" })));
 await check("customer reads own account", () => assertSucceeds(get(ref(customer, `e_hatud/customer_accounts/${PAX}`))));
 await check("customer cannot list all customer accounts", () => assertFails(get(ref(customer, "e_hatud/customer_accounts"))));
 await check("customer updates photo field", () => assertSucceeds(update(ref(customer, `e_hatud/customer_accounts/${PAX}`), { photo: "data:", photoUrl: "data:" })));
@@ -141,9 +142,31 @@ await check("customer cannot store password data on the account record", () => a
 await check("customer account create with a password field is rejected", () => assertFails(set(ref(other, "e_hatud/customer_accounts/PAX-9170000009"), { ...pax, id: "PAX-9170000009", password: "secret" })));
 await check("customer cannot unsuspend self", () => assertFails(update(ref(customer, `e_hatud/customer_accounts/${PAX}`), { suspended: false })));
 await check("admin suspends customer", () => assertSucceeds(update(ref(admin, `e_hatud/customer_accounts/${PAX}`), { suspended: true, accountStatus: "suspended", suspendedAtMs: 3 })));
-const rdr = { id: RDR, role: "rider", name: "R", phone: "0917", motor: "M", plate: "P", approvalStatus: "pending", suspended: false };
-await check("rider registers (pending)", () => assertSucceeds(set(ref(rider, `e_hatud/rider_accounts/${RDR}`), rdr)));
-await check("rider cannot register pre-approved", () => assertFails(set(ref(other, "e_hatud/rider_accounts/RDR-2"), { ...rdr, id: "RDR-2", approvalStatus: "approved" })));
+const rdr = { id: RDR, role: "rider", name: "R", phone: "09170000001", motor: "M", plate: "P", approvalStatus: "pending", suspended: false };
+const regRider = (db, acc, claim = acc.phone, owner = acc.id) => update(ref(db, "e_hatud"), { [`rider_accounts/${acc.id}`]: acc, ...(claim ? { [`rider_phones/${claim}`]: owner } : {}) });
+await check("rider account without claiming its number is refused", () => assertFails(set(ref(rider, `e_hatud/rider_accounts/${RDR}`), rdr)));
+await check("rider registers (pending) + claims its number in one write", () => assertSucceeds(regRider(rider, rdr)));
+await check("rider cannot register pre-approved", () => assertFails(regRider(other, { ...rdr, id: "RDR-2", phone: "09170000002", approvalStatus: "approved" })));
+
+console.log("1 mobile number = max 1 Rider account (database-enforced)");
+await check("second rider on the same number is refused", () => assertFails(regRider(other, { ...rdr, id: "RDR-3" })));
+await check("second rider cannot take over the number's claim", () => assertFails(set(ref(other, "e_hatud/rider_phones/09170000001"), "RDR-3")));
+await check("rider with a non-normalized number (+63 / 63 / 9XX…) is refused", async () => {
+  await assertFails(regRider(other, { ...rdr, id: "RDR-4", phone: "639170000004" }));
+  await assertFails(regRider(other, { ...rdr, id: "RDR-5", phone: "9170000005" }));
+  await assertFails(regRider(other, { ...rdr, id: "RDR-6", phone: "+63 917 000 0006" }, "09170000006"));
+});
+await check("claim must point to a rider with exactly that number", () => assertFails(regRider(other, { ...rdr, id: "RDR-7", phone: "09170000007" }, "09170000008")));
+await check("claim for a rider that is not being created is refused", () => assertFails(set(ref(other, "e_hatud/rider_phones/09170000009"), "RDR-NOPE")));
+await check("a different number registers fine", () => assertSucceeds(regRider(other, { ...rdr, id: "RDR-8", phone: "09170000008" })));
+await check("non-admin cannot delete a number claim", () => assertFails(remove(ref(other, "e_hatud/rider_phones/09170000008"))));
+await check("rider re-saving the same phone value is allowed", () => assertSucceeds(update(ref(rider, `e_hatud/rider_accounts/${RDR}`), { phone: "09170000001", avatar: "x" })));
+await check("rider cannot change the phone number after registration", () => assertFails(update(ref(rider, `e_hatud/rider_accounts/${RDR}`), { phone: "09170000099" })));
+await check("rider cannot remove the phone number", () => assertFails(update(ref(rider, `e_hatud/rider_accounts/${RDR}`), { phone: null })));
+await check("anyone signed in can read a number claim (registration pre-check)", () => assertSucceeds(get(ref(other, "e_hatud/rider_phones/09170000001"))));
+await check("admin frees a number when deleting that rider (multi-path)", () => assertSucceeds(update(ref(admin, "e_hatud"), { "rider_accounts/RDR-8": null, "rider_phones/09170000008": null })));
+await check("after admin frees it, the number can be registered again", () => assertSucceeds(regRider(other, { ...rdr, id: "RDR-9", phone: "09170000008" })));
+await check("admin backfills a claim for an older rider", () => assertSucceeds(set(ref(admin, "e_hatud/rider_phones/09180000000"), "RDR-OLD")));
 await check("rider updates own profile field (multi-path)", () => assertSucceeds(update(ref(rider), { [`e_hatud/rider_accounts/${RDR}/avatar`]: "data:" })));
 await check("rider cannot self-approve", () => assertFails(update(ref(rider, `e_hatud/rider_accounts/${RDR}`), { approvalStatus: "approved" })));
 await check("admin approves rider", () => assertSucceeds(update(ref(admin, `e_hatud/rider_accounts/${RDR}`), { approvalStatus: "approved", approvalUpdatedAtMs: 4 })));
