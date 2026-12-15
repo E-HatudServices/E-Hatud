@@ -8,7 +8,10 @@
    at runtime, so the polish survives those rewrites.
    ===================================================================== */
 
+/* Always light (all 3 apps): the browser's automatic dark mode must not darken the green-and-white UI.
+   Pairs with <meta name="color-scheme" content="only light"> in each page. */
 :root {
+  color-scheme: only light;
   --eh-brand: #059669;
   --eh-brand-strong: #047857;
   --eh-brand-soft: #ecfdf5;
