@@ -975,3 +975,43 @@ body.eh-call-open{overflow:hidden}
 .eh-reset-ok{text-align:center;padding:.25rem 0}
 .eh-reset-ok-icon{width:56px;height:56px;margin:0 auto .5rem;border-radius:9999px;background:#d1fae5;color:#047857;border:2px solid #10b981;display:flex;align-items:center;justify-content:center;font:800 26px/1 system-ui}
 .eh-reset-ok-title{margin:0 0 .3rem;font-size:15px;font-weight:800;color:#064e3b}
+
+/* ---- v30: Admin dashboard on phones (360–430px): 4+3 tab grid, compact header/KPIs, one-row filters ---- */
+@media (max-width: 1023.98px) {
+  /* 7 tabs as a balanced 4 + 3 grid: row 1 = four equal tabs, row 2 = three wider tabs (Maintenance fits). */
+  #admin-sidebar { grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 6px; padding: 6px; }
+  #admin-sidebar > button { grid-column: span 3 / span 3; min-height: 52px; padding: 6px 2px; font-size: 11px; line-height: 1.15; gap: 4px; }
+  #admin-sidebar > button:nth-child(n + 5) { grid-column: span 4 / span 4; }
+  #admin-sidebar > button > span:not(.eh-nav-pill):not(.eh-unread-badge) {
+    white-space: nowrap; overflow: visible; text-overflow: clip; max-width: none;
+  }
+  /* ON/OFF pill and unread badge sit inside their own button's top-right corner: never over a neighbour. */
+  #admin-sidebar .admin-nav-extra .eh-nav-pill,
+  #admin-sidebar .admin-nav-extra .eh-unread-badge { position: absolute; top: 4px; right: 4px; margin: 0; }
+  #admin-sidebar .admin-nav-extra .eh-nav-pill { height: 16px; padding: 0 5px; font-size: 9px; }
+}
+@media (max-width: 479.98px) {
+  /* Header: E-Hatud • ADMIN • live badge • version stay on one row next to the brand mark and Log Out. */
+  .eh-app .eh-header-dark { padding-left: calc(.75rem + var(--eh-safe-left)); padding-right: calc(.75rem + var(--eh-safe-right)); }
+  .eh-app .eh-header-dark > div { gap: 8px; }
+  .eh-app .eh-header-dark > div > div:first-child { gap: 8px; flex: 1 1 auto; }
+  .eh-app .eh-header .eh-admin-chips { flex-wrap: nowrap; gap: 4px; }
+  .eh-app .eh-header .eh-admin-chips > h1 { font-size: 1rem; }
+  .eh-app .eh-header .eh-admin-chips > .eh-chip { height: 19px; padding: 0 5px; font-size: 9.5px; letter-spacing: 0; }
+  .eh-app .eh-header .eh-admin-chips > #admin-live-badge { min-width: 0; flex-shrink: 1; overflow: hidden; text-overflow: ellipsis; }
+  .eh-app .eh-header .eh-admin-chips + .eh-status-row .eh-header-areas { font-size: 10px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+  /* KPI cards: keep the 2-column grid, a little tighter; Pending Riders becomes one slim row. */
+  #admin-app-content > section:first-child { gap: 8px; }
+  #admin-app-content > section:first-child > div { padding: .625rem .75rem; }
+  #admin-app-content > section:first-child > .eh-kpi-pending { display: flex; align-items: center; justify-content: space-between; padding: .5rem .75rem; }
+  #admin-app-content > section:first-child > .eh-kpi-pending > span:last-child { margin-top: 0; line-height: 1.25; }
+
+  /* Bookings: search on its own full-width line, status pills in one row (scrolls sideways if ever needed). */
+  #booking-tools { width: 100%; }
+  #booking-tools > .eh-search-wrap { flex: 1 1 100%; }
+  #booking-tools #booking-search-input { width: 100%; }
+  #booking-filter-pills { flex-wrap: nowrap; overflow-x: auto; width: 100%; gap: 4px; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+  #booking-filter-pills::-webkit-scrollbar { display: none; }
+  #booking-filter-pills > button { flex: 1 1 auto; min-width: max-content; min-height: 32px; padding: 0 7px; font-size: 11px; white-space: nowrap; text-align: center; }
+}
