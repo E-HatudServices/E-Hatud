@@ -57,6 +57,39 @@
       -webkit-backface-visibility: hidden;
     }
 
+    .accordion-panel {
+      display: grid;
+      grid-template-rows: 0fr;
+      opacity: 0;
+      transition: grid-template-rows 0.34s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.26s ease;
+    }
+    .accordion-panel.is-open {
+      grid-template-rows: 1fr;
+      opacity: 1;
+    }
+    .accordion-inner {
+      overflow: hidden;
+    }
+    .accordion-chevron {
+      transition: transform 0.3s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .accordion-chevron.is-open {
+      transform: rotate(180deg);
+    }
+    .accordion-panel .step-anim-item {
+      opacity: 0;
+      transform: translateY(-6px);
+      transition: opacity 0.28s ease, transform 0.28s ease;
+    }
+    .accordion-panel.is-open .step-anim-item {
+      opacity: 1;
+      transform: translateY(0);
+    }
+    .accordion-panel.is-open .step-anim-item:nth-child(1) { transition-delay: 0.05s; }
+    .accordion-panel.is-open .step-anim-item:nth-child(2) { transition-delay: 0.11s; }
+    .accordion-panel.is-open .step-anim-item:nth-child(3) { transition-delay: 0.17s; }
+    .accordion-panel.is-open .step-anim-item:nth-child(4) { transition-delay: 0.23s; }
+
     .moto-map-marker {
       width: 38px;
       height: 38px;
@@ -577,6 +610,128 @@
             <span>Create Rider Account</span>
           </button>
         </form>
+      </section>
+
+      <!-- RIDER LOGIN INFO CARDS (shown only while logged out) -->
+      <section id="rider-info-cards" class="bg-white rounded-2xl border border-slate-200/90 shadow-xs overflow-hidden divide-y divide-slate-100">
+          <div>
+            <button type="button" id="btn-toggle-rider-how" aria-expanded="false" onclick="playTapSound(); toggleRiderInfoAccordion('how')"
+              class="w-full px-4 py-3.5 flex items-center justify-between gap-2 text-left hover:bg-slate-50/80 active:bg-slate-100/70 transition">
+              <div class="flex items-center gap-2.5">
+                <div class="w-7 h-7 rounded-lg bg-emerald-50 text-emerald-700 border border-emerald-200 flex items-center justify-center shrink-0">
+                  <i class="fa-solid fa-route text-xs"></i>
+                </div>
+                <div>
+                  <h3 class="text-sm font-extrabold text-slate-900 leading-tight">How it Works</h3>
+                  <span class="text-[11px] text-slate-400">Tap to view 4 quick steps</span>
+                </div>
+              </div>
+              <div class="w-7 h-7 rounded-full bg-slate-100 text-slate-500 flex items-center justify-center shrink-0">
+                <i id="chevron-rider-how" class="fa-solid fa-chevron-down text-xs accordion-chevron"></i>
+              </div>
+            </button>
+
+            <div id="panel-rider-how" class="accordion-panel">
+              <div class="accordion-inner">
+                <ol class="px-4 pb-4 pt-1 space-y-2.5 text-xs text-slate-600 leading-relaxed">
+                  <li class="step-anim-item flex items-start gap-2.5">
+                    <span class="w-5 h-5 rounded-full bg-emerald-600 text-white text-[10px] font-extrabold flex items-center justify-center shrink-0 mt-0.5">1</span>
+                    <span><strong class="text-slate-800">Create Account with Photo &amp; Documents:</strong> Register with your mobile number, PIN/password, a formal-attire profile photo with a white background, your motorcycle details, and a valid Driver's License, a separate OR, and a separate CR. Wait for Admin approval before going ONLINE.</span>
+                  </li>
+                  <li class="step-anim-item flex items-start gap-2.5">
+                    <span class="w-5 h-5 rounded-full bg-emerald-600 text-white text-[10px] font-extrabold flex items-center justify-center shrink-0 mt-0.5">2</span>
+                    <span><strong class="text-slate-800">Go Online &amp; Accept Requests:</strong> Switch to ONLINE and accept nearby Ride or Sugo requests on the clean Live Map (pinch-to-zoom or tap <strong>Fit</strong>).</span>
+                  </li>
+                  <li class="step-anim-item flex items-start gap-2.5">
+                    <span class="w-5 h-5 rounded-full bg-emerald-600 text-white text-[10px] font-extrabold flex items-center justify-center shrink-0 mt-0.5">3</span>
+                    <span><strong class="text-slate-800">Navigate, Chat &amp; Voice Call In-App:</strong> Follow the route to the pickup or store, coordinate with the customer through in-app chat or an audio-only voice call, and let GPS detect your arrival automatically.</span>
+                  </li>
+                  <li class="step-anim-item flex items-start gap-2.5">
+                    <span class="w-5 h-5 rounded-full bg-emerald-600 text-white text-[10px] font-extrabold flex items-center justify-center shrink-0 mt-0.5">4</span>
+                    <span><strong class="text-slate-800">Start the Meter &amp; Get Paid Fairly:</strong> Tap Start Meter on pickup, let the shared real-time GPS meter compute the fare, and collect the exact calculated fare when the trip is completed.</span>
+                  </li>
+                </ol>
+              </div>
+            </div>
+          </div>
+
+          <div>
+            <button type="button" id="btn-toggle-rider-rules" aria-expanded="false" onclick="playTapSound(); toggleRiderInfoAccordion('rules')"
+              class="w-full px-4 py-3.5 flex items-center justify-between gap-2 text-left hover:bg-slate-50/80 active:bg-slate-100/70 transition">
+              <div class="flex items-center gap-2.5">
+                <div class="w-7 h-7 rounded-lg bg-amber-50 text-amber-600 border border-amber-200 flex items-center justify-center shrink-0">
+                  <i class="fa-solid fa-shield-halved text-xs"></i>
+                </div>
+                <div>
+                  <h3 class="text-sm font-extrabold text-slate-900 leading-tight">Service Rules</h3>
+                  <span class="text-[11px] text-slate-400">Verified profiles, GPS meter &amp; Sugo safety</span>
+                </div>
+              </div>
+              <div class="w-7 h-7 rounded-full bg-slate-100 text-slate-500 flex items-center justify-center shrink-0">
+                <i id="chevron-rider-rules" class="fa-solid fa-chevron-down text-xs accordion-chevron"></i>
+              </div>
+            </button>
+
+            <div id="panel-rider-rules" class="accordion-panel">
+              <div class="accordion-inner">
+                <ul class="px-4 pb-4 pt-1 space-y-2.5 text-xs text-slate-600 leading-relaxed">
+                  <li class="step-anim-item flex items-start gap-2">
+                    <i class="fa-solid fa-circle-check text-emerald-600 text-[11px] mt-1 shrink-0"></i>
+                    <span><strong class="text-slate-800">Verified Profiles:</strong> All riders and passengers must have a valid profile photo. Riders must submit a formal-attire photo with a white background plus a valid Driver's License, a separate OR, and a separate CR.</span>
+                  </li>
+                  <li class="step-anim-item flex items-start gap-2">
+                    <i class="fa-solid fa-circle-check text-emerald-600 text-[11px] mt-1 shrink-0"></i>
+                    <span><strong class="text-slate-800">Shared GPS Meter &amp; Auto-Arrival:</strong> Fares are computed automatically by the shared live GPS meter, and your arrival at the pickup or Sugo location is detected automatically by GPS.</span>
+                  </li>
+                  <li class="step-anim-item flex items-start gap-2">
+                    <i class="fa-solid fa-circle-check text-emerald-600 text-[11px] mt-1 shrink-0"></i>
+                    <span><strong class="text-slate-800">In-App Communication &amp; Offline Sync:</strong> Use the built-in chat and audio-only voice call to coordinate each trip. Trip data syncs automatically through Live RTDB, even on intermittent mobile data.</span>
+                  </li>
+                  <li class="step-anim-item flex items-start gap-2">
+                    <i class="fa-solid fa-circle-check text-emerald-600 text-[11px] mt-1 shrink-0"></i>
+                    <span><strong class="text-slate-800">Sugo &amp; Safety Guidelines:</strong> Only lawful, non-hazardous items are allowed for Sugo deliveries, and riders must follow local traffic and safety rules at all times.</span>
+                  </li>
+                </ul>
+              </div>
+            </div>
+          </div>
+
+          <div>
+            <button type="button" id="btn-toggle-rider-scam" aria-expanded="false" onclick="playTapSound(); toggleRiderInfoAccordion('scam')"
+              class="w-full px-4 py-3.5 flex items-center justify-between gap-2 text-left hover:bg-slate-50/80 active:bg-slate-100/70 transition">
+              <div class="flex items-center gap-2.5">
+                <div class="w-7 h-7 rounded-lg bg-emerald-50 text-emerald-700 border border-emerald-200 flex items-center justify-center shrink-0">
+                  <i class="fa-solid fa-user-shield text-xs"></i>
+                </div>
+                <div>
+                  <h3 class="text-sm font-extrabold text-slate-900 leading-tight">Why Accept Direct (Anti-Scam)</h3>
+                  <span class="text-[11px] text-slate-400">Verified customers, chat &amp; one GPS meter</span>
+                </div>
+              </div>
+              <div class="w-7 h-7 rounded-full bg-slate-100 text-slate-500 flex items-center justify-center shrink-0">
+                <i id="chevron-rider-scam" class="fa-solid fa-chevron-down text-xs accordion-chevron"></i>
+              </div>
+            </button>
+
+            <div id="panel-rider-scam" class="accordion-panel">
+              <div class="accordion-inner">
+                <ul class="px-4 pb-4 pt-1 space-y-2.5 text-xs text-slate-600 leading-relaxed">
+                  <li class="step-anim-item flex items-start gap-2">
+                    <i class="fa-solid fa-shield-check text-emerald-600 text-[11px] mt-1 shrink-0"></i>
+                    <span><strong class="text-slate-800">Verified Customer Details:</strong> Only accept bookings inside E-Hatud to see your customer's real name, profile photo, and exact pickup and drop-off pins.</span>
+                  </li>
+                  <li class="step-anim-item flex items-start gap-2">
+                    <i class="fa-solid fa-shield-check text-emerald-600 text-[11px] mt-1 shrink-0"></i>
+                    <span><strong class="text-slate-800">In-App Chat &amp; Audio-Only Call:</strong> Communicate safely inside the app, without spending your personal load or sharing your number on outside apps.</span>
+                  </li>
+                  <li class="step-anim-item flex items-start gap-2">
+                    <i class="fa-solid fa-shield-check text-emerald-600 text-[11px] mt-1 shrink-0"></i>
+                    <span><strong class="text-slate-800">One Shared GPS Meter:</strong> You and your customer see the exact same live route and automatic GPS fare calculation, so there are no fare disputes and no manual haggling.</span>
+                  </li>
+                </ul>
+              </div>
+            </div>
+          </div>
       </section>
 
       <!-- PROTECTED RIDER CONSOLE -->
@@ -2139,11 +2294,29 @@
       label.textContent = "ONLINE";
     }
 
+    window.toggleRiderInfoAccordion = function (section) {
+      const panel = document.getElementById(`panel-rider-${section}`);
+      if (!panel) return;
+      const willOpen = !panel.classList.contains("is-open");
+      ["how", "rules", "scam"].forEach((key) => {
+        document.getElementById(`panel-rider-${key}`)?.classList.remove("is-open");
+        document.getElementById(`chevron-rider-${key}`)?.classList.remove("is-open");
+        document.getElementById(`btn-toggle-rider-${key}`)?.setAttribute("aria-expanded", "false");
+      });
+      if (willOpen) {
+        panel.classList.add("is-open");
+        document.getElementById(`chevron-rider-${section}`)?.classList.add("is-open");
+        document.getElementById(`btn-toggle-rider-${section}`)?.setAttribute("aria-expanded", "true");
+      }
+    };
+
     function syncRiderAuthGateUI() {
       const authCard = document.getElementById("rider-auth-card");
       const appContent = document.getElementById("rider-app-content");
       const dutyBadge = document.getElementById("rider-duty-badge");
       const settingsBtn = document.getElementById("btn-open-rider-settings");
+      const infoCards = document.getElementById("rider-info-cards");
+      if (infoCards) infoCards.classList.toggle("hidden", Boolean(currentRiderAccount));
 
       if (currentRiderAccount) {
         authCard.classList.add("hidden");
