@@ -620,6 +620,9 @@
               <label class="block text-xs font-bold text-slate-700 mb-1">Password / PIN *</label>
               <input type="password" id="login-password" required placeholder="Enter your password or PIN"
                 class="w-full min-h-[44px] px-3.5 py-2 rounded-xl bg-white border border-slate-200 focus:border-emerald-500 text-sm text-slate-900 outline-none" />
+              <div class="flex justify-end mt-1">
+                <button type="button" id="btn-forgot-password" class="eh-forgot-link" onclick="playTapSound(); openForgotPassword()">Forgot Password / PIN?</button>
+              </div>
             </div>
             <button type="submit"
               class="w-full min-h-[48px] px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-sm shadow-sm flex items-center justify-center gap-2 transition">
@@ -629,6 +632,32 @@
           </form>
 
           <form id="passenger-register-form" onsubmit="handlePassengerRegister(event)" class="hidden space-y-3">
+            <!-- Required profile photo: shown on the Customer Details card, the rider's Active Trip card and chat. -->
+            <div id="reg-photo-block" class="flex items-center gap-3 p-3 rounded-xl bg-slate-50 border border-slate-200/80">
+              <label for="reg-photo-input" onclick="playTapSound()" title="Choose or take a profile photo"
+                class="relative w-16 h-16 rounded-full bg-emerald-100 border-2 border-emerald-500 overflow-hidden flex items-center justify-center cursor-pointer shrink-0 shadow-xs">
+                <img id="reg-photo-preview" src="" alt="Profile photo preview" class="w-full h-full object-cover" />
+                <span class="w-6 h-6 rounded-full bg-emerald-600 text-white border-2 border-white flex items-center justify-center absolute -bottom-0.5 -right-0.5">
+                  <i class="fa-solid fa-camera text-[10px]"></i>
+                </span>
+              </label>
+              <input type="file" id="reg-photo-input" accept="image/*" onchange="handleCustomerPhotoUpload(event, 'register')" class="hidden" />
+              <div class="min-w-0 flex-1">
+                <span class="text-xs font-extrabold text-slate-800 block">Profile Photo <span class="text-red-600">*</span></span>
+                <p id="reg-photo-status" class="text-[11px] text-slate-500 truncate">Tap the circle to choose or take a photo</p>
+                <div class="flex items-center gap-2 mt-1">
+                  <label for="reg-photo-input" onclick="playTapSound()"
+                    class="px-2.5 py-1 rounded-lg bg-white hover:bg-emerald-50 border border-slate-200 text-[11px] font-bold text-emerald-700 cursor-pointer transition">
+                    Choose Photo
+                  </label>
+                  <button type="button" id="btn-clear-reg-photo" onclick="playTapSound(); clearRegisterPhoto()"
+                    class="hidden px-2 py-1 rounded-lg bg-slate-100 hover:bg-red-50 text-[11px] font-semibold text-slate-500 hover:text-red-600 transition">
+                    Remove
+                  </button>
+                </div>
+              </div>
+            </div>
+            <p id="reg-photo-error" class="hidden -mt-1.5 text-xs font-bold text-red-600" role="alert">Profile picture is required to create an account.</p>
             <div>
               <label class="block text-xs font-bold text-slate-700 mb-1">Full Name *</label>
               <input type="text" id="reg-name" required placeholder="e.g. Maria Santos"
@@ -643,28 +672,6 @@
               <label class="block text-xs font-bold text-slate-700 mb-1">Create Password / PIN *</label>
               <input type="password" id="reg-password" required minlength="6" placeholder="At least 6 characters"
                 class="w-full min-h-[44px] px-3.5 py-2 rounded-xl bg-white border border-slate-200 focus:border-emerald-500 text-sm text-slate-900 outline-none" />
-            </div>
-
-            <div>
-              <label class="block text-xs font-bold text-slate-700 mb-1">Profile Photo <span class="text-[11px] font-normal text-slate-400">(Optional)</span></label>
-              <div class="flex items-center gap-3 rounded-xl bg-slate-50 border border-slate-200 p-2.5">
-                <img id="reg-photo-preview" src="" alt="Preview"
-                  class="w-11 h-11 rounded-full object-cover border-2 border-emerald-500 bg-emerald-100 shrink-0" />
-                <div class="min-w-0 flex-1">
-                  <p id="reg-photo-status" class="text-xs font-semibold text-slate-600 truncate">Default avatar</p>
-                  <div class="flex items-center gap-2 mt-1">
-                    <label for="reg-photo-input" onclick="playTapSound()"
-                      class="px-2.5 py-1 rounded-lg bg-white hover:bg-emerald-50 border border-slate-200 text-[11px] font-bold text-emerald-700 cursor-pointer transition">
-                      Choose Photo
-                    </label>
-                    <button type="button" id="btn-clear-reg-photo" onclick="playTapSound(); clearRegisterPhoto()"
-                      class="hidden px-2 py-1 rounded-lg bg-slate-100 hover:bg-red-50 text-[11px] font-semibold text-slate-500 hover:text-red-600 transition">
-                      Remove
-                    </button>
-                  </div>
-                </div>
-                <input type="file" id="reg-photo-input" accept="image/*" onchange="handleCustomerPhotoUpload(event, 'register')" class="hidden" />
-              </div>
             </div>
 
             <button type="submit"
@@ -698,19 +705,19 @@
                 <ol class="px-4 pb-4 pt-1 space-y-2.5 text-xs text-slate-600 leading-relaxed">
                   <li class="step-anim-item flex items-start gap-2.5">
                     <span class="w-5 h-5 rounded-full bg-emerald-600 text-white text-[10px] font-extrabold flex items-center justify-center shrink-0 mt-0.5">1</span>
-                    <span><strong class="text-slate-800">Log In or Create Account:</strong> Sign in with your mobile number and password/PIN to book a Ride or Sugo.</span>
+                    <span><strong class="text-slate-800">Create Account with Photo:</strong> Register with your mobile number, PIN/password, and a required profile photo (formal attire with a white background for riders).</span>
                   </li>
                   <li class="step-anim-item flex items-start gap-2.5">
                     <span class="w-5 h-5 rounded-full bg-emerald-600 text-white text-[10px] font-extrabold flex items-center justify-center shrink-0 mt-0.5">2</span>
-                    <span><strong class="text-slate-800">Pin Your Trip:</strong> For a <strong>Ride</strong>, tap <strong>Use My GPS</strong> to lock your pickup, then choose your drop-off barangay. For <strong>Sugo</strong>, enter the store name and your Sugo message, choose the store's barangay, and tap <strong>Use My GPS</strong> to lock where we deliver. Add a clear note or purok.</span>
+                    <span><strong class="text-slate-800">Book a Ride or Sugo:</strong> Set your pickup and drop-off pins on the clean Live Map (pinch-to-zoom or tap <strong>Fit</strong>) and submit your request.</span>
                   </li>
                   <li class="step-anim-item flex items-start gap-2.5">
                     <span class="w-5 h-5 rounded-full bg-emerald-600 text-white text-[10px] font-extrabold flex items-center justify-center shrink-0 mt-0.5">3</span>
-                    <span><strong class="text-slate-800">Live GPS Taxi Meter:</strong> When the rider taps Pick Up, the meter starts at <strong>Base Fare + 0.0 km</strong>. Distance is added from the rider's live GPS as you travel, and waiting time runs by the minute: <strong>Base Fare + Distance + Waiting Time = Total</strong>.</span>
+                    <span><strong class="text-slate-800">Track, Chat &amp; Voice Call In-App:</strong> See your matched rider's verified profile photo and name, coordinate through in-app chat or an audio-only voice call, and get automatic GPS arrival detection.</span>
                   </li>
                   <li class="step-anim-item flex items-start gap-2.5">
                     <span class="w-5 h-5 rounded-full bg-emerald-600 text-white text-[10px] font-extrabold flex items-center justify-center shrink-0 mt-0.5">4</span>
-                    <span><strong class="text-slate-800">Track Live &amp; Pay the Synced Meter:</strong> Follow your rider on the satellite map. Your phone and the rider's show the same meter from the same server record. For Sugo, the store item cost is shown on its own line.</span>
+                    <span><strong class="text-slate-800">Ride &amp; Pay Fairly:</strong> Follow the shared real-time GPS meter during the trip and pay the exact calculated fare when it's completed.</span>
                   </li>
                 </ol>
               </div>
@@ -726,7 +733,7 @@
                 </div>
                 <div>
                   <h3 class="text-sm font-extrabold text-slate-900 leading-tight">Service Rules</h3>
-                  <span class="text-[11px] text-slate-400">GPS meter, offline sync &amp; Sugo items</span>
+                  <span class="text-[11px] text-slate-400">Verified profiles, GPS meter &amp; Sugo safety</span>
                 </div>
               </div>
               <div class="w-7 h-7 rounded-full bg-slate-100 text-slate-500 flex items-center justify-center shrink-0">
@@ -739,27 +746,19 @@
                 <ul class="px-4 pb-4 pt-1 space-y-2.5 text-xs text-slate-600 leading-relaxed">
                   <li class="step-anim-item flex items-start gap-2">
                     <i class="fa-solid fa-circle-check text-emerald-600 text-[11px] mt-1 shrink-0"></i>
-                    <span><strong class="text-slate-800">Meter Starts on Pick Up:</strong> Base fare applies when the rider taps Pick Up. Distance then counts up from 0.0 km using filtered live GPS (bad or jumpy GPS readings are ignored), and waiting time is charged per full minute on the server clock.</span>
+                    <span><strong class="text-slate-800">Verified Profiles:</strong> All passengers and riders must have a valid profile photo. Riders must submit a formal-attire photo with a white background plus a valid Driver's License, a separate OR, and a separate CR.</span>
                   </li>
                   <li class="step-anim-item flex items-start gap-2">
                     <i class="fa-solid fa-circle-check text-emerald-600 text-[11px] mt-1 shrink-0"></i>
-                    <span><strong class="text-slate-800">No Gaps in Dead Zones:</strong> If the rider loses signal, the meter keeps running without a break. The rider's distance and actions are saved on their phone and synced as soon as they reconnect, so both phones end on the same fare.</span>
+                    <span><strong class="text-slate-800">Shared GPS Meter &amp; Auto-Arrival:</strong> Fares are computed automatically by the shared live GPS meter, and the rider's arrival at your pickup or Sugo location is detected automatically by GPS.</span>
                   </li>
                   <li class="step-anim-item flex items-start gap-2">
                     <i class="fa-solid fa-circle-check text-emerald-600 text-[11px] mt-1 shrink-0"></i>
-                    <span><strong class="text-slate-800">Emergency Pause Only:</strong> The meter only stops when the rider taps <strong>Pause Meter</strong> for an emergency. Both phones show "Paused" and nothing is charged until the rider resumes.</span>
+                    <span><strong class="text-slate-800">In-App Communication &amp; Offline Sync:</strong> Use the built-in chat and audio-only voice call to coordinate your trip. Trip data syncs automatically through Live RTDB, even on intermittent mobile data.</span>
                   </li>
                   <li class="step-anim-item flex items-start gap-2">
                     <i class="fa-solid fa-circle-check text-emerald-600 text-[11px] mt-1 shrink-0"></i>
-                    <span><strong class="text-slate-800">Sugo Item Cost Is Separate:</strong> What the rider pays at the store (from the receipt) is listed apart from the delivery fare (base + distance) and the waiting fee. You pay the item cost plus the fare on delivery.</span>
-                  </li>
-                  <li class="step-anim-item flex items-start gap-2">
-                    <i class="fa-solid fa-circle-check text-emerald-600 text-[11px] mt-1 shrink-0"></i>
-                    <span><strong class="text-slate-800">Cancellation Policy:</strong> Free cancellation while still finding a rider; once assigned, call your rider directly.</span>
-                  </li>
-                  <li class="step-anim-item flex items-start gap-2">
-                    <i class="fa-solid fa-circle-check text-emerald-600 text-[11px] mt-1 shrink-0"></i>
-                    <span><strong class="text-slate-800">Accurate Pin &amp; Respect:</strong> Keep your GPS pin, store name, mobile number and notes accurate, treat riders and store staff courteously, and report issues via Settings &gt; Feedback.</span>
+                    <span><strong class="text-slate-800">Sugo &amp; Safety Guidelines:</strong> Only lawful, non-hazardous items are allowed for Sugo deliveries, and both parties must follow local traffic and safety rules.</span>
                   </li>
                 </ul>
               </div>
@@ -775,7 +774,7 @@
                 </div>
                 <div>
                   <h3 class="text-sm font-extrabold text-slate-900 leading-tight">Why Book Direct (Anti-Scam)</h3>
-                  <span class="text-[11px] text-slate-400">Verified riders &amp; one shared GPS meter</span>
+                  <span class="text-[11px] text-slate-400">Verified riders, in-app chat &amp; one GPS meter</span>
                 </div>
               </div>
               <div class="w-7 h-7 rounded-full bg-slate-100 text-slate-500 flex items-center justify-center shrink-0">
@@ -788,23 +787,15 @@
                 <ul class="px-4 pb-4 pt-1 space-y-2.5 text-xs text-slate-600 leading-relaxed">
                   <li class="step-anim-item flex items-start gap-2">
                     <i class="fa-solid fa-shield-check text-emerald-600 text-[11px] mt-1 shrink-0"></i>
-                    <span><strong class="text-slate-800">Verified Rider Details:</strong> Only book inside E-Hatud to see the assigned rider's real name, vehicle, plate number, and live status.</span>
+                    <span><strong class="text-slate-800">Verified Rider Details:</strong> Only book inside E-Hatud to see your assigned rider's real name, verified formal profile photo, and motorcycle model.</span>
                   </li>
                   <li class="step-anim-item flex items-start gap-2">
                     <i class="fa-solid fa-shield-check text-emerald-600 text-[11px] mt-1 shrink-0"></i>
-                    <span><strong class="text-slate-800">One Synced GPS Meter, No Surprises:</strong> Your phone shows the same running meter as the rider's: base fare, live GPS distance and waiting time, computed from the same server record. The rider cannot edit the fare outside the app.</span>
+                    <span><strong class="text-slate-800">In-App Chat &amp; Audio-Only Call:</strong> Communicate safely inside the app, without spending your personal load or using outside apps.</span>
                   </li>
                   <li class="step-anim-item flex items-start gap-2">
                     <i class="fa-solid fa-shield-check text-emerald-600 text-[11px] mt-1 shrink-0"></i>
-                    <span><strong class="text-slate-800">Offline-Safe, Still Transparent:</strong> A weak signal never resets or doubles the meter. Updates made offline sync back to the same trip, and you see the final breakdown before you pay. Refuse any extra "rush" or "booking" fee.</span>
-                  </li>
-                  <li class="step-anim-item flex items-start gap-2">
-                    <i class="fa-solid fa-shield-check text-emerald-600 text-[11px] mt-1 shrink-0"></i>
-                    <span><strong class="text-slate-800">Receipt-Based Sugo Items:</strong> Sugo item cost is entered from the store receipt and kept apart from the delivery fare and waiting fee. Ask to see the receipt before paying.</span>
-                  </li>
-                  <li class="step-anim-item flex items-start gap-2">
-                    <i class="fa-solid fa-shield-check text-emerald-600 text-[11px] mt-1 shrink-0"></i>
-                    <span><strong class="text-slate-800">Tracked Trips &amp; Safe Payment:</strong> Every booking stays in your history; settle only after the service and never send advance payments outside the app.</span>
+                    <span><strong class="text-slate-800">One Shared GPS Meter:</strong> You and your rider see the exact same live route and automatic GPS fare calculation, so there's no overcharging and no manual haggling.</span>
                   </li>
                 </ul>
               </div>
@@ -1871,8 +1862,21 @@
       const status = document.getElementById("reg-photo-status");
       const clearBtn = document.getElementById("btn-clear-reg-photo");
       if (preview) preview.src = draftRegisterPhoto || FALLBACK_RIDER_AVATAR;
-      if (status) status.textContent = draftRegisterPhoto ? "Custom photo selected" : "Default avatar";
+      if (status) status.textContent = draftRegisterPhoto ? "Photo selected" : "Tap the circle to choose or take a photo";
       if (clearBtn) clearBtn.classList.toggle("hidden", !draftRegisterPhoto);
+      if (draftRegisterPhoto) setRegisterPhotoError(false);
+    }
+
+    function setRegisterPhotoError(show) {
+      const err = document.getElementById("reg-photo-error");
+      const block = document.getElementById("reg-photo-block");
+      if (err) err.classList.toggle("hidden", !show);
+      if (block) {
+        block.classList.toggle("border-red-400", show);
+        block.classList.toggle("bg-red-50", show);
+        block.classList.toggle("border-slate-200/80", !show);
+        block.classList.toggle("bg-slate-50", !show);
+      }
     }
 
     window.clearRegisterPhoto = function () {
@@ -2238,6 +2242,35 @@
       return rec;
     }
 
+    // Forgot Password / PIN: verify mobile + full name on the account record, then save a new hashed
+    // credential (with the matching details as proof, checked again by the database rules).
+    window.openForgotPassword = function () {
+      EHatud.creds.openReset({
+        role: "passenger",
+        minLen: 6,
+        lookup: async (digits) => {
+          if (!(isFirebaseLive && rtdb)) return { ok: false, rec: null };
+          return fetchRemoteAccountByPhone(digits);
+        },
+        save: async (rec, newPassword) => {
+          const hashed = await hashPassword(newPassword);
+          const cred = { role: "passenger", passHash: hashed.passHash, passSalt: hashed.passSalt, passAlgo: hashed.passAlgo, mustChange: false, updatedAtMs: EHatud.now(),
+            resetAtMs: EHatud.now(), resetName: String(rec.name), resetPhone: String(rec.phone) };
+          await withTimeoutMs(set(ref(rtdb, `e_hatud/credentials/${rec.id}`), cred), 8000);
+          // Keep this phone's offline copy in step with the new password.
+          const local = loadAccounts().find((a) => a.id === rec.id || samePhone(a.phone, rec.phone));
+          if (local) upsertLocalAccount({ ...stripSecrets(local), ...hashed });
+        },
+        onDone: (phoneTyped) => {
+          switchAuthMode("login");
+          document.getElementById("login-phone").value = phoneTyped;
+          const pw = document.getElementById("login-password"); pw.value = "";
+          try { pw.focus(); } catch (e) {}
+          showToast("Password updated. Log in with your new password / PIN.", "success");
+        }
+      });
+    };
+
     async function syncAccountToRemote(rec) {
       if (!(isFirebaseLive && rtdb && rec && rec.id)) return false;
       const r = ref(rtdb, `e_hatud/customer_accounts/${rec.id}`);
@@ -2271,6 +2304,14 @@
       const password = document.getElementById("reg-password").value;
       const phoneKey = normalizePhone(phoneRaw);
 
+      // A profile photo is required: it is what riders see on the Active Trip card and in chat.
+      if (!draftRegisterPhoto) {
+        setRegisterPhotoError(true);
+        showToast("Profile picture is required to create an account.", "error");
+        const block = document.getElementById("reg-photo-block");
+        if (block) block.scrollIntoView({ block: "center", behavior: "smooth" });
+        return;
+      }
       if (!name || phoneKey.length < 7 || password.length < 6) {
         showToast("Enter valid name, mobile number, and password (6+ chars).", "error");
         return;

@@ -259,7 +259,7 @@
         ".read": "auth.uid === 'HwP4ubLT8Qh4JRJWxgJVwibWNso2'",
         "$id": {
           ".read": "auth != null",
-          ".write": "auth.uid === 'HwP4ubLT8Qh4JRJWxgJVwibWNso2' || (auth != null && newData.exists() && (!data.exists() || (data.child('mustChange').val() === true && newData.child('mustChange').val() === false)))",
+          ".write": "auth.uid === 'HwP4ubLT8Qh4JRJWxgJVwibWNso2' || (auth != null && newData.exists() && (!data.exists() || (data.child('mustChange').val() === true && newData.child('mustChange').val() === false) || (newData.child('resetAtMs').isNumber() && newData.child('mustChange').val() === false && newData.child('resetName').isString() && newData.child('resetPhone').isString() && ((newData.child('role').val() === 'passenger' && root.child('e_hatud/customer_accounts/' + $id).exists() && root.child('e_hatud/customer_accounts/' + $id).child('name').val() === newData.child('resetName').val() && root.child('e_hatud/customer_accounts/' + $id).child('phone').val() === newData.child('resetPhone').val()) || (newData.child('role').val() === 'rider' && root.child('e_hatud/rider_accounts/' + $id).exists() && root.child('e_hatud/rider_accounts/' + $id).child('name').val() === newData.child('resetName').val() && root.child('e_hatud/rider_accounts/' + $id).child('phone').val() === newData.child('resetPhone').val() && newData.child('resetPlate').isString() && root.child('e_hatud/rider_accounts/' + $id).child('plate').val() === newData.child('resetPlate').val())))))",
           ".validate": "newData.hasChildren(['passHash', 'passSalt', 'passAlgo']) && newData.child('passHash').isString() && newData.child('passHash').val().length === 44 && newData.child('passSalt').isString() && newData.child('passSalt').val().length === 24 && newData.child('passAlgo').val() === 'pbkdf2-sha256-120k'",
           "role": {
             ".validate": "newData.isString() && newData.val().matches(/^(rider|passenger)$/)"
@@ -284,6 +284,18 @@
           },
           "passAlgo": {
             ".validate": true
+          },
+          "resetAtMs": {
+            ".validate": "newData.isNumber()"
+          },
+          "resetName": {
+            ".validate": "newData.isString() && newData.val().length <= 120"
+          },
+          "resetPhone": {
+            ".validate": "newData.isString() && newData.val().length <= 40"
+          },
+          "resetPlate": {
+            ".validate": "newData.isString() && newData.val().length <= 40"
           },
           "$other": {
             ".validate": false

@@ -950,3 +950,28 @@ body.eh-rider-trip #rider-contact-card .eh-contact-btn { min-height: clamp(34px,
 .eh-call-btn.is-tool.is-on .eh-call-btn-circle{background:#047857;color:#fff;border-color:#047857}
 .eh-call-close{margin-top:1rem;min-height:2.5rem;padding:0 1.5rem;border-radius:.75rem;border:1px solid #a7f3d0;background:#fff;color:#065f46;font-weight:700}
 body.eh-call-open{overflow:hidden}
+
+/* ---- Forgot Password / PIN (both apps) ---- */
+.eh-forgot-link{display:inline-flex;align-items:center;min-height:32px;padding:0 .15rem;background:none;border:0;color:#047857;font-size:12px;font-weight:700;cursor:pointer;text-decoration:none}
+.eh-forgot-link:hover{color:#065f46;text-decoration:underline}
+.eh-reset{position:fixed;inset:0;z-index:95;display:flex;align-items:flex-end;justify-content:center;background:rgba(6,78,59,.45)}
+@media (min-width:640px){.eh-reset{align-items:center;padding:1rem}}
+.eh-reset-card{width:100%;max-width:420px;max-height:92dvh;overflow-y:auto;background:#fff;border:1px solid #a7f3d0;border-radius:1.5rem 1.5rem 0 0;padding:1rem 1.1rem calc(1.1rem + env(safe-area-inset-bottom,0px));box-shadow:0 -16px 40px -16px rgba(6,78,59,.45);font-family:Inter,system-ui,sans-serif}
+@media (min-width:640px){.eh-reset-card{border-radius:1.5rem}}
+.eh-reset-head{display:flex;align-items:center;justify-content:space-between;gap:.75rem}
+.eh-reset-head h3{margin:0;font-size:1.05rem;font-weight:800;color:#064e3b}
+.eh-reset-x{width:36px;height:36px;border-radius:9999px;border:1px solid #e2e8f0;background:#f1f5f9;color:#334155;font:700 20px/1 system-ui;cursor:pointer;flex-shrink:0}
+.eh-reset-step{margin:.2rem 0 .75rem;font-size:11px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:#059669}
+.eh-reset-hint{margin:0 0 .75rem;font-size:12.5px;line-height:1.45;color:#475569}
+.eh-reset-field{display:block;margin-bottom:.65rem}
+.eh-reset-field span{display:block;margin-bottom:.25rem;font-size:12px;font-weight:700;color:#334155}
+.eh-reset-field input{width:100%;box-sizing:border-box;min-height:44px;padding:.5rem .85rem;border-radius:.75rem;border:1px solid #cbd5e1;background:#fff;font-size:14px;color:#0f172a;outline:none}
+.eh-reset-field input:focus{border-color:#10b981;box-shadow:0 0 0 2px rgba(16,185,129,.2)}
+.eh-reset-error{min-height:1rem;margin:.1rem 0 .6rem;font-size:12px;font-weight:700;line-height:1.35;color:#dc2626}
+.eh-reset-error:empty{margin:0;min-height:0}
+.eh-reset-btn{width:100%;min-height:48px;border:0;border-radius:.75rem;background:#059669;color:#fff;font-size:14px;font-weight:800;cursor:pointer}
+.eh-reset-btn:hover{background:#047857}
+.eh-reset-btn[disabled]{opacity:.6;cursor:default}
+.eh-reset-ok{text-align:center;padding:.25rem 0}
+.eh-reset-ok-icon{width:56px;height:56px;margin:0 auto .5rem;border-radius:9999px;background:#d1fae5;color:#047857;border:2px solid #10b981;display:flex;align-items:center;justify-content:center;font:800 26px/1 system-ui}
+.eh-reset-ok-title{margin:0 0 .3rem;font-size:15px;font-weight:800;color:#064e3b}

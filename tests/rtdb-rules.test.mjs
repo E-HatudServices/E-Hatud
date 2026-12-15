@@ -196,6 +196,23 @@ await check("admin issues a temporary password (mustChange) + audit", async () =
 await check("clients cannot read the admin audit", () => assertFails(get(ref(customer, "e_hatud/admin_audit"))));
 await check("user replaces the temporary password (mustChange true -> false)", () => assertSucceeds(set(ref(customer, `e_hatud/credentials/${PAX}`), cred({ passHash: "D".repeat(43) + "=" }))));
 await check("after that the credential is locked again", () => assertFails(set(ref(other, `e_hatud/credentials/${PAX}`), cred({ passHash: "E".repeat(43) + "=" }))));
+
+console.log("Forgot Password / PIN (verified reset)");
+const rst = (extra = {}) => cred({ passHash: "F".repeat(43) + "=", resetAtMs: 9, resetName: "P", resetPhone: "09171234567", ...extra });
+await check("reset with the registered name + mobile replaces the passenger credential", () => assertSucceeds(set(ref(other, `e_hatud/credentials/${PAX}`), rst())));
+await check("reset with a wrong name is refused", () => assertFails(set(ref(other, `e_hatud/credentials/${PAX}`), rst({ resetName: "Someone Else" }))));
+await check("reset with a wrong mobile is refused", () => assertFails(set(ref(other, `e_hatud/credentials/${PAX}`), rst({ resetPhone: "09990000000" }))));
+await check("reset without proof fields is refused", () => assertFails(set(ref(other, `e_hatud/credentials/${PAX}`), cred({ passHash: "G".repeat(43) + "=", resetAtMs: 9 }))));
+await check("reset cannot claim the rider role for a passenger id", () => assertFails(set(ref(other, `e_hatud/credentials/${PAX}`), rst({ role: "rider", resetPlate: "X" }))));
+await check("reset cannot set mustChange", () => assertFails(set(ref(other, `e_hatud/credentials/${PAX}`), rst({ mustChange: true }))));
+const RDR2 = "RDR-1797000000999";
+await assertSucceeds(set(ref(admin, `e_hatud/rider_accounts/${RDR2}`), { id: RDR2, role: "rider", name: "Kuya Jun", phone: "09170000099", motor: "Honda", plate: "ABC 123", approvalStatus: "approved", createdAtMs: 1 }));
+await assertSucceeds(set(ref(rider, `e_hatud/credentials/${RDR2}`), cred({ role: "rider" })));
+const rrst = (extra = {}) => cred({ role: "rider", passHash: "J".repeat(43) + "=", resetAtMs: 9, resetName: "Kuya Jun", resetPhone: "09170000099", resetPlate: "ABC 123", ...extra });
+await check("rider reset with name + mobile + plate succeeds", () => assertSucceeds(set(ref(other, `e_hatud/credentials/${RDR2}`), rrst())));
+await check("rider reset with a wrong plate is refused", () => assertFails(set(ref(other, `e_hatud/credentials/${RDR2}`), rrst({ resetPlate: "ZZZ 999" }))));
+await check("rider reset without a plate is refused", () => assertFails(set(ref(other, `e_hatud/credentials/${RDR2}`), rrst({ resetPlate: null }))));
+await check("reset for an account that does not exist is refused", () => assertFails(set(ref(other, "e_hatud/credentials/PAX-0000000000"), rst()).then(() => set(ref(other, "e_hatud/credentials/PAX-0000000000"), rst({ passHash: "K".repeat(43) + "=" })))));
 await check("admin reads all credentials (migration)", () => assertSucceeds(get(ref(admin, "e_hatud/credentials"))));
 await check("rider account cannot hold a plain-text password", () => assertFails(update(ref(rider, `e_hatud/rider_accounts/${RDR}`), { password: "1234" })));
 await check("rider legacy password can be removed (null)", () => assertSucceeds(update(ref(rider, `e_hatud/rider_accounts/${RDR}`), { password: null })));
