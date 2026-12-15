@@ -1967,7 +1967,7 @@
           if (!(isFirebaseLive && rtdb)) return { ok: false, rec: null };
           try {
             const snap = await withTimeout(get(ref(rtdb, "e_hatud/rider_accounts")), 8000);
-            const hit = Object.entries(snap.val() || {}).map(([k, v]) => ({ ...v, id: k })).find((a) => normalizePhone(a.phone) === digits);
+            const hit = Object.entries(snap.val() || {}).map(([k, v]) => ({ ...v, id: k })).find((a) => normalizePhone(a.phone) === normalizePhone(digits));
             return { ok: true, rec: hit || null };
           } catch (e) {
             return { ok: false, rec: null };
