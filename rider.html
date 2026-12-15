@@ -193,6 +193,7 @@
             <span class="text-slate-600 font-medium">App version</span>
             <span id="rider-header-version" class="text-[10px] font-extrabold px-1.5 py-0.5 rounded-md bg-emerald-500/15 text-emerald-700 border border-emerald-500/30 shrink-0">v1.0.1</span>
           </div>
+          <p class="eh-map-credits text-[10px] text-slate-400 leading-snug">Live Map: imagery &copy; Esri &middot; map data &copy; OpenStreetMap contributors &middot; Leaflet</p>
         </div>
 
         <div class="rounded-2xl bg-slate-50 border border-slate-200/80 p-3.5 space-y-3.5">
@@ -701,7 +702,6 @@
                 <span>Live Map</span>
               </span>
               <span class="flex items-center gap-2 min-w-0">
-                <span id="rider-route-caption" class="font-bold text-emerald-700 whitespace-nowrap truncate">Picked Up</span>
                 <button type="button" id="btn-rider-fit-route" onclick="playTapSound(); fitRiderMapRoute()" title="Fit route on map"
                   class="text-[10px] font-bold text-emerald-700 bg-emerald-50 hover:bg-emerald-100 px-2 py-0.5 rounded-full border border-emerald-200 shrink-0 whitespace-nowrap transition">
                   <i class="fa-solid fa-expand mr-1"></i>Fit
@@ -3164,8 +3164,10 @@
       const token = ++mapRenderToken;
 
       if (!riderMap) {
+        // Clean map: no +/- buttons (pinch-to-zoom) and no attribution bar (credits are in Settings).
         riderMap = L.map(mapEl, {
-          zoomControl: true,
+          zoomControl: false,
+          attributionControl: false,
           touchZoom: true,
           dragging: true,
           doubleClickZoom: true,
@@ -3184,7 +3186,6 @@
         }
       });
 
-      const captionEl = document.getElementById("rider-route-caption");
       const isSugo = booking.serviceType === "sugo";
       const dCoords = booking.dropoffCoords || booking.pickupCoords || { lat: 8.5615, lng: 124.5085 };
       const pCoords = booking.pickupCoords || { lat: 8.5615, lng: 124.5085 };
@@ -3282,21 +3283,6 @@
       } else if (riderMapApproachLine) {
         riderMapLayerGroup.removeLayer(riderMapApproachLine);
         riderMapApproachLine = null;
-      }
-
-      if (captionEl) {
-        const dM = heading ? distanceToPickupM(booking, rLoc) : null;
-        if (booking.meterPaused && booking.meterStartedAtMs) {
-          captionEl.textContent = "Paused (Emergency)";
-        } else if (booking.meterStartedAtMs) {
-          captionEl.textContent = isSugo ? "Delivering Sugo" : "Picked Up • Meter Running";
-        } else if (booking.arrivedAtMs) {
-          captionEl.textContent = isSugo ? "Arrived at Store" : "Arrived at Pickup";
-        } else {
-          captionEl.textContent = `${isSugo ? "Heading to Store" : "Heading to Pickup"}${dM != null ? ` • ${formatMeters(dM)}` : ""}`;
-        }
-        captionEl.classList.toggle("text-sky-700", Boolean(booking.arrivedAtMs) && !booking.meterStartedAtMs);
-        captionEl.classList.toggle("text-emerald-700", !(booking.arrivedAtMs && !booking.meterStartedAtMs));
       }
 
       riderMapFitPoints = points;

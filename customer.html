@@ -275,6 +275,7 @@
             <span class="text-slate-600 font-medium">App version</span>
             <span id="customer-header-version" class="text-[10px] font-extrabold px-1.5 py-0.5 rounded-md bg-emerald-500/15 text-emerald-700 border border-emerald-500/30 shrink-0">v1.0.1</span>
           </div>
+          <p class="eh-map-credits text-[10px] text-slate-400 leading-snug">Live Map: imagery &copy; Esri &middot; map data &copy; OpenStreetMap contributors &middot; Leaflet</p>
           <span id="passenger-account-subtitle" class="hidden"></span>
         </div>
 
@@ -995,7 +996,6 @@
                 <span>Live Map</span>
               </span>
               <span class="flex items-center gap-2 min-w-0">
-                <span id="passenger-rider-eta" class="font-bold text-emerald-700 whitespace-nowrap truncate">Live GPS</span>
                 <button type="button" id="btn-tracker-fit-route" onclick="playTapSound(); fitTrackerMap()" title="Fit route on map"
                   class="text-[10px] font-bold text-emerald-700 bg-emerald-50 hover:bg-emerald-100 px-2 py-0.5 rounded-full border border-emerald-200 shrink-0 whitespace-nowrap transition">
                   <i class="fa-solid fa-expand mr-1"></i>Fit
@@ -2958,7 +2958,8 @@
         }
       }
       if (!passengerLiveMap && document.getElementById("passenger-live-map")) {
-        passengerLiveMap = L.map("passenger-live-map", { zoomControl: true, touchZoom: true, dragging: true, doubleClickZoom: true, bounceAtZoomLimits: false }).setView([8.5675, 124.4750], 13);
+        // Clean map: no +/- buttons (pinch-to-zoom) and no attribution bar (credits are in Settings).
+        passengerLiveMap = L.map("passenger-live-map", { zoomControl: false, attributionControl: false, touchZoom: true, dragging: true, doubleClickZoom: true, bounceAtZoomLimits: false }).setView([8.5675, 124.4750], 13);
         addMapTileLayers(passengerLiveMap);
         // The map height is flexible in the zero-scroll trip layout, so re-measure whenever its box changes.
         if (window.ResizeObserver) {
@@ -3242,7 +3243,6 @@
         routeEnds = [pCoords, dCoords];
       }
 
-      const etaEl = document.getElementById("passenger-rider-eta");
       const riderRec = findRiderRecordById(booking.riderId);
       const liveRiderCoords = booking.riderCoords || riderRec?.coords || null;
       if (booking.status === "accepted" && liveRiderCoords && typeof liveRiderCoords.lat === "number" && typeof liveRiderCoords.lng === "number") {
@@ -3254,16 +3254,6 @@
         if (headingToPickup) {
           L.polyline([[liveRiderCoords.lat, liveRiderCoords.lng], [pPin.lat, pPin.lng]], { color: "#22c55e", weight: 5, opacity: 0.95, lineCap: "round", className: "eh-approach-line" }).addTo(group);
         }
-        const awayM = headingToPickup ? Math.round(EHatud.meter.haversineKm(pPin, liveRiderCoords) * 1000) : null;
-        const awayText = awayM == null ? "" : ` • ${awayM >= 1000 ? (awayM / 1000).toFixed(1) + " km" : awayM + " m"} away`;
-        const riderSignalWeak = hasPickedUp && !booking.meterPaused && Number(booking.meterHeartbeatAtMs) > 0 && EHatud.now() - Number(booking.meterHeartbeatAtMs) > 25000;
-        etaEl.textContent = booking.meterPaused
-          ? "Paused (Emergency)"
-          : (riderSignalWeak ? "Meter Running • Rider reconnecting" : (hasPickedUp ? "Picked Up • Meter Running" : (booking.arrivedAtMs ? (isSugo ? "Arrived at Store" : "Arrived at Pick-up") : `${isSugo ? "Heading to Store" : "Heading to Pick-up"}${awayText}`)));
-      } else if (booking.status === "accepted") {
-        etaEl.textContent = hasPickedUp ? "Picked Up • Meter Running" : "Rider Assigned";
-      } else {
-        etaEl.textContent = "Searching nearby riders";
       }
 
       // Auto-fit once per trip; afterwards the customer's own zoom/pan is never overridden by
