@@ -1362,6 +1362,7 @@
     let previewAutoFitKey = "";
     let previewUserInteracted = false;
     let trackerAutoFitKey = "";
+    let trackerProgrammaticFitAtMs = 0;
     let trackerUserInteracted = false;
 
     function getRecordUpdatedAtMs(rec) {
@@ -3261,7 +3262,13 @@
       initMapsIfNeeded();
       if (!passengerLiveMap || !booking) return;
       const seq = ++trackerMapSeq;
-      attachManualMapGuards(passengerLiveMap, () => { trackerUserInteracted = true; });
+      // A zoom the app starts itself (auto-fit / Fit) must not count as the customer's own zoom,
+      // otherwise the stage change (meter started) could never re-frame the map.
+      attachManualMapGuards(passengerLiveMap, () => { if (Date.now() - trackerProgrammaticFitAtMs > 900) trackerUserInteracted = true; });
+      if (!passengerLiveMap._trackerDragGuard) {
+        passengerLiveMap._trackerDragGuard = true;
+        passengerLiveMap.on("dragstart", () => { trackerUserInteracted = true; });
+      }
       passengerLiveMap.invalidateSize();
       if (passengerLiveMap._customLayerGroup) {
         passengerLiveMap._customLayerGroup.clearLayers();
@@ -3296,27 +3303,38 @@
 
       const riderRec = findRiderRecordById(booking.riderId);
       const liveRiderCoords = booking.riderCoords || riderRec?.coords || null;
-      if (booking.status === "accepted" && liveRiderCoords && typeof liveRiderCoords.lat === "number" && typeof liveRiderCoords.lng === "number") {
+      const hasRiderPos = booking.status === "accepted" && liveRiderCoords && typeof liveRiderCoords.lat === "number" && typeof liveRiderCoords.lng === "number";
+      if (hasRiderPos) {
         points.push([liveRiderCoords.lat, liveRiderCoords.lng]);
         L.marker([liveRiderCoords.lat, liveRiderCoords.lng], { icon: createMotoDivIcon(booking.riderName || "Rider") }).addTo(group);
-        // Green line from the rider to the pickup / store pin while the rider is on the way.
-        const pPin = booking.pickupCoords;
-        const headingToPickup = !booking.arrivedAtMs && !hasPickedUp && pPin && typeof pPin.lat === "number";
-        if (headingToPickup) {
-          L.polyline([[liveRiderCoords.lat, liveRiderCoords.lng], [pPin.lat, pPin.lng]], { color: "#22c55e", weight: 5, opacity: 0.95, lineCap: "round", className: "eh-approach-line" }).addTo(group);
-        }
       }
 
-      // Auto-fit once per trip; afterwards the customer's own zoom/pan is never overridden by
-      // the 1-second meter/GPS refresh (the map's fit button re-frames on demand).
-      const stageKey = String(booking.id);
+      // ONE active route line at a time:
+      //  - rider assigned and heading there (not yet arrived, meter not started): rider -> Pickup/Store ("P") only;
+      //  - rider arrived / meter started (or no rider position yet): Pickup -> Drop-off only (same as the rider map).
+      const pPin = booking.pickupCoords;
+      const showApproach = hasRiderPos && !booking.arrivedAtMs && !hasPickedUp && pPin && typeof pPin.lat === "number" && typeof pPin.lng === "number";
+      let fitPts = points;
+      if (showApproach) {
+        const seg = [[liveRiderCoords.lat, liveRiderCoords.lng], [pPin.lat, pPin.lng]];
+        L.polyline(seg, { color: "#22c55e", weight: 5, opacity: 0.95, lineCap: "round", className: "eh-approach-line" }).addTo(group);
+        fitPts = seg;
+        routeEnds = null;
+      }
+
+      // Auto-fit once per trip stage (heading to pickup / arrived / meter running); afterwards the customer's own
+      // zoom/pan is never overridden by the 1-second meter/GPS refresh (the Fit button re-frames on demand).
+      const stageKey = `${booking.id}|${showApproach ? "approach" : hasPickedUp ? "meter" : "route"}`;
+      let didFit = false;
       if (forceFit || (!trackerUserInteracted && stageKey !== trackerAutoFitKey)) {
         trackerAutoFitKey = stageKey;
         trackerUserInteracted = false;
-        if (points.length >= 2) {
-          passengerLiveMap.fitBounds(L.latLngBounds(points), { padding: [28, 28], maxZoom: 15 });
-        } else if (points.length === 1) {
-          passengerLiveMap.setView(points[0], 15);
+        didFit = true;
+        trackerProgrammaticFitAtMs = Date.now();
+        if (fitPts.length >= 2) {
+          passengerLiveMap.fitBounds(L.latLngBounds(fitPts), { padding: [28, 28], maxZoom: 15 });
+        } else if (fitPts.length === 1) {
+          passengerLiveMap.setView(fitPts[0], 15);
         }
       }
 
@@ -3327,6 +3345,11 @@
         if (seq !== trackerMapSeq) return;
         if (routeData && Array.isArray(routeData.latLngs) && routeData.latLngs.length >= 2) {
           L.polyline(routeData.latLngs, { color: "#059669", weight: 5, opacity: 0.92, lineJoin: "round", lineCap: "round" }).addTo(group);
+          // The road can bend outside the straight P/D box: re-frame this fit around the whole line.
+          if (didFit && !trackerUserInteracted) {
+            trackerProgrammaticFitAtMs = Date.now();
+            passengerLiveMap.fitBounds(L.latLngBounds(points.concat(routeData.latLngs)), { padding: [28, 28], maxZoom: 15 });
+          }
         }
       }
     }

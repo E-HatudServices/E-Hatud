@@ -1,5 +1,5 @@
 /* E-Hatud unified service worker: Rider + Customer + Admin (one scope). Bump VERSION each deploy. */
-const VERSION = "v31";
+const VERSION = "v32";
 const PREFIX = "e-hatud-";
 const SHELL = `${PREFIX}shell-${VERSION}`;
 const LIBS = `${PREFIX}lib-v1`;
