@@ -452,6 +452,9 @@
             <label class="block text-xs font-bold text-slate-700 mb-1">Password / PIN *</label>
             <input type="password" id="rider-login-password" required placeholder="Enter password or PIN"
               class="w-full min-h-[44px] px-3.5 py-2 rounded-xl bg-white border border-slate-200 focus:border-emerald-500 text-sm text-slate-900 outline-none" />
+            <div class="flex justify-end mt-1">
+              <button type="button" id="btn-rider-forgot-password" class="eh-forgot-link" onclick="playTapSound(); openRiderForgotPassword()">Forgot Password / PIN?</button>
+            </div>
           </div>
           <button type="submit"
             class="w-full min-h-[48px] px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-sm shadow-sm flex items-center justify-center gap-2 transition">
@@ -1796,6 +1799,42 @@
       await withTimeout(set(ref(rtdb, `e_hatud/credentials/${id}`), rec), 8000);
       return rec;
     }
+    // Forgot Password / PIN: verify mobile + full name + plate number on the rider record, then save a new
+    // hashed credential (with the matching details as proof, checked again by the database rules).
+    window.openRiderForgotPassword = function () {
+      EHatud.creds.openReset({
+        role: "rider",
+        minLen: 4,
+        lookup: async (digits) => {
+          if (!(isFirebaseLive && rtdb)) return { ok: false, rec: null };
+          try {
+            const snap = await withTimeout(get(ref(rtdb, "e_hatud/rider_accounts")), 8000);
+            const hit = Object.entries(snap.val() || {}).map(([k, v]) => ({ ...v, id: k })).find((a) => normalizePhone(a.phone) === digits);
+            return { ok: true, rec: hit || null };
+          } catch (e) {
+            return { ok: false, rec: null };
+          }
+        },
+        save: async (rec, newPassword) => {
+          const hashed = await EHatud.creds.hash(newPassword);
+          const now = EHatud.now();
+          await createRiderCredential(rec.id, hashed, { resetAtMs: now, resetName: String(rec.name), resetPhone: String(rec.phone), resetPlate: String(rec.plate) });
+          // An old plain-text password on the account record must not keep working.
+          if (typeof rec.password === "string") {
+            try { await withTimeout(update(ref(rtdb, `e_hatud/rider_accounts/${rec.id}`), { password: null }), 6000); } catch (e) {}
+          }
+          if (loadAccounts().some((a) => a.id === rec.id || (a.role === "rider" && normalizePhone(a.phone) === normalizePhone(rec.phone)))) cacheRiderAccount(rec, hashed);
+        },
+        onDone: (phoneTyped) => {
+          switchRiderAuthMode("login");
+          document.getElementById("rider-login-phone").value = phoneTyped;
+          const pw = document.getElementById("rider-login-password"); pw.value = "";
+          try { pw.focus(); } catch (e) {}
+          showToast("Password updated. Log in with your new password / PIN.", "success");
+        }
+      });
+    };
+
     // Keeps a hashed copy on this phone for offline log in; plain text never stays in the cache.
     function cacheRiderAccount(acc, hashed) {
       const list = loadAccounts().filter((a) => !(a.id === acc.id || (a.role === "rider" && normalizePhone(a.phone) === normalizePhone(acc.phone))));

@@ -1061,7 +1061,126 @@
         };
       });
     }
-    return { hash: hash, verify: verify, strip: strip, tempPassword: tempPassword, promptNewPassword: promptNewPassword, ALGO: ALGO };
+    /* "Forgot Password / PIN?" without SMS: step 1 verifies the registered mobile number + full name
+       (+ plate number for riders) against the account record; step 2 saves a new hashed password.
+       o: { role: "passenger"|"rider", minLen, lookup(phoneDigits) -> {ok, rec}, save(rec, newPassword) -> Promise,
+            onDone(phoneTyped) }   lookup's ok=false means the server could not be reached. */
+    function normName(s) { return String(s || "").trim().replace(/\s+/g, " ").toLowerCase(); }
+    function normPlate(s) { return String(s || "").toUpperCase().replace(/[^A-Z0-9]/g, ""); }
+    var resetFails = 0, resetLockUntil = 0;
+    function openReset(o) {
+      o = o || {};
+      var isRider = o.role === "rider", minLen = o.minLen || (isRider ? 4 : 6);
+      var old = document.getElementById("eh-reset-modal"); if (old) old.remove();
+      var ov = document.createElement("div"); ov.id = "eh-reset-modal"; ov.className = "eh-reset";
+      ov.setAttribute("role", "dialog"); ov.setAttribute("aria-modal", "true"); ov.setAttribute("aria-labelledby", "eh-reset-title");
+      var card = document.createElement("div"); card.className = "eh-reset-card";
+      var head = document.createElement("div"); head.className = "eh-reset-head";
+      var title = document.createElement("h3"); title.id = "eh-reset-title"; title.textContent = "Forgot Password / PIN?";
+      var close = document.createElement("button"); close.type = "button"; close.id = "eh-reset-close"; close.className = "eh-reset-x"; close.setAttribute("aria-label", "Close"); close.textContent = "×";
+      head.appendChild(title); head.appendChild(close);
+      var stepLbl = document.createElement("p"); stepLbl.id = "eh-reset-step"; stepLbl.className = "eh-reset-step";
+      var body = document.createElement("div");
+      card.appendChild(head); card.appendChild(stepLbl); card.appendChild(body);
+      ov.appendChild(card); document.body.appendChild(ov);
+      function done() { ov.remove(); document.removeEventListener("keydown", onKey); }
+      function onKey(ev) { if (ev.key === "Escape") done(); }
+      document.addEventListener("keydown", onKey);
+      close.onclick = done;
+      ov.addEventListener("click", function (ev) { if (ev.target === ov) done(); });
+
+      function input(id, label, type, ph, auto) {
+        var wrap = document.createElement("label"); wrap.className = "eh-reset-field";
+        var l = document.createElement("span"); l.textContent = label;
+        var i = document.createElement("input"); i.id = id; i.type = type; i.placeholder = ph; i.required = true; if (auto) i.autocomplete = auto;
+        wrap.appendChild(l); wrap.appendChild(i);
+        return { wrap: wrap, el: i };
+      }
+      function errorLine() { var p = document.createElement("p"); p.id = "eh-reset-error"; p.className = "eh-reset-error"; p.setAttribute("role", "alert"); return p; }
+      function button(id, text) { var b = document.createElement("button"); b.type = "submit"; b.id = id; b.className = "eh-reset-btn"; b.textContent = text; return b; }
+
+      function step1() {
+        stepLbl.textContent = "Step 1 of 2 — Verify your account";
+        body.textContent = "";
+        var f = document.createElement("form"); f.noValidate = true;
+        var hint = document.createElement("p"); hint.className = "eh-reset-hint";
+        hint.textContent = isRider ? "Enter the mobile number, full name and plate number you registered with." : "Enter the mobile number and full name you registered with.";
+        var phone = input("eh-reset-phone", "Registered Mobile Number *", "tel", "09XX XXX XXXX", "tel");
+        var name = input("eh-reset-name", "Registered Full Name *", "text", "e.g. " + (isRider ? "Kuya Jun Dela Cruz" : "Maria Santos"), "name");
+        var plate = isRider ? input("eh-reset-plate", "Registered Plate Number *", "text", "e.g. 123 ABC", "off") : null;
+        var err = errorLine(), go = button("eh-reset-verify", "Verify Account");
+        [hint, phone.wrap, name.wrap].concat(plate ? [plate.wrap] : []).concat([err, go]).forEach(function (n) { f.appendChild(n); });
+        body.appendChild(f);
+        setTimeout(function () { try { phone.el.focus(); } catch (e) {} }, 50);
+        f.onsubmit = async function (ev) {
+          ev.preventDefault();
+          err.textContent = "";
+          if (Date.now() < resetLockUntil) { err.textContent = "Too many tries. Please wait " + Math.ceil((resetLockUntil - Date.now()) / 1000) + "s and try again."; return; }
+          var digits = String(phone.el.value).replace(/\D/g, "");
+          if (digits.length < 7 || !normName(name.el.value) || (plate && !normPlate(plate.el.value))) { err.textContent = "Please fill in all fields."; return; }
+          go.disabled = true; go.textContent = "Checking…";
+          try {
+            var res = await o.lookup(digits);
+            if (!res || !res.ok) { err.textContent = "Can't reach the server. Check your internet connection and try again."; return; }
+            var rec = res.rec;
+            if (!rec) { fail(); err.textContent = "No " + (isRider ? "rider" : "passenger") + " account found for this mobile number. Check the number, or create an account."; return; }
+            var match = normName(rec.name) === normName(name.el.value) && (!isRider || normPlate(rec.plate) === normPlate(plate.el.value));
+            if (!match) { fail(); err.textContent = "The details don't match our records. Use the exact name" + (isRider ? " and plate number" : "") + " you registered with."; return; }
+            resetFails = 0;
+            step2(rec, phone.el.value);
+          } catch (e2) {
+            err.textContent = "Something went wrong. Please try again.";
+          } finally { go.disabled = false; go.textContent = "Verify Account"; }
+        };
+      }
+      function fail() { resetFails += 1; if (resetFails >= 5) { resetFails = 0; resetLockUntil = Date.now() + 60000; } }
+
+      function step2(rec, phoneTyped) {
+        stepLbl.textContent = "Step 2 of 2 — Set a new Password / PIN";
+        body.textContent = "";
+        var f = document.createElement("form"); f.noValidate = true;
+        var hint = document.createElement("p"); hint.className = "eh-reset-hint";
+        hint.textContent = "Account verified: " + String(rec.name || "") + ". Choose a new password or PIN (" + minLen + "+ characters).";
+        var a = input("eh-reset-new1", "New Password / PIN *", "password", "At least " + minLen + " characters", "new-password");
+        var b = input("eh-reset-new2", "Confirm New Password / PIN *", "password", "Type it again", "new-password");
+        var err = errorLine(), go = button("eh-reset-save", "Save New Password / PIN");
+        [hint, a.wrap, b.wrap, err, go].forEach(function (n) { f.appendChild(n); });
+        body.appendChild(f);
+        setTimeout(function () { try { a.el.focus(); } catch (e) {} }, 50);
+        f.onsubmit = async function (ev) {
+          ev.preventDefault();
+          err.textContent = "";
+          var v = a.el.value;
+          if (!v || !b.el.value) { err.textContent = "Enter and confirm your new password / PIN."; return; }
+          if (v.length < minLen) { err.textContent = "Use at least " + minLen + " characters."; return; }
+          if (/^(.)\1+$/.test(v) || ["123456", "1234567", "12345678", "654321", "password", "qwerty", "1234", "0000"].indexOf(v.toLowerCase()) >= 0) { err.textContent = "Too easy to guess. Choose another."; return; }
+          if (v !== b.el.value) { err.textContent = "The two entries don't match."; return; }
+          go.disabled = true; go.textContent = "Saving…";
+          try {
+            await o.save(rec, v);
+            success(phoneTyped);
+          } catch (e3) {
+            err.textContent = "Couldn't save the new password. Check your connection and try again.";
+            go.disabled = false; go.textContent = "Save New Password / PIN";
+          }
+        };
+      }
+
+      function success(phoneTyped) {
+        stepLbl.textContent = "Done";
+        body.textContent = "";
+        var ok = document.createElement("div"); ok.className = "eh-reset-ok"; ok.id = "eh-reset-success";
+        var icon = document.createElement("div"); icon.className = "eh-reset-ok-icon"; icon.textContent = "✓";
+        var t = document.createElement("p"); t.className = "eh-reset-ok-title"; t.textContent = "Password / PIN updated!";
+        var d = document.createElement("p"); d.className = "eh-reset-hint"; d.textContent = "Log in now with your mobile number and new password / PIN.";
+        var back = document.createElement("button"); back.type = "button"; back.id = "eh-reset-back"; back.className = "eh-reset-btn"; back.textContent = "Back to Log In";
+        back.onclick = function () { done(); if (typeof o.onDone === "function") o.onDone(phoneTyped); };
+        [icon, t, d, back].forEach(function (n) { ok.appendChild(n); });
+        body.appendChild(ok);
+      }
+      step1();
+    }
+    return { hash: hash, verify: verify, strip: strip, tempPassword: tempPassword, promptNewPassword: promptNewPassword, openReset: openReset, normName: normName, normPlate: normPlate, ALGO: ALGO };
   })();
 
   /* Safe mode: open any page with ?safe=1 to disable voice/updater/SW and wipe E-Hatud caches (for troubleshooting). */
