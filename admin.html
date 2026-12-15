@@ -211,7 +211,7 @@
             <span class="text-[10px] font-bold uppercase text-slate-400 block">Completed</span>
             <span id="kpi-completed" class="text-lg lg:text-xl font-extrabold text-slate-900 mt-0.5 block">0</span>
           </div>
-          <div class="col-span-2 lg:col-span-1 bg-white rounded-2xl border border-slate-200/90 p-3.5 shadow-xs">
+          <div class="eh-kpi-pending col-span-2 lg:col-span-1 bg-white rounded-2xl border border-slate-200/90 p-3.5 shadow-xs">
             <span class="text-[10px] font-bold uppercase text-slate-400 block">Pending Riders</span>
             <span id="kpi-pending-riders" class="text-lg lg:text-xl font-extrabold text-red-600 mt-0.5 block">0</span>
           </div>
@@ -314,13 +314,13 @@
                   <h2 class="text-sm font-extrabold text-slate-900">All Bookings & Sugo</h2>
                   <p class="text-[11px] text-slate-500">Live status synced across Passenger, Rider, and Admin.</p>
                 </div>
-                <div class="flex items-center gap-2 flex-wrap">
-                  <div class="relative">
+                <div id="booking-tools" class="flex items-center gap-2 flex-wrap">
+                  <div class="eh-search-wrap relative">
                     <i class="fa-solid fa-magnifying-glass text-[11px] text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2"></i>
                     <input type="text" id="booking-search-input" oninput="renderBookingsTab()" placeholder="Search passenger, rider, area..."
                       class="pl-7 pr-2.5 py-1.5 rounded-lg bg-slate-50 border border-slate-200 focus:border-emerald-600 text-[11px] text-slate-800 outline-none w-44 sm:w-52" />
                   </div>
-                  <div class="flex gap-1 flex-wrap">
+                  <div id="booking-filter-pills" class="eh-filter-pills flex gap-1 flex-wrap" role="group" aria-label="Filter bookings by status">
                     <button type="button" onclick="setBookingFilter('ALL')" data-b-filter="ALL" class="b-filter-btn px-2.5 py-1 rounded-lg text-[10px] font-bold bg-slate-900 text-white cursor-pointer">All</button>
                     <button type="button" onclick="setBookingFilter('pending')" data-b-filter="pending" class="b-filter-btn px-2.5 py-1 rounded-lg text-[10px] font-semibold bg-slate-100 text-slate-600 cursor-pointer">Pending</button>
                     <button type="button" onclick="setBookingFilter('accepted')" data-b-filter="accepted" class="b-filter-btn px-2.5 py-1 rounded-lg text-[10px] font-semibold bg-slate-100 text-slate-600 cursor-pointer">Accepted</button>
