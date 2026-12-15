@@ -510,6 +510,456 @@
     };
   })();
 
+  /* ---- In-app voice call (audio only) between the customer and the rider of an accepted trip ----
+     Peer-to-peer WebRTC; signaling lives in RTDB at e_hatud/calls/{bookingId}:
+       { callId, callerRole, callerId, status: ringing|connected|ended, createdAt, connectedAt?,
+         endedAt?, endReason?, endedBy?, offer {type, sdp}, answer {type, sdp},
+         callerCandidates/{push} {candidate, sdpMid, sdpMLineIndex},
+         calleeCandidates/{push} {...} }
+     Microphone only: getUserMedia({ audio: true, video: false }); no camera, no <video>.
+     Either side hanging up/declining marks the call "ended" and removes the node shortly after;
+     the peer connection and microphone tracks are closed at once. Unbinding the trip (completed /
+     cancelled) ends any call. onDisconnect removes the node if a phone drops off mid-call. */
+  var call = (function () {
+    var ICE = [{ urls: ["stun:stun.l.google.com:19302", "stun:stun1.l.google.com:19302"] }];
+    var RING_TIMEOUT_MS = 45000, STALE_MS = 60000, END_LINGER_MS = 1600;
+    var fb = null, opts = null, bookingId = null, nodeUnsub = null, lastNode = null;
+    var state = "idle"; // idle | outgoing | incoming | connecting | connected | ended | error
+    var callId = null, isCaller = false, pc = null, localStream = null, candUnsub = null, pendingCands = [], queuedLocal = [];
+    var nodeReady = false, ringTimer = null, durTimer = null, connectedAt = 0, dropTimer = null, disc = null, closeTimer = null;
+    var muted = false, speakerOn = false, ui = null, ringer = null;
+
+    function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+    function path(sub) { return "e_hatud/calls/" + bookingId + (sub ? "/" + sub : ""); }
+    function nodeRef(sub) { return fb.ref(fb.db(), path(sub)); }
+    function mmss(ms) { var s = Math.max(0, Math.floor(ms / 1000)); return String(Math.floor(s / 60)).padStart(2, "0") + ":" + String(s % 60).padStart(2, "0"); }
+    function iconBtn(id, cls, icon, label) {
+      var b = el("button", "eh-call-btn " + cls); b.type = "button"; b.id = id;
+      var i = el("i", "fa-solid " + icon); i.setAttribute("aria-hidden", "true");
+      var circle = el("span", "eh-call-btn-circle"); circle.appendChild(i);
+      b.appendChild(circle); b.appendChild(el("span", "eh-call-btn-label", label));
+      b.setAttribute("aria-label", label);
+      return b;
+    }
+
+    function buildUi() {
+      if (ui || !document.body) return;
+      var root = el("div", "eh-call hidden"); root.id = "eh-call";
+      root.setAttribute("role", "dialog"); root.setAttribute("aria-modal", "true"); root.setAttribute("aria-labelledby", "eh-call-name");
+      var card = el("div", "eh-call-card");
+      var kicker = el("p", "eh-call-kicker"); kicker.innerHTML = '<i class="fa-solid fa-phone" aria-hidden="true"></i> E-Hatud Voice Call';
+      var ring = el("div", "eh-call-avatar-ring");
+      var photo = el("img", "eh-call-avatar"); photo.id = "eh-call-photo"; photo.alt = "";
+      ring.appendChild(photo);
+      var name = el("h2", "eh-call-name", ""); name.id = "eh-call-name";
+      var status = el("p", "eh-call-status", ""); status.id = "eh-call-status"; status.setAttribute("aria-live", "polite");
+      var timer = el("p", "eh-call-timer hidden", "00:00"); timer.id = "eh-call-timer";
+      var err = el("p", "eh-call-error hidden", ""); err.id = "eh-call-error"; err.setAttribute("role", "alert");
+      var tools = el("div", "eh-call-tools hidden"); tools.id = "eh-call-tools";
+      var mute = iconBtn("eh-call-mute", "is-tool", "fa-microphone", "Mute");
+      var speaker = iconBtn("eh-call-speaker", "is-tool", "fa-volume-low", "Speaker");
+      tools.appendChild(mute); tools.appendChild(speaker);
+      var actions = el("div", "eh-call-actions");
+      var decline = iconBtn("eh-call-decline", "is-red", "fa-phone-slash", "Decline");
+      var accept = iconBtn("eh-call-accept", "is-green", "fa-phone", "Accept");
+      var end = iconBtn("eh-call-end", "is-red", "fa-phone-slash", "End Call");
+      var close = el("button", "eh-call-close hidden", "Close"); close.type = "button"; close.id = "eh-call-close";
+      actions.appendChild(decline); actions.appendChild(accept); actions.appendChild(end);
+      var audio = el("audio"); audio.id = "eh-call-audio"; audio.autoplay = true; audio.setAttribute("playsinline", "");
+      card.appendChild(kicker); card.appendChild(ring); card.appendChild(name); card.appendChild(status); card.appendChild(timer);
+      card.appendChild(err); card.appendChild(tools); card.appendChild(actions); card.appendChild(close);
+      root.appendChild(card); root.appendChild(audio);
+      document.body.appendChild(root);
+      ui = { root: root, photo: photo, name: name, status: status, timer: timer, err: err, tools: tools, mute: mute, speaker: speaker, decline: decline, accept: accept, end: end, close: close, audio: audio };
+      accept.onclick = function () { accept_(); };
+      decline.onclick = function () { finish("declined", { write: true, msg: "Call declined" }); };
+      end.onclick = function () { finish(state === "outgoing" ? "cancelled" : "hangup", { write: true, msg: "Call ended" }); };
+      mute.onclick = function () { setMuted(!muted); };
+      speaker.onclick = function () { setSpeaker(!speakerOn); };
+      close.onclick = function () { hideUi(); };
+    }
+
+    function peerInfo() {
+      var p = (opts && typeof opts.peer === "function" && opts.peer()) || {};
+      return { name: String(p.name || "E-Hatud user"), photo: String(p.photo || "") };
+    }
+    function show(view, statusText) {
+      buildUi(); if (!ui) return;
+      clearTimeout(closeTimer);
+      var p = peerInfo();
+      ui.name.textContent = p.name;
+      if (p.photo) { if (ui.photo.getAttribute("src") !== p.photo) ui.photo.src = p.photo; ui.photo.classList.remove("is-empty"); }
+      else { ui.photo.removeAttribute("src"); ui.photo.classList.add("is-empty"); }
+      ui.photo.onerror = function () { ui.photo.removeAttribute("src"); ui.photo.classList.add("is-empty"); };
+      ui.root.setAttribute("data-view", view);
+      ui.status.textContent = statusText || "";
+      ui.err.classList.add("hidden");
+      ui.timer.classList.toggle("hidden", view !== "connected");
+      ui.tools.classList.toggle("hidden", !(view === "connected" || view === "connecting"));
+      ui.accept.classList.toggle("hidden", view !== "incoming");
+      ui.decline.classList.toggle("hidden", view !== "incoming");
+      ui.end.classList.toggle("hidden", !(view === "outgoing" || view === "connecting" || view === "connected"));
+      ui.close.classList.toggle("hidden", view !== "error");
+      ui.root.classList.remove("hidden");
+      document.body.classList.add("eh-call-open");
+    }
+    function showError(msg) {
+      show("error", "Call not started");
+      ui.err.textContent = msg; ui.err.classList.remove("hidden");
+    }
+    function hideUi() {
+      clearTimeout(closeTimer);
+      if (ui) { ui.root.classList.add("hidden"); ui.root.setAttribute("data-view", "idle"); }
+      document.body.classList.remove("eh-call-open");
+      if (state === "ended" || state === "error") state = "idle";
+    }
+
+    /* Ring tones from WebAudio (no audio files): incoming = two-note alert + vibration;
+       outgoing = soft ring-back. */
+    var actx = null;
+    function audioCtx() {
+      try { if (!actx) { var C = W.AudioContext || W.webkitAudioContext; if (C) actx = new C(); } if (actx && actx.state === "suspended") actx.resume(); } catch (e) {}
+      return actx;
+    }
+    function tone(freqs, start, dur, vol) {
+      var c = audioCtx(); if (!c) return;
+      freqs.forEach(function (f) {
+        try {
+          var o = c.createOscillator(), g = c.createGain();
+          o.frequency.value = f; o.type = "sine";
+          g.gain.setValueAtTime(0, c.currentTime + start);
+          g.gain.linearRampToValueAtTime(vol, c.currentTime + start + 0.03);
+          g.gain.setValueAtTime(vol, c.currentTime + start + dur - 0.05);
+          g.gain.linearRampToValueAtTime(0, c.currentTime + start + dur);
+          o.connect(g); g.connect(c.destination); o.start(c.currentTime + start); o.stop(c.currentTime + start + dur + 0.02);
+        } catch (e) {}
+      });
+    }
+    function startRinger(kind) {
+      stopRinger();
+      var beat = function () {
+        if (kind === "incoming") {
+          tone([784], 0, 0.22, 0.22); tone([988], 0.26, 0.22, 0.22); tone([784], 0.7, 0.22, 0.22); tone([988], 0.96, 0.22, 0.22);
+          try { if (navigator.vibrate) navigator.vibrate([400, 200, 400]); } catch (e) {}
+        } else {
+          tone([440, 480], 0, 1.0, 0.06);
+        }
+      };
+      beat();
+      ringer = setInterval(beat, kind === "incoming" ? 2600 : 3000);
+      W.__ehCallRinging = kind;
+    }
+    function stopRinger() {
+      if (ringer) { clearInterval(ringer); ringer = null; }
+      W.__ehCallRinging = null;
+      try { if (navigator.vibrate) navigator.vibrate(0); } catch (e) {}
+    }
+
+    function micErrorMessage(e) {
+      var n = e && e.name;
+      if (n === "NotAllowedError" || n === "SecurityError" || n === "PermissionDeniedError")
+        return "Microphone access is blocked. Allow the microphone for E-Hatud in your browser or phone settings, then try again.";
+      if (n === "NotFoundError" || n === "DevicesNotFoundError") return "No microphone was found on this phone.";
+      if (n === "NotReadableError" || n === "TrackStartError" || n === "AbortError") return "Your microphone is busy in another app. Close that app and try again.";
+      return "Voice calls need microphone access and a secure (https) connection.";
+    }
+    async function getMic() {
+      if (!navigator.mediaDevices || typeof navigator.mediaDevices.getUserMedia !== "function") {
+        var e = new Error("unsupported"); e.name = "NotSupportedError"; throw e;
+      }
+      // Audio only: never request the camera.
+      return navigator.mediaDevices.getUserMedia({ audio: true, video: false });
+    }
+
+    function newPeer(sideName) {
+      var p = new RTCPeerConnection({ iceServers: ICE });
+      localStream.getAudioTracks().forEach(function (t) { p.addTrack(t, localStream); });
+      p.onicecandidate = function (ev) {
+        if (!ev.candidate) return;
+        var c = { candidate: ev.candidate.candidate, sdpMid: ev.candidate.sdpMid == null ? null : ev.candidate.sdpMid, sdpMLineIndex: ev.candidate.sdpMLineIndex == null ? null : ev.candidate.sdpMLineIndex };
+        if (!nodeReady) { queuedLocal.push(c); return; }
+        pushCand(sideName, c);
+      };
+      p.ontrack = function (ev) {
+        buildUi();
+        var stream = (ev.streams && ev.streams[0]) || new MediaStream([ev.track]);
+        if (ui.audio.srcObject !== stream) ui.audio.srcObject = stream;
+        applySpeaker();
+        var pl = ui.audio.play(); if (pl && pl.catch) pl.catch(function () {});
+      };
+      p.onconnectionstatechange = function () {
+        var s = p.connectionState;
+        if (p !== pc) return;
+        if (s === "connected") {
+          clearTimeout(dropTimer); dropTimer = null;
+          if (state === "connected") ui.status.textContent = "Connected";
+        } else if (s === "disconnected") {
+          if (state === "connected") ui.status.textContent = "Reconnecting…";
+          clearTimeout(dropTimer);
+          dropTimer = setTimeout(function () { if (pc === p && p.connectionState !== "connected") finish("failed", { write: true, msg: "Call dropped" }); }, 12000);
+        } else if (s === "failed") {
+          finish("failed", { write: true, msg: "Call failed — weak connection" });
+        }
+      };
+      return p;
+    }
+    function pushCand(sideName, c) {
+      try { fb.push(nodeRef(sideName), c).catch(function () {}); } catch (e) {}
+    }
+    function flushLocal(sideName) { nodeReady = true; var q = queuedLocal; queuedLocal = []; q.forEach(function (c) { pushCand(sideName, c); }); }
+    function listenRemoteCands(sideName) {
+      if (candUnsub) { try { candUnsub(); } catch (e) {} }
+      candUnsub = fb.onChildAdded(nodeRef(sideName), function (snap) {
+        var v = snap.val(); if (!v || typeof v.candidate !== "string") return;
+        var c = { candidate: v.candidate, sdpMid: v.sdpMid == null ? null : v.sdpMid, sdpMLineIndex: v.sdpMLineIndex == null ? null : v.sdpMLineIndex };
+        if (pc && pc.remoteDescription) pc.addIceCandidate(c).catch(function () {});
+        else pendingCands.push(c);
+      }, function () {});
+    }
+    function flushRemote() { var q = pendingCands; pendingCands = []; q.forEach(function (c) { if (pc) pc.addIceCandidate(c).catch(function () {}); }); }
+
+    function armDisconnect() {
+      try { disc = fb.onDisconnect(nodeRef()); disc.remove(); } catch (e) { disc = null; }
+    }
+
+    async function start() {
+      if (!fb || !fb.db() || !bookingId) { if (opts && opts.onError) opts.onError("Calls are available once a rider is assigned."); return; }
+      if (state === "error" || state === "ended") hideUi();
+      if (state !== "idle") { if (ui) ui.root.classList.remove("hidden"); return; }
+      buildUi();
+      state = "outgoing"; isCaller = true; callId = "c" + now() + Math.random().toString(36).slice(2, 7); nodeReady = false; queuedLocal = []; pendingCands = [];
+      show("outgoing", "Calling…");
+      try {
+        localStream = await getMic();
+      } catch (e) {
+        cleanupLocal(); state = "error"; showError(micErrorMessage(e)); return;
+      }
+      if (state !== "outgoing") { cleanupLocal(); return; }
+      try {
+        pc = newPeer("callerCandidates");
+        var offer = await pc.createOffer({ offerToReceiveAudio: true, offerToReceiveVideo: false });
+        await pc.setLocalDescription(offer);
+        var myCallId = callId, t = now();
+        var node = { callId: myCallId, callerRole: opts.role, callerId: String((opts.myId && opts.myId()) || "").slice(0, 80), status: "ringing", createdAt: t, offer: { type: offer.type, sdp: offer.sdp } };
+        var res = await fb.runTransaction(nodeRef(), function (cur) {
+          if (cur && cur.status !== "ended" && (t - Number(cur.createdAt || 0)) < STALE_MS * 5) return; // a live call exists: abort
+          return node;
+        });
+        if (!res.committed) {
+          cleanupLocal(); state = "idle"; hideUi();
+          if (lastNode && lastNode.status === "ringing" && lastNode.callerRole !== opts.role) onNode(lastNode);
+          else if (opts.onError) opts.onError("A call is already in progress.");
+          return;
+        }
+        if (state !== "outgoing" || callId !== myCallId) return;
+        armDisconnect();
+        flushLocal("callerCandidates");
+        listenRemoteCands("calleeCandidates");
+        ui.status.textContent = "Ringing…";
+        startRinger("outgoing");
+        clearTimeout(ringTimer);
+        ringTimer = setTimeout(function () { if (state === "outgoing") finish("no_answer", { write: true, msg: "No answer" }); }, RING_TIMEOUT_MS);
+      } catch (e) {
+        finish("failed", { write: false, msg: "Couldn't start the call. Check your connection." });
+      }
+    }
+
+    async function accept_() {
+      if (state !== "incoming" || !lastNode || !lastNode.offer) return;
+      var node = lastNode, myCallId = node.callId;
+      stopRinger(); clearTimeout(ringTimer);
+      state = "connecting"; isCaller = false; callId = myCallId; nodeReady = true; pendingCands = [];
+      show("connecting", "Connecting…");
+      try {
+        localStream = await getMic();
+      } catch (e) {
+        var msg = micErrorMessage(e);
+        await writeEnded("unavailable");
+        cleanupLocal(); state = "error"; showError(msg); return;
+      }
+      if (state !== "connecting" || callId !== myCallId) { cleanupLocal(); return; }
+      try {
+        pc = newPeer("calleeCandidates");
+        await pc.setRemoteDescription(node.offer);
+        listenRemoteCands("callerCandidates");
+        var answer = await pc.createAnswer();
+        await pc.setLocalDescription(answer);
+        flushRemote();
+        var t = now();
+        await fb.update(nodeRef(), { answer: { type: answer.type, sdp: answer.sdp }, status: "connected", connectedAt: t });
+        armDisconnect();
+        setConnected(t);
+      } catch (e) {
+        finish("failed", { write: true, msg: "Couldn't connect the call." });
+      }
+    }
+
+    function setConnected(at) {
+      if (state === "connected") return;
+      stopRinger(); clearTimeout(ringTimer);
+      state = "connected"; connectedAt = Number(at) || now();
+      show("connected", "Connected");
+      setMuted(muted); setSpeaker(speakerOn);
+      clearInterval(durTimer);
+      var tick = function () { if (ui) ui.timer.textContent = mmss(now() - connectedAt); };
+      tick(); durTimer = setInterval(tick, 1000);
+    }
+
+    function setMuted(m) {
+      muted = Boolean(m);
+      if (localStream) localStream.getAudioTracks().forEach(function (t) { t.enabled = !muted; });
+      if (ui) {
+        ui.mute.classList.toggle("is-on", muted);
+        ui.mute.setAttribute("aria-pressed", muted ? "true" : "false");
+        ui.mute.querySelector("i").className = "fa-solid " + (muted ? "fa-microphone-slash" : "fa-microphone");
+        ui.mute.querySelector(".eh-call-btn-label").textContent = muted ? "Unmute" : "Mute";
+        ui.mute.setAttribute("aria-label", muted ? "Unmute" : "Mute");
+      }
+    }
+    /* Browsers cannot always choose earpiece vs loudspeaker. Speaker ON plays the call at full
+       volume and, where the browser lists a "speaker" output (setSinkId), routes to it. */
+    function applySpeaker() {
+      if (!ui) return;
+      ui.audio.volume = speakerOn ? 1 : 0.6;
+      if (typeof ui.audio.setSinkId === "function" && navigator.mediaDevices && navigator.mediaDevices.enumerateDevices) {
+        navigator.mediaDevices.enumerateDevices().then(function (list) {
+          var outs = list.filter(function (d) { return d.kind === "audiooutput"; });
+          var want = outs.find(function (d) { return speakerOn ? /speaker/i.test(d.label) : /earpiece|receiver|handset/i.test(d.label); });
+          if (want) ui.audio.setSinkId(want.deviceId).catch(function () {});
+          else if (!speakerOn) ui.audio.setSinkId("default").catch(function () {});
+        }).catch(function () {});
+      }
+    }
+    function setSpeaker(on) {
+      speakerOn = Boolean(on);
+      applySpeaker();
+      if (ui) {
+        ui.speaker.classList.toggle("is-on", speakerOn);
+        ui.speaker.setAttribute("aria-pressed", speakerOn ? "true" : "false");
+        ui.speaker.querySelector("i").className = "fa-solid " + (speakerOn ? "fa-volume-high" : "fa-volume-low");
+      }
+    }
+
+    async function writeEnded(reason) {
+      if (!fb || !bookingId) return;
+      var bid = bookingId, cid = callId;
+      try {
+        await Promise.race([
+          fb.update(nodeRef(), { status: "ended", endedAt: now(), endReason: String(reason).slice(0, 20), endedBy: opts.role }),
+          new Promise(function (r) { setTimeout(r, 4000); })
+        ]);
+      } catch (e) {}
+      // Remove the signaling node, unless a new call already replaced it.
+      setTimeout(function () {
+        try {
+          fb.runTransaction(fb.ref(fb.db(), "e_hatud/calls/" + bid), function (cur) {
+            if (cur && cur.callId && cur.callId !== cid) return; // newer call: keep
+            return null;
+          }).catch(function () {});
+        } catch (e) {}
+      }, 1200);
+    }
+
+    function cleanupLocal() {
+      stopRinger();
+      clearTimeout(ringTimer); clearInterval(durTimer); clearTimeout(dropTimer);
+      ringTimer = durTimer = dropTimer = null;
+      if (candUnsub) { try { candUnsub(); } catch (e) {} candUnsub = null; }
+      if (disc) { try { disc.cancel(); } catch (e) {} disc = null; }
+      if (pc) { try { pc.ontrack = pc.onicecandidate = pc.onconnectionstatechange = null; pc.close(); } catch (e) {} pc = null; }
+      if (localStream) { localStream.getTracks().forEach(function (t) { try { t.stop(); } catch (e) {} }); }
+      localStream = null;
+      if (ui && ui.audio) { try { ui.audio.pause(); } catch (e) {} ui.audio.srcObject = null; }
+      pendingCands = []; queuedLocal = []; nodeReady = false; muted = false; speakerOn = false;
+    }
+
+    // End the call locally (always) and, when write is set, tell the other phone and clean RTDB.
+    function finish(reason, o) {
+      o = o || {};
+      if (state === "idle") return;
+      var wasActive = state !== "error";
+      if (o.write && callId) writeEnded(reason);
+      cleanupLocal();
+      callId = null; isCaller = false;
+      if (!wasActive || o.silent) { state = "idle"; hideUi(); return; }
+      state = "ended";
+      if (ui) { show("ended", o.msg || "Call ended"); }
+      closeTimer = setTimeout(hideUi, END_LINGER_MS);
+    }
+
+    function endMessage(n) {
+      var r = n && n.endReason;
+      if (r === "declined") return "Call declined";
+      if (r === "no_answer") return state === "incoming" ? "Missed call" : "No answer";
+      if (r === "unavailable") return "Couldn't connect — microphone unavailable";
+      if (r === "trip_ended") return "Trip ended";
+      if (r === "cancelled") return state === "incoming" ? "Missed call" : "Call ended";
+      if (r === "failed") return "Call dropped";
+      return "Call ended";
+    }
+
+    function onNode(n) {
+      lastNode = n;
+      if (!n) {
+        if (state !== "idle" && state !== "error" && state !== "ended" && !(state === "outgoing" && !nodeReady)) finish("gone", { write: false, msg: "Call ended" });
+        return;
+      }
+      var mine = n.callId && n.callId === callId;
+      if (n.status === "ended") {
+        if (mine && state !== "ended") finish(n.endReason || "hangup", { write: false, msg: endMessage(n) });
+        else if (state === "incoming" && lastIncomingId === n.callId) finish(n.endReason || "hangup", { write: false, msg: endMessage(n) });
+        return;
+      }
+      if (n.callerRole !== opts.role && n.status === "ringing" && state === "idle") {
+        if (now() - Number(n.createdAt || 0) > STALE_MS) return;
+        lastIncomingId = n.callId; callId = n.callId;
+        state = "incoming"; isCaller = false;
+        show("incoming", "Incoming voice call…");
+        startRinger("incoming");
+        clearTimeout(ringTimer);
+        ringTimer = setTimeout(function () { if (state === "incoming") finish("no_answer", { write: false, msg: "Missed call" }); }, RING_TIMEOUT_MS + 5000);
+        if (typeof opts.onIncoming === "function") { try { opts.onIncoming(); } catch (e) {} }
+        return;
+      }
+      if (state === "incoming" && n.callId !== lastIncomingId) { finish("gone", { write: false, msg: "Missed call" }); return; }
+      if (mine && isCaller && pc) {
+        if (n.answer && !pc.remoteDescription) {
+          pc.setRemoteDescription(n.answer).then(flushRemote).catch(function () {});
+        }
+        if (n.status === "connected") setConnected(n.connectedAt);
+      }
+    }
+    var lastIncomingId = null;
+
+    function bind(id) {
+      id = id ? String(id) : null;
+      if (id === bookingId) return;
+      if (bookingId && state !== "idle") {
+        // Trip completed / cancelled / switched: end the call and clean up its signaling node.
+        finish("trip_ended", { write: true, msg: "Trip ended" });
+      }
+      if (nodeUnsub) { try { nodeUnsub(); } catch (e) {} nodeUnsub = null; }
+      lastNode = null; lastIncomingId = null;
+      // Not connected yet: stay unbound so the next render binds once the database is live.
+      bookingId = (id && fb && fb.db()) ? id : null;
+      if (!bookingId) return;
+      var bound = id;
+      nodeUnsub = fb.onValue(nodeRef(), function (snap) { if (bound === bookingId) onNode(snap.val()); }, function () {});
+    }
+
+    W.addEventListener("pagehide", function () { if (state !== "idle" && state !== "error" && state !== "ended") finish("hangup", { write: true, silent: true }); });
+
+    return {
+      init: function (firebaseFns, o) { fb = firebaseFns; opts = o || {}; if (document.body) buildUi(); else document.addEventListener("DOMContentLoaded", buildUi); },
+      bind: bind, start: start,
+      accept: function () { return accept_(); },
+      hangup: function () { finish(state === "outgoing" ? "cancelled" : (state === "incoming" ? "declined" : "hangup"), { write: true, msg: state === "incoming" ? "Call declined" : "Call ended" }); },
+      state: function () { return state; }, boundId: function () { return bookingId; },
+      // Diagnostics for tests / support: never exposes the remote stream contents.
+      debug: function () { return { state: state, callId: callId, isCaller: isCaller, pcState: pc ? pc.connectionState : null, micTracks: localStream ? localStream.getTracks().map(function (t) { return t.kind + ":" + t.readyState + ":" + (t.enabled ? "on" : "off"); }) : [], remote: !!(ui && ui.audio && ui.audio.srcObject), muted: muted, speakerOn: speakerOn }; }
+    };
+  })();
+
   /* ---- Credentials (no Firebase Auth: accounts live in RTDB) ----
      Passwords are never stored or shown in plain text. They are hashed in the browser with
      PBKDF2-SHA256 (120k iterations, 16-byte random salt) and kept at e_hatud/credentials/{accountId},
@@ -582,7 +1032,7 @@
 
   /* Safe mode: open any page with ?safe=1 to disable voice/updater/SW and wipe E-Hatud caches (for troubleshooting). */
   if (/[?&]safe=1/.test(location.search)) {
-    W.EHatud = { now: now, trustedNow: now, setServerOffset: setServerOffset, meter: meter, gps: gps, map: mapKit, sugoPickupText: sugoPickupText, cleanPlace: cleanPlace, sugoBoxesHTML: sugoBoxesHTML, chat: chat, creds: creds,
+    W.EHatud = { now: now, trustedNow: now, setServerOffset: setServerOffset, meter: meter, gps: gps, map: mapKit, sugoPickupText: sugoPickupText, cleanPlace: cleanPlace, sugoBoxesHTML: sugoBoxesHTML, chat: chat, call: call, creds: creds,
       voice: { muted: true, say: function () {}, meterEvent: function () { return false; }, setMuted: function () { return true; }, toggle: function () { return true; } }, updater: { init: function () {}, onRemote: function () {} } };
     if ("serviceWorker" in navigator) navigator.serviceWorker.getRegistrations().then(function (rs) { rs.forEach(function (r) { r.unregister(); }); });
     if (W.caches) caches.keys().then(function (ks) { ks.forEach(function (k) { caches.delete(k); }); });
@@ -694,7 +1144,7 @@
   }
 
   W.EHatud = {
-    now: now, trustedNow: now, setServerOffset: setServerOffset, voice: voice, meter: meter, gps: gps, map: mapKit, sugoPickupText: sugoPickupText, cleanPlace: cleanPlace, sugoBoxesHTML: sugoBoxesHTML, chat: chat, creds: creds,
+    now: now, trustedNow: now, setServerOffset: setServerOffset, voice: voice, meter: meter, gps: gps, map: mapKit, sugoPickupText: sugoPickupText, cleanPlace: cleanPlace, sugoBoxesHTML: sugoBoxesHTML, chat: chat, call: call, creds: creds,
     updater: { init: function (o) { if (o && o.hasActiveTrip) hasActiveTrip = o.hasActiveTrip; buildUI(); }, onRemote: onRemote }
   };
 

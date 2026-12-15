@@ -159,6 +159,102 @@
           }
         }
       },
+      "calls": {
+        ".write": "auth.uid === 'HwP4ubLT8Qh4JRJWxgJVwibWNso2'",
+        "$bookingId": {
+          ".read": "auth != null",
+          ".write": "auth != null && (!newData.exists() || root.child('e_hatud/bookings/' + $bookingId + '/status').val() === 'accepted')",
+          ".validate": "newData.hasChildren(['callId', 'callerRole', 'status', 'createdAt'])",
+          "callId": {
+            ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 40"
+          },
+          "callerRole": {
+            ".validate": "newData.isString() && newData.val().matches(/^(customer|rider)$/)"
+          },
+          "callerId": {
+            ".validate": "newData.isString() && newData.val().length <= 80"
+          },
+          "status": {
+            ".validate": "newData.isString() && newData.val().matches(/^(ringing|connected|ended)$/)"
+          },
+          "createdAt": {
+            ".validate": "newData.isNumber()"
+          },
+          "connectedAt": {
+            ".validate": "newData.isNumber()"
+          },
+          "endedAt": {
+            ".validate": "newData.isNumber()"
+          },
+          "endReason": {
+            ".validate": "newData.isString() && newData.val().length <= 20"
+          },
+          "endedBy": {
+            ".validate": "newData.isString() && newData.val().matches(/^(customer|rider)$/)"
+          },
+          "offer": {
+            ".validate": "newData.hasChildren(['type', 'sdp'])",
+            "type": {
+              ".validate": "newData.isString() && newData.val().matches(/^(offer|answer)$/)"
+            },
+            "sdp": {
+              ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 20000"
+            },
+            "$other": {
+              ".validate": false
+            }
+          },
+          "answer": {
+            ".validate": "newData.hasChildren(['type', 'sdp'])",
+            "type": {
+              ".validate": "newData.isString() && newData.val().matches(/^(offer|answer)$/)"
+            },
+            "sdp": {
+              ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 20000"
+            },
+            "$other": {
+              ".validate": false
+            }
+          },
+          "callerCandidates": {
+            "$candId": {
+              ".validate": "newData.hasChildren(['candidate'])",
+              "candidate": {
+                ".validate": "newData.isString() && newData.val().length <= 2000"
+              },
+              "sdpMid": {
+                ".validate": "newData.isString() && newData.val().length <= 64"
+              },
+              "sdpMLineIndex": {
+                ".validate": "newData.isNumber()"
+              },
+              "$other": {
+                ".validate": false
+              }
+            }
+          },
+          "calleeCandidates": {
+            "$candId": {
+              ".validate": "newData.hasChildren(['candidate'])",
+              "candidate": {
+                ".validate": "newData.isString() && newData.val().length <= 2000"
+              },
+              "sdpMid": {
+                ".validate": "newData.isString() && newData.val().length <= 64"
+              },
+              "sdpMLineIndex": {
+                ".validate": "newData.isNumber()"
+              },
+              "$other": {
+                ".validate": false
+              }
+            }
+          },
+          "$other": {
+            ".validate": false
+          }
+        }
+      },
       "credentials": {
         ".read": "auth.uid === 'HwP4ubLT8Qh4JRJWxgJVwibWNso2'",
         "$id": {

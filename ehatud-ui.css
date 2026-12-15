@@ -909,3 +909,32 @@ body.eh-rider-trip #rider-contact-card .eh-contact-btn { min-height: clamp(34px,
   body.eh-trip-active #meter-rider-photo, body.eh-rider-trip #rider-customer-photo { width: 32px; height: 32px; }
   body.eh-trip-active #meter-call-rider-link, body.eh-trip-active #btn-customer-open-chat { min-height: 32px; }
 }
+
+/* ---- In-app voice call overlay (audio only) ---- */
+.eh-call{position:fixed;inset:0;z-index:9800;display:flex;align-items:center;justify-content:center;padding:1rem;background:rgba(6,78,59,.55);backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px)}
+.eh-call.hidden{display:none}
+.eh-call-card{width:100%;max-width:22rem;background:#fff;border-radius:1.5rem;border:1px solid #a7f3d0;box-shadow:0 24px 60px rgba(6,78,59,.35);padding:1.5rem 1.25rem 1.25rem;text-align:center;display:flex;flex-direction:column;align-items:center}
+.eh-call-kicker{font-size:.7rem;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:#047857;margin:0 0 1rem}
+.eh-call-avatar-ring{width:7.5rem;height:7.5rem;border-radius:9999px;padding:.3rem;background:linear-gradient(135deg,#10b981,#047857);position:relative}
+.eh-call-avatar{width:100%;height:100%;border-radius:9999px;object-fit:cover;background:#ecfdf5;border:3px solid #fff;display:block}
+.eh-call-avatar.is-empty{background:#ecfdf5 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='%23047857'%3E%3Ccircle cx='12' cy='8' r='4'/%3E%3Cpath d='M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7'/%3E%3C/svg%3E") center/55% no-repeat}
+.eh-call[data-view="outgoing"] .eh-call-avatar-ring::after,.eh-call[data-view="incoming"] .eh-call-avatar-ring::after{content:"";position:absolute;inset:-.4rem;border-radius:9999px;border:3px solid #10b981;animation:eh-call-pulse 1.6s ease-out infinite}
+@keyframes eh-call-pulse{0%{transform:scale(.92);opacity:.9}100%{transform:scale(1.18);opacity:0}}
+@media (prefers-reduced-motion:reduce){.eh-call-avatar-ring::after{animation:none!important;opacity:.5}}
+.eh-call-name{margin:1rem 0 .2rem;font-size:1.3rem;font-weight:800;color:#064e3b;line-height:1.2;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.eh-call-status{margin:0;font-size:.9rem;font-weight:600;color:#047857;min-height:1.2rem}
+.eh-call-timer{margin:.35rem 0 0;font-size:1.6rem;font-weight:800;color:#065f46;font-variant-numeric:tabular-nums;letter-spacing:.04em}
+.eh-call-timer.hidden,.eh-call-error.hidden,.eh-call-tools.hidden,.eh-call-btn.hidden,.eh-call-close.hidden{display:none}
+.eh-call-error{margin:.85rem 0 0;padding:.65rem .8rem;border-radius:.75rem;background:#fef2f2;border:1px solid #fecaca;color:#991b1b;font-size:.85rem;font-weight:600;line-height:1.35;text-align:left}
+.eh-call-tools{display:flex;gap:2rem;justify-content:center;margin-top:1.25rem}
+.eh-call-actions{display:flex;gap:2.5rem;justify-content:center;margin-top:1.25rem}
+.eh-call-btn{display:flex;flex-direction:column;align-items:center;gap:.35rem;background:none;border:0;padding:0;cursor:pointer;color:#065f46;font-weight:700;font-size:.75rem;-webkit-tap-highlight-color:transparent}
+.eh-call-btn-circle{width:3.75rem;height:3.75rem;border-radius:9999px;display:flex;align-items:center;justify-content:center;font-size:1.35rem;transition:transform .12s ease,background-color .15s ease}
+.eh-call-btn:active .eh-call-btn-circle{transform:scale(.93)}
+.eh-call-btn:focus-visible .eh-call-btn-circle{outline:3px solid #34d399;outline-offset:3px}
+.eh-call-btn.is-red .eh-call-btn-circle{background:#dc2626;color:#fff;box-shadow:0 8px 18px rgba(220,38,38,.35)}
+.eh-call-btn.is-green .eh-call-btn-circle{background:#059669;color:#fff;box-shadow:0 8px 18px rgba(5,150,105,.35)}
+.eh-call-btn.is-tool .eh-call-btn-circle{width:3.25rem;height:3.25rem;font-size:1.15rem;background:#fff;color:#047857;border:1px solid #a7f3d0}
+.eh-call-btn.is-tool.is-on .eh-call-btn-circle{background:#047857;color:#fff;border-color:#047857}
+.eh-call-close{margin-top:1rem;min-height:2.5rem;padding:0 1.5rem;border-radius:.75rem;border:1px solid #a7f3d0;background:#fff;color:#065f46;font-weight:700}
+body.eh-call-open{overflow:hidden}
