@@ -1000,6 +1000,20 @@
      which clients can read only one id at a time (no listing) and can write only to create it, or
      to replace a temporary password (mustChange: true -> false). The admin can issue a temporary
      password (shown once) that forces a new password at the next login. */
+  // Writes to one RTDB location from this device must not overlap: a plain set()/update() on a booking
+  // cancels any transaction still pending on it (the SDK rejects it with "set"). serial(key, fn) runs fn
+  // after every earlier fn queued under the same key has settled, and returns fn's result.
+  var serialChains = {};
+  function serial(key, fn) {
+    key = String(key);
+    var prev = serialChains[key] || Promise.resolve();
+    var run = prev.then(fn, fn);
+    var tail = run.then(function () {}, function () {});
+    serialChains[key] = tail;
+    tail.then(function () { if (serialChains[key] === tail) delete serialChains[key]; });
+    return run;
+  }
+
   var creds = (function () {
     var ITER = 120000, ALGO = "pbkdf2-sha256-120k";
     function b64(buf) { var s = ""; new Uint8Array(buf).forEach(function (b) { s += String.fromCharCode(b); }); return btoa(s); }
@@ -1193,7 +1207,7 @@
 
   /* Safe mode: open any page with ?safe=1 to disable voice/updater/SW and wipe E-Hatud caches (for troubleshooting). */
   if (/[?&]safe=1/.test(location.search)) {
-    W.EHatud = { now: now, trustedNow: now, setServerOffset: setServerOffset, meter: meter, gps: gps, map: mapKit, sugoPickupText: sugoPickupText, cleanPlace: cleanPlace, sugoBoxesHTML: sugoBoxesHTML, chat: chat, call: call, creds: creds,
+    W.EHatud = { now: now, trustedNow: now, setServerOffset: setServerOffset, meter: meter, gps: gps, map: mapKit, sugoPickupText: sugoPickupText, cleanPlace: cleanPlace, sugoBoxesHTML: sugoBoxesHTML, chat: chat, call: call, creds: creds, serial: serial,
       voice: { muted: true, say: function () {}, meterEvent: function () { return false; }, setMuted: function () { return true; }, toggle: function () { return true; } }, updater: { init: function () {}, onRemote: function () {} } };
     if ("serviceWorker" in navigator) navigator.serviceWorker.getRegistrations().then(function (rs) { rs.forEach(function (r) { r.unregister(); }); });
     if (W.caches) caches.keys().then(function (ks) { ks.forEach(function (k) { caches.delete(k); }); });
@@ -1305,7 +1319,7 @@
   }
 
   W.EHatud = {
-    now: now, trustedNow: now, setServerOffset: setServerOffset, voice: voice, meter: meter, gps: gps, map: mapKit, sugoPickupText: sugoPickupText, cleanPlace: cleanPlace, sugoBoxesHTML: sugoBoxesHTML, chat: chat, call: call, creds: creds,
+    now: now, trustedNow: now, setServerOffset: setServerOffset, voice: voice, meter: meter, gps: gps, map: mapKit, sugoPickupText: sugoPickupText, cleanPlace: cleanPlace, sugoBoxesHTML: sugoBoxesHTML, chat: chat, call: call, creds: creds, serial: serial,
     updater: { init: function (o) { if (o && o.hasActiveTrip) hasActiveTrip = o.hasActiveTrip; buildUI(); }, onRemote: onRemote }
   };
 

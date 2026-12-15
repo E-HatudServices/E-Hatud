@@ -4193,7 +4193,9 @@
 
       if (isFirebaseLive && rtdb) {
         try {
-          await update(ref(rtdb, `e_hatud/bookings/${passengerActiveBookingId}`), { ...patch, updatedAtMs: now });
+          const bid = passengerActiveBookingId;
+          // One write at a time per booking, so this cannot cancel a pending "Cancel Request" transaction.
+          await EHatud.serial(`booking:${bid}`, () => update(ref(rtdb, `e_hatud/bookings/${bid}`), { ...patch, updatedAtMs: now }));
         } catch (e) {}
       } else if (activeBooking) {
         Object.assign(activeBooking, patch, { updatedAtMs: now });
@@ -4598,12 +4600,13 @@
       const updatedAtMs = EHatud.now();
       try {
         if (isFirebaseLive && rtdb) {
+          const bid = passengerActiveBookingId;
           const tx = await Promise.race([
-            runTransaction(ref(rtdb, `e_hatud/bookings/${passengerActiveBookingId}`), (d) => {
+            EHatud.serial(`booking:${bid}`, () => runTransaction(ref(rtdb, `e_hatud/bookings/${bid}`), (d) => {
               if (!d) return d;
               if (d.status !== "pending") return undefined;
               return { ...d, status: "cancelled", cancelledBy: currentPassengerAccount.id, cancelledAtMs: updatedAtMs, updatedAtMs };
-            }),
+            })),
             new Promise((_, rej) => setTimeout(() => rej(new Error("timeout")), 12000))
           ]);
           if (!tx.committed) {
