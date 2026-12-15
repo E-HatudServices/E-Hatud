@@ -2495,7 +2495,7 @@
           const patch = entry.patch || {};
           let outcome = "applied";
           try {
-            await runTransaction(ref(rtdb, `e_hatud/bookings/${id}`), (d) => {
+            await EHatud.serial(`booking:${id}`, () => runTransaction(ref(rtdb, `e_hatud/bookings/${id}`), (d) => {
               if (!d) { outcome = "missing"; return undefined; }
               if (d.riderId !== me) { outcome = "changed"; return undefined; }
               if (d.status !== "accepted") {
@@ -2504,7 +2504,7 @@
               }
               outcome = "applied";
               return { ...d, ...patch, updatedAtMs: EHatud.now() };
-            });
+            }));
           } catch (e) {
             console.warn("Queued trip update not synced yet:", e);
             continue; // keep it queued for the next reconnect
@@ -3437,7 +3437,14 @@
     // options.guard: only apply while the trip is still this rider's active ("accepted") trip.
     // Offline (or when the server does not answer in time) the patch is queued and applied
     // locally; flushPendingPatches() replays it in a guarded transaction on reconnect.
-    async function patchBooking(bookingId, updates, options = { rerender: true }) {
+    // All writes to one booking from this phone go through EHatud.serial (one at a time): an overlapping
+    // plain update (meter heartbeat, GPS distance) would otherwise cancel a guarded transaction
+    // (arrival, item cost, completion) and the rider would see "Update not synced".
+    function patchBooking(bookingId, updates, options = { rerender: true }) {
+      return EHatud.serial(`booking:${bookingId}`, () => patchBookingNow(bookingId, updates, options));
+    }
+
+    async function patchBookingNow(bookingId, updates, options = { rerender: true }) {
       const id = String(bookingId);
       const cloudUpdates = { ...updates, updatedAtMs: EHatud.now() };
       const rerender = options.rerender !== false;
