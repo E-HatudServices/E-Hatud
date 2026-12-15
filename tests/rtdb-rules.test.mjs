@@ -133,6 +133,7 @@ await check("admin reads private rider presence", () => assertSucceeds(get(ref(a
 console.log("Accounts");
 const pax = { id: PAX, role: "passenger", status: "active", suspended: false, name: "P", phone: "09171234567" };
 await check("customer registers (transaction create)", () => assertSucceeds(runTransaction(ref(customer, `e_hatud/customer_accounts/${PAX}`), (c) => (c ? undefined : pax))));
+await check("second Passenger account on the same number is refused (id comes from the number, create-only)", () => assertFails(set(ref(other, `e_hatud/customer_accounts/${PAX}`), { ...pax, name: "Someone Else" })));
 await check("customer reads own account", () => assertSucceeds(get(ref(customer, `e_hatud/customer_accounts/${PAX}`))));
 await check("customer cannot list all customer accounts", () => assertFails(get(ref(customer, "e_hatud/customer_accounts"))));
 await check("customer updates photo field", () => assertSucceeds(update(ref(customer, `e_hatud/customer_accounts/${PAX}`), { photo: "data:", photoUrl: "data:" })));
