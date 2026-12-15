@@ -2568,6 +2568,15 @@
       const seg = Number(booking.meterSegmentStartedAtMs || 0);
       if (booking.status === "accepted" && !booking.meterPaused && seg && seg !== Number(booking.meterStartedAtMs) && fresh(seg)) EHatud.voice.meterEvent("resumed", `${id}:${seg}`);
       if (booking.status === "completed" && fresh(booking.completedAtMs)) EHatud.voice.meterEvent("completed", id);
+      // Arrival at the pickup / store pin (detected from the rider's GPS): voice + toast + chime, once.
+      if (booking.status === "accepted" && booking.arrivedAtMs && !booking.meterStartedAtMs && fresh(booking.arrivedAtMs)) {
+        const isSugo = booking.serviceType === "sugo";
+        if (EHatud.voice.meterEvent(isSugo ? "arrivedStore" : "arrivedPickup", `${id}:${booking.arrivedAtMs}`)) {
+          playChimeSound();
+          try { if (navigator.vibrate) navigator.vibrate([180, 80, 180]); } catch (e) {}
+          showToast(isSugo ? "Your rider has arrived at the store." : "Your rider has arrived at the pickup point.", "success");
+        }
+      }
     }
 
     renderSoundToggleUI();
@@ -3239,10 +3248,18 @@
       if (booking.status === "accepted" && liveRiderCoords && typeof liveRiderCoords.lat === "number" && typeof liveRiderCoords.lng === "number") {
         points.push([liveRiderCoords.lat, liveRiderCoords.lng]);
         L.marker([liveRiderCoords.lat, liveRiderCoords.lng], { icon: createMotoDivIcon(booking.riderName || "Rider") }).addTo(group);
+        // Green line from the rider to the pickup / store pin while the rider is on the way.
+        const pPin = booking.pickupCoords;
+        const headingToPickup = !booking.arrivedAtMs && !hasPickedUp && pPin && typeof pPin.lat === "number";
+        if (headingToPickup) {
+          L.polyline([[liveRiderCoords.lat, liveRiderCoords.lng], [pPin.lat, pPin.lng]], { color: "#22c55e", weight: 5, opacity: 0.95, lineCap: "round", className: "eh-approach-line" }).addTo(group);
+        }
+        const awayM = headingToPickup ? Math.round(EHatud.meter.haversineKm(pPin, liveRiderCoords) * 1000) : null;
+        const awayText = awayM == null ? "" : ` • ${awayM >= 1000 ? (awayM / 1000).toFixed(1) + " km" : awayM + " m"} away`;
         const riderSignalWeak = hasPickedUp && !booking.meterPaused && Number(booking.meterHeartbeatAtMs) > 0 && EHatud.now() - Number(booking.meterHeartbeatAtMs) > 25000;
         etaEl.textContent = booking.meterPaused
           ? "Paused (Emergency)"
-          : (riderSignalWeak ? "Meter Running • Rider reconnecting" : (hasPickedUp ? "Picked Up • Meter Running" : "Rider Assigned"));
+          : (riderSignalWeak ? "Meter Running • Rider reconnecting" : (hasPickedUp ? "Picked Up • Meter Running" : (booking.arrivedAtMs ? (isSugo ? "Arrived at Store" : "Arrived at Pick-up") : `${isSugo ? "Heading to Store" : "Heading to Pick-up"}${awayText}`)));
       } else if (booking.status === "accepted") {
         etaEl.textContent = hasPickedUp ? "Picked Up • Meter Running" : "Rider Assigned";
       } else {
@@ -4851,10 +4868,10 @@
         statusIcon.innerHTML = `<i class="fa-solid ${isSugo ? "fa-bag-shopping" : "fa-motorcycle"}"></i>`;
         statusTitle.className = "text-xs font-extrabold uppercase tracking-wider text-emerald-700";
         statusTitle.textContent = meterStarted
-          ? (meterCalc.isPaused ? "Meter Paused • On Hold" : (isSugo && booking.itemsPickedUpAtMs ? "Items Picked Up • On the Way" : "Picked Up"))
+          ? (meterCalc.isPaused ? "Meter Paused • On Hold" : (isSugo ? "Sugo in Progress • Meter Running" : "Picked Up"))
           : (booking.arrivedAtMs
-            ? (isSugo ? "Rider Details • Arrived at Store" : "Rider Details • Rider Has Arrived")
-            : "Rider Details • Heading to Pick-up");
+            ? (isSugo ? "Rider Arrived at Store" : "Rider Arrived at Pick-up")
+            : (isSugo ? "Rider Details • Heading to Store" : "Rider Details • Heading to Pick-up"));
         if (cancelBtn) {
           cancelBtn.disabled = true;
           cancelBtn.className = "min-h-[40px] px-3.5 rounded-xl bg-slate-100 text-slate-400 font-semibold text-xs border border-slate-200 cursor-not-allowed opacity-60 shrink-0";
