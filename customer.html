@@ -203,7 +203,7 @@
         </span>
         <h3 id="maintenance-title" class="text-lg font-extrabold text-slate-900">System Maintenance</h3>
         <p id="maintenance-message" class="text-xs text-slate-600 leading-relaxed">
-          Adunay system maintenance karon. Temporarily naka-disable ang passenger booking ug sugo operations.
+          System maintenance is in progress. Ride and Sugo bookings are temporarily disabled.
         </p>
       </div>
       <div class="rounded-xl bg-slate-50 border border-slate-200 px-3 py-2 text-[11px] font-semibold text-slate-500 flex items-center justify-center gap-2">
@@ -563,7 +563,7 @@
             </h2>
 
             <p id="maintenance-warning-text" class="text-xs sm:text-sm text-slate-600 leading-relaxed mt-1">
-              wala me labot naay ma bug ha
+              Scheduled system maintenance will start soon.
             </p>
           </div>
 
@@ -1242,7 +1242,7 @@
       noticeDuration: "1-hour",
       noticeMinutes: 60,
       title: "System Maintenance (1-Hour Notice)",
-      message: "1-Hour Notice: Adunay system maintenance inig human sa 1 ka oras.",
+      message: "1-Hour Notice: System maintenance will start in 1 hour.",
       startAtMs: 0,
       endsAtMs: 0,
       updatedAtMs: 0
@@ -1504,7 +1504,7 @@
         if (progressBar) progressBar.style.width = `${pct}%`;
 
         const minsLeft = Math.max(1, Math.ceil(noticeRemMs / 60000));
-        if (warningText) warningText.textContent = effectiveMsg || "wala me labot naay ma bug ha";
+        if (warningText) warningText.textContent = effectiveMsg || "Scheduled system maintenance will start soon.";
 
         const announceKey = `${noticeEndsAtMs}:${minsLeft >= 58 ? 60 : minsLeft === 30 ? 30 : minsLeft === 15 ? 15 : minsLeft === 5 ? 5 : minsLeft <= 2 ? 1 : ""}`;
         if (announceKey.split(":")[1] && announceKey !== lastNoticeAnnouncedKey) {

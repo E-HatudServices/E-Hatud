@@ -435,7 +435,7 @@
         </div>
         <h2 id="rider-notice-title" class="text-xs font-extrabold text-slate-900">System Maintenance (1-Hour Notice)</h2>
         <p id="rider-notice-message" class="text-[11px] text-slate-700 leading-relaxed">
-          Adunay scheduled maintenance. Makabiyahe ug maka-accept pa gihapon ka karon.
+          Scheduled maintenance is coming. You can still go online and accept bookings for now.
         </p>
       </div>
     </div>
@@ -452,7 +452,7 @@
         </div>
         <h2 id="rider-maintenance-title" class="text-base font-extrabold text-slate-900">System Maintenance</h2>
         <p id="rider-maintenance-message" class="text-xs text-slate-700 leading-relaxed font-medium">
-          Adunay system maintenance karon. Temporarily naka-disable ang passenger ug rider operations.
+          System maintenance is in progress. Passenger and rider operations are temporarily disabled.
         </p>
       </div>
     </div>
@@ -745,7 +745,7 @@
         <section id="rider-status-section" class="bg-white rounded-2xl border border-slate-200/90 p-4 shadow-xs space-y-3">
           <div class="flex items-center justify-between gap-2">
             <div>
-              <span class="text-[10px] font-extrabold uppercase tracking-wider text-emerald-700 block">Rider Earnings <span id="rider-income-pct" class="normal-case tracking-normal font-bold text-slate-500">100% sa pamasahe</span></span>
+              <span class="text-[10px] font-extrabold uppercase tracking-wider text-emerald-700 block">Rider Earnings <span id="rider-income-pct" class="normal-case tracking-normal font-bold text-slate-500">100% of fare</span></span>
               <h2 id="rider-earnings-total" class="text-2xl font-extrabold text-slate-900">₱0</h2>
             </div>
             <button type="button" id="btn-rider-gps" onclick="playTapSound(); triggerRiderGPS(true, true)"
@@ -763,10 +763,10 @@
               </div>
               <span class="text-[11px] font-bold text-emerald-700 shrink-0">History <i class="fa-solid fa-chevron-down text-[9px] transition group-open:rotate-180"></i></span>
             </summary>
-            <p class="text-[10px] text-slate-500 mt-1">Ang bahin sa E-Hatud sa matag biyahe awtomatikong kaltason dinhi.</p>
+            <p class="text-[10px] text-slate-500 mt-1">E-Hatud's share of each trip is deducted here automatically.</p>
             <div id="rider-wallet-history" class="mt-1.5 max-h-48 overflow-y-auto"></div>
           </details>
-          <p id="rider-wallet-warning" class="hidden -mt-1.5 rounded-lg bg-red-50 border border-red-200 px-2.5 py-1.5 text-[11px] font-bold text-red-700"><i class="fa-solid fa-triangle-exclamation mr-1"></i>Kulang ang wallet: dili ka makadawat og booking hangtod mag-top up ang Admin.</p>
+          <p id="rider-wallet-warning" class="hidden -mt-1.5 rounded-lg bg-red-50 border border-red-200 px-2.5 py-1.5 text-[11px] font-bold text-red-700"><i class="fa-solid fa-triangle-exclamation mr-1"></i>Wallet balance is too low: you cannot accept bookings until the Admin tops it up.</p>
 
           <div id="rider-gps-location-box" class="rounded-xl border border-amber-300 bg-amber-50/90 px-3 py-2.5 flex items-center justify-between gap-2.5">
             <div class="flex items-start gap-2 min-w-0">
@@ -1002,7 +1002,7 @@
       noticeEndsAtMs: 0,
       riderDisabled: false,
       title: "System Maintenance (1-Hour Notice)",
-      message: "Adunay system maintenance karon. Temporarily naka-disable ang passenger ug rider operations.",
+      message: "System maintenance is in progress. Passenger and rider operations are temporarily disabled.",
       updatedAtMs: 0
     };
     const ROAD_FACTOR = 1.28;
@@ -1342,7 +1342,7 @@
       if (noticeBanner) noticeBanner.classList.toggle("hidden", !noticeOnly);
       if (noticeOnly) {
         if (noticeTitleEl) noticeTitleEl.textContent = maintenanceConfig.title || DEFAULT_MAINTENANCE_CONFIG.title;
-        if (noticeMsgEl) noticeMsgEl.textContent = maintenanceConfig.message || "Adunay scheduled maintenance. Makabiyahe ug maka-accept pa gihapon ka karon.";
+        if (noticeMsgEl) noticeMsgEl.textContent = maintenanceConfig.message || "Scheduled maintenance is coming. You can still go online and accept bookings for now.";
         if (noticeCdEl) noticeCdEl.textContent = formatNoticeCountdown(Number(maintenanceConfig.noticeEndsAtMs || 0) - EHatud.now());
       }
 
@@ -1752,7 +1752,7 @@
           await set(ref(rtdb, `e_hatud/rider_accounts/${id}`), acc);
           const localCred = loadAccounts().find((a) => a.id === id && a.passHash);
           if (localCred) await createRiderCredential(id, localCred).catch(() => {});
-          showToast("Account na-upload sa cloud \u2713 (makita na sa admin)", "success");
+          showToast("Account uploaded to the cloud \u2713 (visible to the admin)", "success");
         }
         markSynced(id);
       } catch (e) {
@@ -1815,7 +1815,7 @@
       if (!onlyId) return false;
       if (!(isFirebaseLive && currentUser && rtdb)) {
         if (includeApproval) {
-          showToast("Walay koneksyon sa cloud: ang account naa lang sa telepono ni. Palihug i-register balik kung naa na'y internet.", "error");
+          showToast("No cloud connection: this account is only saved on this phone. Please register again when you are online.", "error");
         }
         return false;
       }
@@ -1831,10 +1831,10 @@
               [`rider_accounts/${onlyId}`]: EHatud.creds.strip(JSON.parse(JSON.stringify(acc))),
               [`rider_phones/${phoneKey}`]: onlyId
             }),
-            new Promise((_, rej) => setTimeout(() => rej(new Error("timeout - walay response gikan sa server")), 10000))
+            new Promise((_, rej) => setTimeout(() => rej(new Error("timeout - no response from the server")), 10000))
           ]);
           markSynced(onlyId);
-          showToast("Account saved to cloud \u2713 (makita na sa admin)", "success");
+          showToast("Account saved to cloud \u2713 (visible to the admin)", "success");
           return true;
         } catch (e) {
           if (/permission/i.test(String((e && (e.code || e.message)) || ""))) {
@@ -3112,20 +3112,20 @@
       if (list) {
         list.innerHTML = riderWalletTx.length ? riderWalletTx.map((t) => {
           const plus = t.type === "topup";
-          const label = t.type === "topup" ? "Top-up" : t.type === "correction" ? "Bawas (Admin)" : `Kaltas #${escapeHtml(String(t.bookingId || "").slice(-6).toUpperCase())}`;
+          const label = t.type === "topup" ? "Top-up" : t.type === "correction" ? "Deduction (Admin)" : `Trip #${escapeHtml(String(t.bookingId || "").slice(-6).toUpperCase())}`;
           return `<div class="flex items-center justify-between gap-2 py-1.5 border-b border-slate-100 last:border-0">
               <div class="min-w-0"><span class="text-xs font-bold text-slate-800">${label}</span>
                 <span class="block text-[10px] text-slate-400">${formatTripDate(t.atMs)}${t.note ? " • " + escapeHtml(String(t.note)) : ""}</span></div>
               <div class="text-right shrink-0"><span class="text-xs font-extrabold ${plus ? "text-emerald-700" : "text-red-600"}">${plus ? "+" : "−"}${EHatud.income.peso(t.amount)}</span>
                 ${typeof t.balanceAfter === "number" ? `<span class="block text-[10px] text-slate-400">${EHatud.income.peso(t.balanceAfter)}</span>` : ""}</div>
             </div>`;
-        }).join("") : `<p class="text-[11px] text-slate-400 py-1">Wala pa'y top-up o kaltas.</p>`;
+        }).join("") : `<p class="text-[11px] text-slate-400 py-1">No top-ups or deductions yet.</p>`;
       }
     }
 
     function isRiderEligibleForBooking(booking) {
       if (isRiderWalletBlocked()) {
-        return { eligible: false, reason: `WALLET ${EHatud.income.peso(riderWalletBalance())} — Pag-top up sa Admin`, pickupCity: "", riderCity: "", wallet: true };
+        return { eligible: false, reason: `WALLET ${EHatud.income.peso(riderWalletBalance())} — Ask the Admin to top up`, pickupCity: "", riderCity: "", wallet: true };
       }
       if (!isRiderGpsReady()) {
         return { eligible: false, reason: "GPS REQUIRED — Turn on GPS first", pickupCity: "", riderCity: "" };
@@ -3183,7 +3183,7 @@
         return;
       }
       if (isRiderWalletBlocked()) {
-        showToast(`Wallet ${EHatud.income.peso(riderWalletBalance())}: pag-top up sa Admin una makadawat og booking.`, "warning");
+        showToast(`Wallet ${EHatud.income.peso(riderWalletBalance())}: ask the Admin to top up before accepting bookings.`, "warning");
         return;
       }
 
@@ -3798,7 +3798,7 @@
       document.getElementById("rider-earnings-total").textContent = EHatud.income.peso(totalEarnings);
       renderRiderWallet();
       const pctEl = document.getElementById("rider-income-pct");
-      if (pctEl) pctEl.textContent = `${EHatud.income.pct(currentRiderAccount)}% sa pamasahe`;
+      if (pctEl) pctEl.textContent = `${EHatud.income.pct(currentRiderAccount)}% of fare`;
       document.getElementById("rider-stat-completed").textContent = completedTrips.length;
       document.getElementById("rider-stat-cancelled").textContent = cancelledTrips.length;
       document.getElementById("rider-stat-total-rides").textContent = myTrips.length;
@@ -3845,7 +3845,7 @@
             </div>
             <div class="text-right shrink-0">
               <span class="text-sm font-extrabold ${isDone ? "text-emerald-700" : "text-slate-400"}">${isDone ? EHatud.income.peso(inc.rider) : EHatud.income.peso(inc.fare)}</span>
-              ${isDone && inc.pct < 100 ? `<span class="block text-[10px] font-semibold text-slate-500">${inc.pct}% sa ${EHatud.income.peso(inc.fare)}</span>` : ""}
+              ${isDone && inc.pct < 100 ? `<span class="block text-[10px] font-semibold text-slate-500">${inc.pct}% of ${EHatud.income.peso(inc.fare)}</span>` : ""}
             </div>
           </div>
         `;
