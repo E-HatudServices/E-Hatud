@@ -2808,6 +2808,7 @@
       }
       riderCoords = { lat: Number(pos.coords.latitude), lng: Number(pos.coords.longitude) };
       lastGpsFixMs = EHatud.now();
+      syncRiderCancelLock();
       const areaLabel = formatAreaDisplayFromCoords(riderCoords.lat, riderCoords.lng);
       updateRiderLocationUI();
       syncRiderPresence(false);
@@ -3311,6 +3312,32 @@
         b.classList.toggle("opacity-60", busy);
         b.setAttribute("aria-busy", busy ? "true" : "false");
       });
+      syncRiderCancelLock();
+    }
+
+    // Anti-cheat: once the meter has started, the rider cannot cancel within CANCEL_LOCK_RADIUS_M of the
+    // drop-off (a cancelled trip has no fare and no wallet deduction). Uses the last known GPS position.
+    const CANCEL_LOCK_RADIUS_M = 300;
+    function isCancelLockedNearDropoff(b) {
+      if (!b || !b.meterStartedAtMs || !riderCoords || typeof riderCoords.lat !== "number") return false;
+      const d = b.dropoffCoords;
+      if (!d || typeof d.lat !== "number" || typeof d.lng !== "number") return false;
+      return computeHaversineKm(riderCoords.lat, riderCoords.lng, d.lat, d.lng) * 1000 <= CANCEL_LOCK_RADIUS_M;
+    }
+    function syncRiderCancelLock() {
+      const btn = document.getElementById("btn-rider-cancel");
+      if (!btn) return;
+      const locked = isCancelLockedNearDropoff(getMyActiveBooking());
+      if (locked) btn.disabled = true;
+      else if (!tripActionBusy) btn.disabled = false;
+      btn.classList.toggle("opacity-60", locked || tripActionBusy);
+      btn.classList.toggle("cursor-not-allowed", locked);
+      btn.dataset.locked = locked ? "1" : "0";
+      btn.title = locked ? "Cancel is not available near the drop-off" : "";
+      const label = btn.querySelector("span");
+      const icon = btn.querySelector("i");
+      if (label) label.textContent = locked ? "Near drop-off" : "Cancel";
+      if (icon) icon.className = locked ? "fa-solid fa-lock" : "fa-solid fa-ban";
     }
 
     window.startPickupMeter = async function () {
@@ -3448,11 +3475,20 @@
       if (tripActionBusy) return;
       const active = getMyActiveBooking();
       if (!active) return;
+      if (isCancelLockedNearDropoff(active)) {
+        showToast("You are near the drop-off. Complete the trip instead of cancelling.", "warning");
+        syncRiderCancelLock();
+        return;
+      }
       setTripActionBusy(true);
       try {
         const ok = await askConfirm("Cancel Trip?", `Cancel ${active.serviceType === "sugo" ? "sugo" : "ride"} for ${active.passengerName || "customer"}?`);
         if (!ok) return;
         if (!getMyActiveBooking()) return;
+        if (isCancelLockedNearDropoff(getMyActiveBooking())) {
+          showToast("You are near the drop-off. Complete the trip instead of cancelling.", "warning");
+          return;
+        }
         finalizingBookingId = String(active.id);
         const saved = await patchBooking(active.id, {
           status: "cancelled",
@@ -3625,6 +3661,7 @@
     }
 
     async function updateRiderMap(booking) {
+      syncRiderCancelLock();
       if (typeof L === "undefined" || !booking) return;
       const mapEl = document.getElementById("rider-live-map");
       if (!mapEl) return;
