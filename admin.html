@@ -1259,7 +1259,6 @@
         role: isRiderRole ? "rider" : "passenger",
         name: cleanRiderName(target.name) || (isRiderRole ? "Rider" : "Passenger"),
         phone: target.phone || "",
-        plate: target.plate || "",
         orphan: Boolean(target.orphan)
       };
 
@@ -1280,7 +1279,6 @@
       if (metaEl) {
         const parts = [];
         if (pendingDeleteTarget.phone) parts.push(pendingDeleteTarget.phone);
-        if (pendingDeleteTarget.role === "rider" && pendingDeleteTarget.plate) parts.push(`Plate: ${pendingDeleteTarget.plate}`);
         metaEl.textContent = parts.length > 0 ? parts.join(" • ") : `ID: ${pendingDeleteTarget.id}`;
       }
       if (confirmBtn) {
@@ -1465,7 +1463,6 @@
           b.id,
           b.passengerName,
           b.riderName,
-          b.riderPlate,
           b.pickupName,
           b.dropoffName,
           b.sugoStore,
@@ -1530,7 +1527,7 @@
                 : `<span class="text-amber-700 font-bold"><i class="fa-solid fa-clock mr-0.5"></i>Not yet deducted from wallet</span>`) : ""}
             </p>`; })() : ""}
             <p class="text-[11px] text-slate-500 truncate">
-              <strong>Rider:</strong> ${b.riderName ? `${escapeHTML(cleanRiderName(b.riderName))} (${escapeHTML(b.riderPlate || "")})` : "None yet"}
+              <strong>Rider:</strong> ${b.riderName ? escapeHTML(cleanRiderName(b.riderName)) : "None yet"}
             </p>
 
             ${canCancel ? `
@@ -1620,16 +1617,13 @@
                       <span class="font-extrabold text-slate-900 truncate">${escapeHTML(displayName)}</span>
                     </div>
                     <p class="text-[11px] text-slate-600 mt-0.5">${escapeHTML(acc.phone || "")}</p>
-                    <p class="text-[11px] text-emerald-900 font-semibold">${escapeHTML(acc.motor || "")} • ${escapeHTML(acc.plate || "")}</p>
                   </div>
                 </div>
               </div>
 
-              ${(acc.motorFront || acc.motorBack || acc.driversLicense || acc.orPhoto || acc.crPhoto || acc.orCr) ? `
-                <div class="grid grid-cols-5 gap-1.5 pt-1">
+              ${(acc.driversLicense || acc.orPhoto || acc.crPhoto || acc.orCr) ? `
+                <div class="grid grid-cols-3 gap-1.5 pt-1">
                   ${[
-                    { key: "motorFront", label: "Front", src: acc.motorFront },
-                    { key: "motorBack", label: "Back", src: acc.motorBack },
                     { key: "driversLicense", label: "License", src: acc.driversLicense },
                     // Separate OR and CR; an older combined OR/CR upload shows as OR.
                     { key: "orPhoto", label: "OR", src: acc.orPhoto || acc.orCr },
@@ -1847,8 +1841,6 @@
               role: "rider",
               name: cleanRiderName(p.name || "Rider"),
               phone: p.phone || "",
-              motor: p.motor || "",
-              plate: p.plate || "",
               approvalStatus: "rejected",
               orphan: true,
               isOnline: false,
@@ -1987,8 +1979,6 @@
           key: String(k),
           name: cleanRiderName(r.name || accMatch?.name || "Online Rider"),
           phone: r.phone || accMatch?.phone || "",
-          motor: r.motor || accMatch?.motor || "",
-          plate: r.plate || accMatch?.plate || "",
           avatar: r.avatar || accMatch?.avatar || ""
         });
       });
@@ -2150,7 +2140,6 @@
           <div class="min-w-0">
             <p class="font-extrabold text-sm text-slate-900 truncate">${escapeHTML(displayName)}</p>
             <p class="text-[11px] text-slate-600 truncate">${escapeHTML(rider.phone || "No phone")}</p>
-            <p class="text-[11px] font-semibold text-emerald-900 truncate">${escapeHTML(rider.motor || "Motorcycle")} • ${escapeHTML(rider.plate || "No plate")}</p>
           </div>
         </div>
         <div class="rounded-xl bg-white border border-emerald-200/80 p-2.5 space-y-1 text-[11px]">
@@ -2242,7 +2231,6 @@
                     <span class="w-2 h-2 rounded-full bg-emerald-500 shrink-0"></span>
                   </div>
                   <p class="text-[10px] text-slate-500 truncate">${escapeHTML(areaLabel)} • <span class="font-bold text-emerald-700">${escapeHTML(r.detectedArea)}</span></p>
-                  <p class="text-[10px] font-semibold text-emerald-800 truncate">${escapeHTML(r.plate || r.motor || "")}</p>
                 </div>
               </button>
             `;
@@ -2279,7 +2267,6 @@
         marker.bindPopup(`
           <div class="text-xs space-y-1 min-w-[160px]">
             <p class="font-extrabold text-slate-900">${escapeHTML(displayName)}</p>
-            <p class="text-[11px] text-emerald-700 font-semibold">${escapeHTML(r.motor || "Rider")} • ${escapeHTML(r.plate || "")}</p>
             <p class="text-[11px] text-slate-600">${escapeHTML(areaLabel)}</p>
           </div>
         `);
@@ -2404,7 +2391,7 @@
             t.style.cssText = "margin:4px 0;padding:6px 8px;border-radius:8px;background:#ecfdf5;border:1px solid #a7f3d0;color:#065f46;line-height:1.45";
             const line = (label, value) => { if (!value) return; const d = document.createElement("div"); const b = document.createElement("b"); b.textContent = label + ": "; d.append(b, document.createTextNode(String(value))); t.appendChild(d); };
             line("Trip", [f.serviceType, f.bookingRef || f.bookingId, f.tripStatus].filter(Boolean).join(" • "));
-            line("Rider", (f.riderName || f.riderId) ? [f.riderName || "Rider", f.riderId ? "(ID: " + f.riderId + ")" : "", f.riderPlate ? "• " + f.riderPlate : "", f.riderPhone ? "• " + f.riderPhone : ""].filter(Boolean).join(" ") : "No rider assigned");
+            line("Rider", (f.riderName || f.riderId) ? [f.riderName || "Rider", f.riderId ? "(ID: " + f.riderId + ")" : "", f.riderPhone ? "• " + f.riderPhone : ""].filter(Boolean).join(" ") : "No rider assigned");
             line("Store", f.storeName);
             line("Route", f.routeSummary);
             if (f.tripCreatedAtMs) line("Booked", new Date(f.tripCreatedAtMs).toLocaleString());

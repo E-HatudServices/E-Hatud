@@ -182,8 +182,6 @@
 
   <!-- Hidden File Inputs for Settings Updates -->
   <input type="file" id="rider-avatar-input" accept="image/*" class="hidden" onchange="handleSettingsPhotoUpload(event, 'avatar')" />
-  <input type="file" id="rider-motor-front-input" accept="image/*" class="hidden" onchange="handleSettingsPhotoUpload(event, 'motorFront')" />
-  <input type="file" id="rider-motor-back-input" accept="image/*" class="hidden" onchange="handleSettingsPhotoUpload(event, 'motorBack')" />
   <input type="file" id="rider-license-input" accept="image/*" class="hidden" onchange="handleSettingsPhotoUpload(event, 'driversLicense')" />
   <input type="file" id="rider-or-input" accept="image/*" class="hidden" onchange="handleSettingsPhotoUpload(event, 'orPhoto')" />
   <input type="file" id="rider-cr-input" accept="image/*" class="hidden" onchange="handleSettingsPhotoUpload(event, 'crPhoto')" />
@@ -220,7 +218,6 @@
                   <span id="settings-rider-approval-pill" class="text-[10px] font-extrabold uppercase px-2 py-0.5 rounded bg-amber-100 text-amber-800">PENDING</span>
                 </div>
                 <p id="settings-rider-phone" class="text-xs text-slate-500 truncate mt-0.5">---</p>
-                <p id="settings-rider-vehicle" class="text-xs font-semibold text-slate-700 truncate mt-0.5">Motorcycle • Plate</p>
               </div>
             </div>
 
@@ -234,33 +231,6 @@
           <div class="eh-photo-notice flex items-start gap-2 rounded-xl border border-emerald-200 bg-emerald-50/70 px-2.5 py-2" id="settings-photo-notice">
             <i class="fa-solid fa-circle-info text-emerald-600 text-xs mt-0.5" aria-hidden="true"></i>
             <p class="text-[11px] leading-snug text-emerald-900"><span class="font-extrabold">Profile photo:</span> <span class="font-bold">white background</span> &amp; <span class="font-bold">formal attire</span>. Don&rsquo;t have one? Edit your current photo with <span class="font-bold">Gemini</span> or <span class="font-bold">ChatGPT</span>.</p>
-          </div>
-
-          <div class="space-y-1.5">
-            <span class="text-[10px] font-extrabold uppercase tracking-wider text-slate-500 block">Motorcycle Photos (Front & Back)</span>
-            <div class="grid grid-cols-2 gap-2.5">
-              <button type="button" onclick="playTapSound(); triggerSettingsPhotoPicker('motorFront')"
-                class="group relative h-24 rounded-xl bg-white border border-dashed border-slate-300 hover:border-emerald-500 overflow-hidden flex flex-col items-center justify-center text-center transition">
-                <img id="settings-motor-front-img" src="" alt="Motor Front" class="w-full h-full object-cover hidden" />
-                <div id="settings-motor-front-placeholder" class="flex flex-col items-center justify-center gap-1 px-2 text-slate-500 group-hover:text-emerald-700">
-                  <i class="fa-solid fa-motorcycle text-sm"></i>
-                  <span class="text-[11px] font-bold">Motor Front</span>
-                  <span class="text-[10px] text-slate-400">Tap to upload</span>
-                </div>
-                <span class="text-[9px] font-extrabold uppercase px-1.5 py-0.5 rounded bg-slate-900/70 text-white absolute bottom-1.5 left-1.5">Front</span>
-              </button>
-
-              <button type="button" onclick="playTapSound(); triggerSettingsPhotoPicker('motorBack')"
-                class="group relative h-24 rounded-xl bg-white border border-dashed border-slate-300 hover:border-emerald-500 overflow-hidden flex flex-col items-center justify-center text-center transition">
-                <img id="settings-motor-back-img" src="" alt="Motor Back" class="w-full h-full object-cover hidden" />
-                <div id="settings-motor-back-placeholder" class="flex flex-col items-center justify-center gap-1 px-2 text-slate-500 group-hover:text-emerald-700">
-                  <i class="fa-solid fa-motorcycle text-sm"></i>
-                  <span class="text-[11px] font-bold">Motor Back</span>
-                  <span class="text-[10px] text-slate-400">Tap to upload</span>
-                </div>
-                <span class="text-[9px] font-extrabold uppercase px-1.5 py-0.5 rounded bg-slate-900/70 text-white absolute bottom-1.5 left-1.5">Back</span>
-              </button>
-            </div>
           </div>
 
           <div class="space-y-1.5">
@@ -530,44 +500,6 @@
               class="w-full min-h-[44px] px-3.5 py-2 rounded-xl bg-white border border-slate-200 focus:border-emerald-500 text-sm text-slate-900 outline-none" />
             <p id="rider-reg-phone-error" class="hidden mt-1.5 text-[11px] font-bold text-red-600 leading-snug" role="alert"></p>
           </div>
-          <div class="grid grid-cols-2 gap-2.5">
-            <div>
-              <label class="block text-xs font-bold text-slate-700 mb-1">Motor Model *</label>
-              <input type="text" id="rider-reg-motor" required placeholder="e.g. Honda TMX"
-                class="w-full min-h-[44px] px-3 py-2 rounded-xl bg-white border border-slate-200 focus:border-emerald-500 text-sm text-slate-900 outline-none" />
-            </div>
-            <div>
-              <label class="block text-xs font-bold text-slate-700 mb-1">Plate Number *</label>
-              <input type="text" id="rider-reg-plate" required placeholder="e.g. 123 ABC"
-                class="w-full min-h-[44px] px-3 py-2 rounded-xl bg-white border border-slate-200 focus:border-emerald-500 text-sm text-slate-900 outline-none" />
-            </div>
-          </div>
-
-          <div class="space-y-1.5">
-            <label class="block text-xs font-bold text-slate-700">Picture of Motor (Front & Back)</label>
-            <div class="grid grid-cols-2 gap-2.5">
-              <label for="reg-motor-front-file" class="relative h-24 rounded-xl bg-slate-50 border border-dashed border-slate-300 hover:border-emerald-500 overflow-hidden flex flex-col items-center justify-center text-center cursor-pointer transition">
-                <img id="reg-motor-front-preview" src="" alt="Motor Front Preview" class="w-full h-full object-cover hidden" />
-                <div id="reg-motor-front-placeholder" class="flex flex-col items-center justify-center gap-1 px-2 text-slate-500">
-                  <i class="fa-solid fa-motorcycle text-sm"></i>
-                  <span class="text-[11px] font-bold">Motor Front</span>
-                </div>
-                <span class="text-[9px] font-extrabold uppercase px-1.5 py-0.5 rounded bg-slate-900/70 text-white absolute bottom-1.5 left-1.5">Front</span>
-              </label>
-              <input type="file" id="reg-motor-front-file" accept="image/*" class="hidden" onchange="handleRegisterPhotoChange(event, 'motorFront')" />
-
-              <label for="reg-motor-back-file" class="relative h-24 rounded-xl bg-slate-50 border border-dashed border-slate-300 hover:border-emerald-500 overflow-hidden flex flex-col items-center justify-center text-center cursor-pointer transition">
-                <img id="reg-motor-back-preview" src="" alt="Motor Back Preview" class="w-full h-full object-cover hidden" />
-                <div id="reg-motor-back-placeholder" class="flex flex-col items-center justify-center gap-1 px-2 text-slate-500">
-                  <i class="fa-solid fa-motorcycle text-sm"></i>
-                  <span class="text-[11px] font-bold">Motor Back</span>
-                </div>
-                <span class="text-[9px] font-extrabold uppercase px-1.5 py-0.5 rounded bg-slate-900/70 text-white absolute bottom-1.5 left-1.5">Back</span>
-              </label>
-              <input type="file" id="reg-motor-back-file" accept="image/*" class="hidden" onchange="handleRegisterPhotoChange(event, 'motorBack')" />
-            </div>
-          </div>
-
           <div class="space-y-1.5">
             <label class="block text-xs font-bold text-slate-700">Driver's License, OR &amp; CR</label>
             <div id="reg-doc-slots" class="grid grid-cols-3 gap-2">
@@ -1060,8 +992,6 @@
 
     const regPhotos = {
       avatar: "",
-      motorFront: "",
-      motorBack: "",
       driversLicense: "",
       orPhoto: "",
       crPhoto: ""
@@ -1404,8 +1334,6 @@
     function applyRegPhotoUI(kind, dataUrl) {
       const config = {
         avatar: { imgId: "reg-avatar-preview", iconId: "reg-avatar-placeholder-icon" },
-        motorFront: { imgId: "reg-motor-front-preview", iconId: "reg-motor-front-placeholder" },
-        motorBack: { imgId: "reg-motor-back-preview", iconId: "reg-motor-back-placeholder" },
         driversLicense: { imgId: "reg-license-preview", iconId: "reg-license-placeholder" },
         orPhoto: { imgId: "reg-or-preview", iconId: "reg-or-placeholder" },
         crPhoto: { imgId: "reg-cr-preview", iconId: "reg-cr-placeholder" }
@@ -1442,8 +1370,6 @@
     window.triggerSettingsPhotoPicker = function (kind) {
       const inputMap = {
         avatar: "rider-avatar-input",
-        motorFront: "rider-motor-front-input",
-        motorBack: "rider-motor-back-input",
         driversLicense: "rider-license-input",
         orPhoto: "rider-or-input",
         crPhoto: "rider-cr-input"
@@ -1500,8 +1426,6 @@
 
       const slots = [
         { keys: ["avatar", "avatarUrl", "photoUrl", "profilePic", "profilePhoto"], imgId: "settings-rider-avatar-img", phId: "settings-rider-avatar-icon" },
-        { keys: ["motorFront", "motorFrontUrl", "motor_front", "frontMotorPhoto"], imgId: "settings-motor-front-img", phId: "settings-motor-front-placeholder" },
-        { keys: ["motorBack", "motorBackUrl", "motor_back", "backMotorPhoto"], imgId: "settings-motor-back-img", phId: "settings-motor-back-placeholder" },
         { keys: ["driversLicense", "licenseUrl", "drivers_license", "licensePhoto"], imgId: "settings-license-img", phId: "settings-license-placeholder" },
         // OR and CR are separate documents now; an older combined OR/CR upload shows in the OR slot until replaced.
         { keys: ["orPhoto", "orCr", "orCrUrl", "or_cr", "orcrPhoto"], imgId: "settings-or-img", phId: "settings-or-placeholder" },
@@ -1678,8 +1602,6 @@
         riderId: currentRiderAccount.id,
         name: currentRiderAccount.name,
         phone: currentRiderAccount.phone,
-        motor: currentRiderAccount.motor,
-        plate: currentRiderAccount.plate,
         isOnline: effectiveOnline,
         online: effectiveOnline,
         status: effectiveOnline ? "online" : "offline",
@@ -1934,7 +1856,7 @@
       await withTimeout(set(ref(rtdb, `e_hatud/credentials/${id}`), rec), 8000);
       return rec;
     }
-    // Forgot Password / PIN: verify mobile + full name + plate number on the rider record, then save a new
+    // Forgot Password / PIN: verify mobile + full name on the rider record, then save a new
     // hashed credential (with the matching details as proof, checked again by the database rules).
     window.openRiderForgotPassword = function () {
       EHatud.creds.openReset({
@@ -1953,7 +1875,7 @@
         save: async (rec, newPassword) => {
           const hashed = await EHatud.creds.hash(newPassword);
           const now = EHatud.now();
-          await createRiderCredential(rec.id, hashed, { resetAtMs: now, resetName: String(rec.name), resetPhone: String(rec.phone), resetPlate: String(rec.plate) });
+          await createRiderCredential(rec.id, hashed, { resetAtMs: now, resetName: String(rec.name), resetPhone: String(rec.phone) });
           // An old plain-text password on the account record must not keep working.
           if (typeof rec.password === "string") {
             try { await withTimeout(update(ref(rtdb, `e_hatud/rider_accounts/${rec.id}`), { password: null }), 6000); } catch (e) {}
@@ -2000,12 +1922,10 @@
 
       const name = document.getElementById("rider-reg-name").value.trim();
       const phoneRaw = document.getElementById("rider-reg-phone").value.trim();
-      const motor = document.getElementById("rider-reg-motor").value.trim();
-      const plate = document.getElementById("rider-reg-plate").value.trim();
       const password = document.getElementById("rider-reg-password").value;
       const phoneKey = normalizePhone(phoneRaw);
 
-      if (!name || phoneKey.length < 7 || !motor || !plate || password.length < 4) {
+      if (!name || phoneKey.length < 7 || password.length < 4) {
         showToast("Please fill all required rider fields.", "error");
         return;
       }
@@ -2030,23 +1950,19 @@
           showToast(DUPLICATE_RIDER_MSG, "error");
           return;
         }
-        await createRiderAccount(accounts, { name, phoneKey, motor, plate, password });
+        await createRiderAccount(accounts, { name, phoneKey, password });
       } finally {
         riderRegisterBusy = false;
       }
     };
 
-    async function createRiderAccount(accounts, { name, phoneKey, motor, plate, password }) {
+    async function createRiderAccount(accounts, { name, phoneKey, password }) {
       const newAcc = {
         id: "RDR-" + EHatud.now(),
         role: "rider",
         name,
         phone: phoneKey,
-        motor,
-        plate,
         avatar: regPhotos.avatar || "",
-        motorFront: regPhotos.motorFront || "",
-        motorBack: regPhotos.motorBack || "",
         driversLicense: regPhotos.driversLicense || "",
         orPhoto: regPhotos.orPhoto || "",
         crPhoto: regPhotos.crPhoto || "",
@@ -2249,18 +2165,14 @@
       const desc = document.getElementById("rider-approval-desc");
       const nameEl = document.getElementById("settings-rider-name");
       const phoneEl = document.getElementById("settings-rider-phone");
-      const vehicleEl = document.getElementById("settings-rider-vehicle");
 
       if (!currentRiderAccount) return;
 
       const rName = getRiderFieldValue(currentRiderAccount, ["name", "fullName", "riderName"], "Rider");
       const rPhone = getRiderFieldValue(currentRiderAccount, ["phone", "mobile", "contactNumber"], "---");
-      const rMotor = getRiderFieldValue(currentRiderAccount, ["motor", "motorModel", "motorcycle", "vehicle"], "Motorcycle");
-      const rPlate = getRiderFieldValue(currentRiderAccount, ["plate", "plateNumber", "plateNo"], "---");
 
       nameEl.textContent = rName;
       phoneEl.textContent = rPhone;
-      vehicleEl.textContent = `${rMotor} • ${rPlate}`;
       renderSettingsMediaSlots();
 
       const status = getRiderFieldValue(currentRiderAccount, ["approvalStatus", "status"], "pending");
@@ -3216,8 +3128,6 @@
         riderId: currentRiderAccount.id,
         riderName: currentRiderAccount.name,
         riderPhone: currentRiderAccount.phone,
-        riderMotor: currentRiderAccount.motor,
-        riderPlate: currentRiderAccount.plate,
         riderPhoto: riderAvatar,
         riderCoords: riderCoords || target.dropoffCoords || target.pickupCoords || null,
         meterStartedAtMs: null,
