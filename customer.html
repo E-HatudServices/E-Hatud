@@ -3029,7 +3029,13 @@
 
     window.addEventListener("resize", refreshMapContainers);
     document.addEventListener("visibilitychange", () => {
-      if (!document.hidden) setTimeout(refreshMapContainers, 150);
+      if (document.hidden) return;
+      setTimeout(refreshMapContainers, 150);
+      // Back from a locked screen: redraw the live map with the newest rider position right away.
+      setTimeout(() => {
+        const b = passengerActiveBookingId && allBookings.find((x) => String(x.id) === String(passengerActiveBookingId));
+        if (b && b.status === "accepted") updatePassengerTrackerMap(b);
+      }, 400);
     });
 
     function attachManualMapGuards(map, markInteractedFn) {
@@ -5008,7 +5014,10 @@
       if (b) {
         const riderRec = findRiderRecordById(b.riderId);
         if (riderRec && typeof riderRec === "object") {
-          if (riderRec.coords && typeof riderRec.coords.lat === "number" && typeof riderRec.coords.lng === "number") {
+          // The booking's own riderCoords (pushed every few seconds during a trip) is the live
+          // position; the online-riders presence is refreshed only every ~15 s, so it is used
+          // only when the booking has no position yet (it used to pull the pin back to an old spot).
+          if (!(b.riderCoords && typeof b.riderCoords.lat === "number") && riderRec.coords && typeof riderRec.coords.lat === "number" && typeof riderRec.coords.lng === "number") {
             b.riderCoords = riderRec.coords;
           }
         }

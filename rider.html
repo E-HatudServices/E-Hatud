@@ -2859,11 +2859,14 @@
       if (showNotice) showToast(`GPS ON: ${areaLabel}`, "success");
     }
 
+    let lastGpsCallbackMs = 0;   // last time the browser delivered any GPS reading (kept or filtered)
+    let lastGpsRestartMs = 0;
     function startContinuousRiderGPSWatch() {
       if (!("geolocation" in navigator) || gpsWatchId !== null) return;
+      lastGpsCallbackMs = Date.now();
       try {
         gpsWatchId = navigator.geolocation.watchPosition(
-          (pos) => applyRiderGpsSample(pos, false),
+          (pos) => { lastGpsCallbackMs = Date.now(); applyRiderGpsSample(pos, false); },
           (err) => {
             if (err && err.code === 1) {
               gpsPermissionState = "denied";
@@ -2873,6 +2876,60 @@
           { enableHighAccuracy: true, timeout: 12000, maximumAge: 3000 }
         );
       } catch (e) {}
+    }
+
+    // Phones stop a page's GPS while the screen is off, and many browsers never restart the
+    // watch when the page comes back, so the rider pin (and the customer's map) froze. On every
+    // return to the app, and whenever no reading arrived for 15 s, the watch is restarted and a
+    // fresh fix is pushed to the booking at once.
+    function riderGpsWanted() {
+      return Boolean(currentRiderAccount && "geolocation" in navigator && gpsPermissionState !== "denied" &&
+        (isRiderGpsActiveForSession() || riderOnline || getMyActiveBooking()));
+    }
+    function restartRiderGpsWatch(reason) {
+      if (!riderGpsWanted()) return;
+      lastGpsRestartMs = Date.now();
+      stopContinuousRiderGPSWatch();
+      startContinuousRiderGPSWatch();
+      lastMeterPushMs = 0; // next accepted fix goes to the booking immediately
+      try {
+        navigator.geolocation.getCurrentPosition(
+          (pos) => { lastGpsCallbackMs = Date.now(); applyRiderGpsSample(pos, false); },
+          () => {},
+          { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 }
+        );
+      } catch (e) {}
+    }
+    function onRiderAppResume() {
+      if (document.hidden) return;
+      restartRiderGpsWatch("resume");
+      syncRiderTripWakeLock();
+      if (currentRiderAccount) syncRiderPresence(true);
+    }
+    document.addEventListener("visibilitychange", onRiderAppResume);
+    window.addEventListener("pageshow", onRiderAppResume);
+    window.addEventListener("focus", onRiderAppResume);
+    window.addEventListener("online", onRiderAppResume);
+    setInterval(() => {
+      if (document.hidden || !riderGpsWanted()) return;
+      const now = Date.now();
+      if (now - lastGpsCallbackMs > 15000 && now - lastGpsRestartMs > 15000) restartRiderGpsWatch("watchdog");
+      syncRiderTripWakeLock();
+    }, 5000);
+
+    // Keep the screen awake while a trip is active, so the phone does not sleep (and stop GPS)
+    // mid-trip. Released when there is no active trip; re-taken when the app comes back.
+    let riderWakeLock = null;
+    async function syncRiderTripWakeLock() {
+      const want = Boolean(currentRiderAccount && getMyActiveBooking() && !document.hidden);
+      try {
+        if (want && !riderWakeLock && navigator.wakeLock && navigator.wakeLock.request) {
+          riderWakeLock = await navigator.wakeLock.request("screen");
+          riderWakeLock.addEventListener("release", () => { riderWakeLock = null; });
+        } else if (!want && riderWakeLock) {
+          const l = riderWakeLock; riderWakeLock = null; await l.release();
+        }
+      } catch (e) { riderWakeLock = null; }
     }
 
     window.triggerRiderGPS = async function (showNotice = false, forcePrompt = false) {
@@ -2914,6 +2971,7 @@
     let meterDistKm = 0;
     let meterLastBookingId = null;
     let lastMeterPushMs = 0;
+    let trailingPositionTimer = null;
     const meterGpsFilter = EHatud.gps.filter();
 
     function resetMeterDistance(bookingId = null, km = 0) {
@@ -2938,21 +2996,41 @@
       }
       const now = EHatud.now();
       if (finalizingBookingId === String(active.id)) return;
-      const patch = { riderCoords: newCoords };
-      if (running) patch.meterGpsKm = Number(meterDistKm.toFixed(3));
       if (now - lastMeterPushMs >= 4000) {
-        lastMeterPushMs = now;
-        if (active.meterStartedAtMs) {
-          const calc = computeExactMeter({ ...active, ...patch });
-          Object.assign(patch, { meterDistanceKm: calc.mDist, meterTimeCharge: calc.timeCharge, meterFare: calc.total, meterHeartbeatAtMs: now });
-        }
-        await patchBooking(active.id, patch, { rerender: false });
-        if (active.meterStartedAtMs) updateActiveMeterTextOnly(getMyActiveBooking() || active);
+        await pushPositionCheckpoint(active, newCoords);
       } else {
         // Only the pin moves between checkpoints; the meter shows the last confirmed distance,
         // the same figure the customer sees.
         Object.assign(active, { riderCoords: newCoords });
+        // Trailing checkpoint: if the rider stops right after this reading, the newest position
+        // (and meter distance) still reach the customer when the 4 s window ends; it used to wait
+        // for the next GPS reading, which a parked phone may not send.
+        if (!trailingPositionTimer) {
+          trailingPositionTimer = setTimeout(() => {
+            trailingPositionTimer = null;
+            const b = getMyActiveBooking();
+            if (!b || !riderCoords || finalizingBookingId === String(b.id)) return;
+            if (EHatud.now() - lastMeterPushMs < 4000) return; // a regular checkpoint already went out
+            pushPositionCheckpoint(b, { lat: riderCoords.lat, lng: riderCoords.lng });
+          }, Math.max(250, 4000 - (now - lastMeterPushMs)) + 600);
+        }
       }
+    }
+
+    // One checkpoint to the booking: live position, plus the GPS meter distance and fare while the
+    // meter runs (the same fields every 4 s, whether from a GPS reading or the trailing push).
+    async function pushPositionCheckpoint(active, coords) {
+      const now = EHatud.now();
+      lastMeterPushMs = now;
+      const running = Boolean(active.meterStartedAtMs) && !active.meterPaused && EHatud.meter.isGps(active);
+      const patch = { riderCoords: coords };
+      if (running && meterLastBookingId === String(active.id)) patch.meterGpsKm = Number(meterDistKm.toFixed(3));
+      if (active.meterStartedAtMs) {
+        const calc = computeExactMeter({ ...active, ...patch });
+        Object.assign(patch, { meterDistanceKm: calc.mDist, meterTimeCharge: calc.timeCharge, meterFare: calc.total, meterHeartbeatAtMs: now });
+      }
+      await patchBooking(active.id, patch, { rerender: false });
+      if (active.meterStartedAtMs) updateActiveMeterTextOnly(getMyActiveBooking() || active);
     }
 
     function updateActiveMeterTextOnly(booking) {

@@ -1327,7 +1327,7 @@
   if ("serviceWorker" in navigator) W.addEventListener("load", function () {
     navigator.serviceWorker.register("./sw.js", { scope: "./", updateViaCache: "none" }).then(function (reg) {
       // Re-check for a new deploy whenever the app comes back to the foreground (installed PWAs rarely reload).
-      document.addEventListener("visibilitychange", function () { if (!document.hidden) reg.update().catch(function () {}); });
+      document.addEventListener("visibilitychange", function () { if (!document.hidden && reg && reg.update) reg.update().catch(function () {}); });
     }).catch(function () {});
   });
 })();
