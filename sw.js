@@ -1,10 +1,10 @@
 /* E-Hatud unified service worker: Rider + Customer + Admin (one scope). Bump VERSION each deploy. */
-const VERSION = "v36";
+const VERSION = "v37";
 const PREFIX = "e-hatud-";
 const SHELL = `${PREFIX}shell-${VERSION}`;
 const LIBS = `${PREFIX}lib-v1`;
 const SHELL_ASSETS = [
-  "./index.html", "./rider.html", "./customer.html", "./admin.html", "./ehatud-core.js", "./ehatud-ui.css",
+  "./index.html", "./rider.html", "./customer.html", "./admin.html", "./ehatud-core.js", "./ehatud-barangays.js", "./ehatud-ui.css",
   "./rider-manifest.json", "./customer-manifest.json", "./admin-manifest.json",
   "./rider-maskable-192.png", "./rider-maskable-512.png",
   "./customer-maskable-192.png", "./customer-maskable-512.png",
