@@ -21,6 +21,7 @@
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <script src="./ehatud-core.js"></script>
+  <script src="./ehatud-barangays.js"></script>
 
   <script>
     tailwind.config = {
@@ -521,64 +522,8 @@
       measurementId: "G-1KQ7KLPF6F"
     };
 
-    const LOCATIONS = [
-      { id: "els_sinaloc", city: "El Salvador City", name: "Brgy. Sinaloc", lat: 8.5615, lng: 124.5085 },
-      { id: "alu_poblacion", city: "Alubijid", name: "Brgy. Poblacion", lat: 8.5675, lng: 124.4750 },
-      { id: "alu_baybay", city: "Alubijid", name: "Brgy. Baybay", lat: 8.5740, lng: 124.4760 },
-      { id: "alu_benigwayan", city: "Alubijid", name: "Brgy. Benigwayan", lat: 8.5230, lng: 124.4620 },
-      { id: "alu_calatcat", city: "Alubijid", name: "Brgy. Calatcat", lat: 8.5140, lng: 124.4510 },
-      { id: "alu_lagtang", city: "Alubijid", name: "Brgy. Lagtang", lat: 8.5450, lng: 124.4580 },
-      { id: "alu_lanao", city: "Alubijid", name: "Brgy. Lanao", lat: 8.5580, lng: 124.4640 },
-      { id: "alu_loguilo", city: "Alubijid", name: "Brgy. Loguilo", lat: 8.5620, lng: 124.4880 },
-      { id: "alu_lourdes", city: "Alubijid", name: "Brgy. Lourdes", lat: 8.5480, lng: 124.4750 },
-      { id: "alu_lumbo", city: "Alubijid", name: "Brgy. Lumbo", lat: 8.5320, lng: 124.4780 },
-      { id: "alu_molocboloc", city: "Alubijid", name: "Brgy. Molocboloc", lat: 8.5690, lng: 124.4630 },
-      { id: "alu_sampatulog", city: "Alubijid", name: "Brgy. Sampatulog", lat: 8.5180, lng: 124.4720 },
-      { id: "alu_sungay", city: "Alubijid", name: "Brgy. Sungay", lat: 8.5350, lng: 124.4860 },
-      { id: "alu_talaba", city: "Alubijid", name: "Brgy. Talaba", lat: 8.5520, lng: 124.4920 },
-      { id: "alu_taparak", city: "Alubijid", name: "Brgy. Taparak", lat: 8.5050, lng: 124.4650 },
-      { id: "alu_tugasnon", city: "Alubijid", name: "Brgy. Tugasnon", lat: 8.5260, lng: 124.4910 },
-      { id: "alu_tula", city: "Alubijid", name: "Brgy. Tula", lat: 8.4980, lng: 124.4580 },
-      { id: "lag_poblacion", city: "Laguindingan", name: "Brgy. Poblacion", lat: 8.5835, lng: 124.4675 },
-      { id: "lag_moog", city: "Laguindingan", name: "Brgy. Moog", lat: 8.6040, lng: 124.4610 },
-      { id: "lag_kibaghot", city: "Laguindingan", name: "Brgy. Kibaghot", lat: 8.5950, lng: 124.4540 },
-      { id: "lag_aromahon", city: "Laguindingan", name: "Brgy. Aromahon", lat: 8.5890, lng: 124.4510 },
-      { id: "lag_gasi", city: "Laguindingan", name: "Brgy. Gasi", lat: 8.5760, lng: 124.4560 },
-      { id: "lag_lapad", city: "Laguindingan", name: "Brgy. Lapad", lat: 8.5880, lng: 124.4740 },
-      { id: "lag_liberty", city: "Laguindingan", name: "Brgy. Liberty", lat: 8.5680, lng: 124.4520 },
-      { id: "lag_mauswagon", city: "Laguindingan", name: "Brgy. Mauswagon", lat: 8.5785, lng: 124.4720 },
-      { id: "lag_sambulawan", city: "Laguindingan", name: "Brgy. Sambulawan", lat: 8.5610, lng: 124.4450 },
-      { id: "lag_sinai", city: "Laguindingan", name: "Brgy. Sinai", lat: 8.5980, lng: 124.4780 },
-      { id: "lag_tubajon", city: "Laguindingan", name: "Brgy. Tubajon", lat: 8.6150, lng: 124.4680 },
-      { id: "els_poblacion", city: "El Salvador City", name: "Brgy. Poblacion", lat: 8.5565, lng: 124.5235 },
-      { id: "els_molugan", city: "El Salvador City", name: "Brgy. Molugan", lat: 8.5380, lng: 124.5520 },
-      { id: "els_amoros", city: "El Salvador City", name: "Brgy. Amoros", lat: 8.5465, lng: 124.5390 },
-      { id: "els_taytay", city: "El Salvador City", name: "Brgy. Taytay", lat: 8.5635, lng: 124.5210 },
-      { id: "els_cogon", city: "El Salvador City", name: "Brgy. Cogon", lat: 8.5495, lng: 124.5160 },
-      { id: "els_kibonbon", city: "El Salvador City", name: "Brgy. Kibonbon", lat: 8.5280, lng: 124.5150 },
-      { id: "els_hinigdaan", city: "El Salvador City", name: "Brgy. Hinigdaan", lat: 8.5150, lng: 124.5380 },
-      { id: "els_bolisong", city: "El Salvador City", name: "Brgy. Bolisong", lat: 8.5340, lng: 124.5260 },
-      { id: "els_kalabaylabay", city: "El Salvador City", name: "Brgy. Kalabaylabay", lat: 8.5190, lng: 124.5240 },
-      { id: "els_himaya", city: "El Salvador City", name: "Brgy. Himaya", lat: 8.5260, lng: 124.5480 },
-      { id: "els_sambulawan", city: "El Salvador City", name: "Brgy. Sambulawan", lat: 8.5040, lng: 124.5290 },
-      { id: "els_ulaliman", city: "El Salvador City", name: "Brgy. Ulaliman", lat: 8.5605, lng: 124.5330 },
-      { id: "els_quibonbon", city: "El Salvador City", name: "Brgy. Quibonbon", lat: 8.5390, lng: 124.5040 },
-      { id: "els_san_francisco", city: "El Salvador City", name: "Brgy. San Francisco de Asis", lat: 8.5080, lng: 124.5140 },
-      { id: "opol_poblacion", city: "Opol", name: "Brgy. Poblacion", lat: 8.5165, lng: 124.5735 },
-      { id: "opol_barra", city: "Opol", name: "Brgy. Barra", lat: 8.5075, lng: 124.5985 },
-      { id: "opol_igpit", city: "Opol", name: "Brgy. Igpit", lat: 8.5068, lng: 124.5860 },
-      { id: "opol_taboc", city: "Opol", name: "Brgy. Taboc", lat: 8.5125, lng: 124.5842 },
-      { id: "opol_bonbon", city: "Opol", name: "Brgy. Bonbon", lat: 8.5192, lng: 124.5665 },
-      { id: "opol_luyong_bonbon", city: "Opol", name: "Brgy. Luyong Bonbon", lat: 8.5025, lng: 124.5765 },
-      { id: "opol_malanang", city: "Opol", name: "Brgy. Malanang", lat: 8.4885, lng: 124.5645 },
-      { id: "opol_patag", city: "Opol", name: "Brgy. Patag", lat: 8.5245, lng: 124.5585 },
-      { id: "opol_awang", city: "Opol", name: "Brgy. Awang", lat: 8.4725, lng: 124.5520 },
-      { id: "opol_bagocboc", city: "Opol", name: "Brgy. Bagocboc", lat: 8.4250, lng: 124.5310 },
-      { id: "opol_cauyunan", city: "Opol", name: "Brgy. Cauyunan", lat: 8.4480, lng: 124.5420 },
-      { id: "opol_limonda", city: "Opol", name: "Brgy. Limonda", lat: 8.3950, lng: 124.5150 },
-      { id: "opol_nangcaon", city: "Opol", name: "Brgy. Nangcaon", lat: 8.4120, lng: 124.5250 },
-      { id: "opol_tingalan", city: "Opol", name: "Brgy. Tingalan", lat: 8.3820, lng: 124.5080 }
-    ];
+    // Barangays with official boundaries (ehatud-barangays.js); lat/lng is a point inside each one.
+    const LOCATIONS = window.EHatudBarangays.list.map((l) => ({ ...l }));
 
     const ADMIN_EMAIL = "admin@e-hatud.app"; // i-create kini nga user sa Firebase Authentication
     const DEFAULT_FARE_CONFIG = {
@@ -1835,6 +1780,8 @@
         return cleaned;
       }
       if (fallbackCoords && typeof fallbackCoords.lat === "number" && typeof fallbackCoords.lng === "number") {
+        const inside = window.EHatudBarangays && EHatudBarangays.locate(fallbackCoords.lat, fallbackCoords.lng);
+        if (inside) return `${inside.name}, ${inside.city}`;
         let nearest = LOCATIONS[0];
         let minDist = Infinity;
         LOCATIONS.forEach((loc) => {
@@ -1904,6 +1851,8 @@
       }
 
       if (typeof rider.lat === "number" && typeof rider.lng === "number") {
+        const inside = window.EHatudBarangays && EHatudBarangays.locate(rider.lat, rider.lng);
+        if (inside) return inside.city;
         let nearest = LOCATIONS[0];
         let minDist = Infinity;
         LOCATIONS.forEach((loc) => {
