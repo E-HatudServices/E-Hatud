@@ -100,6 +100,53 @@
     </div>
   </div>
 
+  <!-- Rider Wallet Top-up / Correction Modal -->
+  <div id="wallet-modal" onclick="closeWalletModal(event)"
+    class="hidden fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm p-4 flex items-center justify-center">
+    <form id="wallet-form" onsubmit="submitWalletModal(event)" onclick="event.stopPropagation()" class="bg-white rounded-2xl border border-slate-200 shadow-2xl max-w-sm w-full overflow-hidden">
+      <div class="flex items-center justify-between px-4 py-3 bg-slate-900 text-white">
+        <div class="flex items-center gap-2">
+          <i class="fa-solid fa-wallet text-emerald-400"></i>
+          <span id="wallet-modal-title" class="text-xs font-extrabold uppercase tracking-wider">Top Up Wallet</span>
+        </div>
+        <button type="button" onclick="closeWalletModal()"
+          class="w-8 h-8 rounded-lg bg-slate-800 hover:bg-red-600 text-slate-200 hover:text-white flex items-center justify-center transition">
+          <i class="fa-solid fa-xmark text-sm"></i>
+        </button>
+      </div>
+      <div class="p-4 space-y-3 text-xs">
+        <div class="rounded-xl bg-emerald-50 border border-emerald-200 p-3">
+          <p class="font-bold text-slate-900 text-sm" id="wallet-modal-name">---</p>
+          <p class="text-[11px] text-slate-600">Karon nga balanse: <strong id="wallet-modal-balance">₱0</strong></p>
+        </div>
+        <div class="grid grid-cols-2 gap-2" role="group" aria-label="Type">
+          <label class="flex items-center gap-1.5 rounded-lg border border-slate-200 px-2.5 py-2 cursor-pointer has-[:checked]:border-emerald-500 has-[:checked]:bg-emerald-50">
+            <input type="radio" name="wallet-type" value="topup" checked class="accent-emerald-600" /> <span class="font-bold">Top Up (+)</span>
+          </label>
+          <label class="flex items-center gap-1.5 rounded-lg border border-slate-200 px-2.5 py-2 cursor-pointer has-[:checked]:border-red-400 has-[:checked]:bg-red-50">
+            <input type="radio" name="wallet-type" value="correction" class="accent-red-600" /> <span class="font-bold">Bawas (−)</span>
+          </label>
+        </div>
+        <label class="block">
+          <span class="font-bold text-slate-700">Kantidad (₱)</span>
+          <input id="wallet-amount" type="number" inputmode="decimal" min="1" max="100000" step="0.01" required
+            class="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2.5 text-base font-extrabold focus:outline-none focus:ring-2 focus:ring-emerald-500" placeholder="500" />
+        </label>
+        <label class="block">
+          <span class="font-bold text-slate-700">Note (optional)</span>
+          <input id="wallet-note" type="text" maxlength="80"
+            class="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-emerald-500" placeholder="GCash ref, cash, etc." />
+        </label>
+        <div class="flex items-center justify-end gap-2 pt-1">
+          <button type="button" onclick="closeWalletModal()"
+            class="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs border border-slate-200 transition">Cancel</button>
+          <button type="submit" id="btn-wallet-save"
+            class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-xs shadow-sm transition">Save</button>
+        </div>
+      </div>
+    </form>
+  </div>
+
   <!-- Delete Account Confirmation Modal -->
   <div id="delete-confirm-modal" onclick="closeDeleteConfirmModal(event)"
     class="hidden fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm p-4 flex items-center justify-center">
@@ -940,6 +987,71 @@
       showToast(`${cleanRiderName(target.name)}: ${pct}% income sa sunod nga mga biyahe.`, "success");
     };
 
+    // ---- Rider wallets: admin top-up / correction; trips take E-Hatud's share (rider app). ----
+    let riderWallets = {};
+    let walletTx = {};
+    let walletModalRiderId = null;
+    function walletBalanceOf(riderId) { return Number((riderWallets[riderId] && riderWallets[riderId].balance) || 0); }
+    window.openWalletModal = function (riderId) {
+      const acc = loadAccountsForAction().find((a) => String(a.id) === String(riderId));
+      if (!acc) { showToast("Rider account not found.", "error"); return; }
+      walletModalRiderId = String(riderId);
+      document.getElementById("wallet-modal-name").textContent = cleanRiderName(acc.name || "Rider");
+      document.getElementById("wallet-modal-balance").textContent = EHatud.income.peso(walletBalanceOf(walletModalRiderId));
+      document.getElementById("wallet-form").reset();
+      document.getElementById("wallet-modal").classList.remove("hidden");
+      setTimeout(() => document.getElementById("wallet-amount").focus(), 50);
+    };
+    window.closeWalletModal = function (e) {
+      if (e && e.target && e.target.id !== "wallet-modal") return;
+      document.getElementById("wallet-modal").classList.add("hidden");
+      walletModalRiderId = null;
+    };
+    let walletBusy = false;
+    window.submitWalletModal = async function (e) {
+      e.preventDefault();
+      if (walletBusy || !walletModalRiderId) return;
+      const rid = walletModalRiderId;
+      const type = (document.querySelector('input[name="wallet-type"]:checked') || {}).value === "correction" ? "correction" : "topup";
+      const amount = Math.round(Number(document.getElementById("wallet-amount").value) * 100) / 100;
+      const note = document.getElementById("wallet-note").value.trim().slice(0, 80);
+      if (!(amount > 0 && amount <= 100000)) { showToast("Butang og kantidad nga 1 hangtod 100,000.", "warning"); return; }
+      if (!(isFirebaseLive && rtdb)) { showToast("Walay koneksyon sa cloud.", "error"); return; }
+      walletBusy = true;
+      const btn = document.getElementById("btn-wallet-save"); if (btn) btn.disabled = true;
+      try {
+        const at = Date.now();
+        const res = await runTransaction(ref(rtdb, `e_hatud/rider_wallets/${rid}`), (cur) => {
+          const w = cur || { balance: 0 };
+          const balance = Math.round((Number(w.balance || 0) + (type === "topup" ? amount : -amount)) * 100) / 100;
+          return { ...w, balance, updatedAtMs: at };
+        });
+        const after = Number(res.snapshot.val() && res.snapshot.val().balance) || 0;
+        const tx = { type, amount, balanceAfter: after, atMs: at };
+        if (note) tx.note = note;
+        await push(ref(rtdb, `e_hatud/wallet_tx/${rid}`), tx);
+        document.getElementById("wallet-modal").classList.add("hidden");
+        walletModalRiderId = null;
+        showToast(`${type === "topup" ? "Top-up" : "Bawas"} ${EHatud.income.peso(amount)} • Bag-ong balanse ${EHatud.income.peso(after)}`, "success");
+      } catch (err) {
+        showToast("Wallet save failed: " + (err.code || err.message || err), "error");
+      } finally {
+        walletBusy = false; if (btn) btn.disabled = false;
+      }
+    };
+    function walletHistoryHTML(riderId) {
+      const list = Object.values(walletTx[riderId] || {}).filter((t) => t && t.atMs).sort((a, b) => b.atMs - a.atMs).slice(0, 20);
+      if (!list.length) return `<p class="text-[11px] text-slate-400 py-1">Wala pa'y top-up o kaltas.</p>`;
+      return list.map((t) => {
+        const plus = t.type === "topup";
+        const label = t.type === "topup" ? "Top-up" : t.type === "correction" ? "Bawas (Admin)" : `Kaltas #${escapeHTML(String(t.bookingId || "").slice(-6).toUpperCase())}`;
+        return `<div class="flex items-center justify-between gap-2 py-1 border-b border-slate-100 last:border-0">
+            <span class="min-w-0 truncate"><strong class="text-slate-800">${label}</strong> <span class="text-slate-400">${escapeHTML(new Date(t.atMs).toLocaleString("en-PH", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }))}${t.note ? " • " + escapeHTML(String(t.note)) : ""}</span></span>
+            <span class="shrink-0 font-extrabold ${plus ? "text-emerald-700" : "text-red-600"}">${plus ? "+" : "−"}${EHatud.income.peso(t.amount)}</span>
+          </div>`;
+      }).join("");
+    }
+
     window.setPassengerStatus = async function (passengerId, nextSuspended) {
       const accounts = loadAccountsForAction();
       const target = accounts.find((a) => String(a.id) === String(passengerId) && String(a.role || "passenger").toLowerCase() !== "rider");
@@ -1413,6 +1525,9 @@
             <p class="text-[11px] text-slate-600 flex flex-wrap gap-x-2 gap-y-0.5">
               <span><strong>Rider ${inc.pct}%:</strong> ${EHatud.income.peso(inc.rider)}</span>
               <span class="text-emerald-800"><strong>E-Hatud ${100 - inc.pct}%:</strong> ${EHatud.income.peso(inc.company)}</span>
+              ${Number(b.walletDue) > 0 ? (riderWallets[b.riderId] && riderWallets[b.riderId].applied && riderWallets[b.riderId].applied[String(b.id)] != null
+                ? `<span class="text-slate-500"><i class="fa-solid fa-wallet mr-0.5"></i>Kinaltas sa wallet</span>`
+                : `<span class="text-amber-700 font-bold"><i class="fa-solid fa-clock mr-0.5"></i>Wala pa makaltas sa wallet</span>`) : ""}
             </p>`; })() : ""}
             <p class="text-[11px] text-slate-500 truncate">
               <strong>Rider:</strong> ${b.riderName ? `${escapeHTML(cleanRiderName(b.riderName))} (${escapeHTML(b.riderPlate || "")})` : "None yet"}
@@ -1553,6 +1668,21 @@
                         class="px-2.5 py-1 text-[11px] font-extrabold transition cursor-pointer ${on ? "bg-emerald-600 text-white" : "bg-white text-emerald-800 hover:bg-emerald-50"}">${p}%</button>`;
                     }).join("")}
                   </div>
+                </div>
+                <div class="rounded-lg border ${walletBalanceOf(String(acc.id)) <= 0 && EHatud.income.pct(acc) < 100 ? "border-red-200 bg-red-50/60" : "border-emerald-200 bg-white/70"} px-2.5 py-2 space-y-1.5">
+                  <div class="flex items-center justify-between gap-2">
+                    <span class="text-[11px] font-bold text-slate-700"><i class="fa-solid fa-wallet text-emerald-600 mr-1"></i>Wallet:
+                      <strong data-wallet-balance="${escapeHTML(String(acc.id))}" class="text-sm ${walletBalanceOf(String(acc.id)) <= 0 ? "text-red-600" : "text-slate-900"}">${EHatud.income.peso(walletBalanceOf(String(acc.id)))}</strong></span>
+                    <button type="button" data-a="${escapeHTML(String(acc.id))}" onclick="openWalletModal(this.dataset.a)"
+                      class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-[11px] transition cursor-pointer">
+                      <i class="fa-solid fa-plus mr-1"></i>Top Up
+                    </button>
+                  </div>
+                  ${walletBalanceOf(String(acc.id)) <= 0 && EHatud.income.pct(acc) < 100 ? `<p class="text-[10px] font-bold text-red-700">Dili makadawat og booking hangtod ma-top up.</p>` : ""}
+                  <details>
+                    <summary class="text-[11px] font-bold text-emerald-700 cursor-pointer">Wallet history</summary>
+                    <div class="mt-1 max-h-40 overflow-y-auto text-[11px]">${walletHistoryHTML(String(acc.id))}</div>
+                  </details>
                 </div>
               ` : ""}
 
@@ -1744,6 +1874,8 @@
         if (isAdminLoggedIn) onValue(ref(rtdb, "e_hatud/customer_accounts"), (s) => { custAcc = s.val() || {}; mergeCloud(); }, accErr);
         if (isAdminLoggedIn) onValue(ref(rtdb, "e_hatud/rider_accounts"), (s) => { ridAcc = s.val() || {}; mergeCloud(); }, accErr);
         if (isAdminLoggedIn) onValue(ref(rtdb, "e_hatud/riders"), (s) => { presence = s.val() || {}; rebuildAccounts(); }, () => {});
+        if (isAdminLoggedIn) onValue(ref(rtdb, "e_hatud/rider_wallets"), (s) => { riderWallets = s.val() || {}; renderAdminView(); }, () => {});
+        if (isAdminLoggedIn) onValue(ref(rtdb, "e_hatud/wallet_tx"), (s) => { walletTx = s.val() || {}; renderAdminView(); }, () => {});
         if (isAdminLoggedIn) onValue(ref(rtdb, "e_hatud/deleted_accounts"), (s) => {
           deletedAccountIds = new Map(Object.entries(s.val() || {}).map(([k, v]) => [String(k), v || {}]));
           rebuildAccounts();
