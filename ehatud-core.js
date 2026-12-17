@@ -1076,7 +1076,7 @@
       });
     }
     /* "Forgot Password / PIN?" without SMS: step 1 verifies the registered mobile number + full name
-       (+ plate number for riders) against the account record; step 2 saves a new hashed password.
+       against the account record; step 2 saves a new hashed password.
        o: { role: "passenger"|"rider", minLen, lookup(phoneDigits) -> {ok, rec}, save(rec, newPassword) -> Promise,
             onDone(phoneTyped) }   lookup's ok=false means the server could not be reached. */
     function normName(s) { return String(s || "").trim().replace(/\s+/g, " ").toLowerCase(); }
@@ -1118,12 +1118,11 @@
         body.textContent = "";
         var f = document.createElement("form"); f.noValidate = true;
         var hint = document.createElement("p"); hint.className = "eh-reset-hint";
-        hint.textContent = isRider ? "Enter the mobile number, full name and plate number you registered with." : "Enter the mobile number and full name you registered with.";
+        hint.textContent = "Enter the mobile number and full name you registered with.";
         var phone = input("eh-reset-phone", "Registered Mobile Number *", "tel", "09XX XXX XXXX", "tel");
         var name = input("eh-reset-name", "Registered Full Name *", "text", "e.g. " + (isRider ? "Kuya Jun Dela Cruz" : "Maria Santos"), "name");
-        var plate = isRider ? input("eh-reset-plate", "Registered Plate Number *", "text", "e.g. 123 ABC", "off") : null;
         var err = errorLine(), go = button("eh-reset-verify", "Verify Account");
-        [hint, phone.wrap, name.wrap].concat(plate ? [plate.wrap] : []).concat([err, go]).forEach(function (n) { f.appendChild(n); });
+        [hint, phone.wrap, name.wrap, err, go].forEach(function (n) { f.appendChild(n); });
         body.appendChild(f);
         setTimeout(function () { try { phone.el.focus(); } catch (e) {} }, 50);
         f.onsubmit = async function (ev) {
@@ -1131,15 +1130,15 @@
           err.textContent = "";
           if (Date.now() < resetLockUntil) { err.textContent = "Too many tries. Please wait " + Math.ceil((resetLockUntil - Date.now()) / 1000) + "s and try again."; return; }
           var digits = String(phone.el.value).replace(/\D/g, "");
-          if (digits.length < 7 || !normName(name.el.value) || (plate && !normPlate(plate.el.value))) { err.textContent = "Please fill in all fields."; return; }
+          if (digits.length < 7 || !normName(name.el.value)) { err.textContent = "Please fill in all fields."; return; }
           go.disabled = true; go.textContent = "Checking…";
           try {
             var res = await o.lookup(digits);
             if (!res || !res.ok) { err.textContent = "Can't reach the server. Check your internet connection and try again."; return; }
             var rec = res.rec;
             if (!rec) { fail(); err.textContent = "No " + (isRider ? "rider" : "passenger") + " account found for this mobile number. Check the number, or create an account."; return; }
-            var match = normName(rec.name) === normName(name.el.value) && (!isRider || normPlate(rec.plate) === normPlate(plate.el.value));
-            if (!match) { fail(); err.textContent = "The details don't match our records. Use the exact name" + (isRider ? " and plate number" : "") + " you registered with."; return; }
+            var match = normName(rec.name) === normName(name.el.value);
+            if (!match) { fail(); err.textContent = "The details don't match our records. Use the exact name you registered with."; return; }
             resetFails = 0;
             step2(rec, phone.el.value);
           } catch (e2) {

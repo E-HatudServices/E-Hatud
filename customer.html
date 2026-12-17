@@ -892,7 +892,6 @@
                 class="eh-contact-photo w-11 h-11 rounded-full object-cover border-2 border-emerald-600 bg-emerald-100 shrink-0" />
               <div class="min-w-0">
                 <span id="meter-rider-name" class="text-sm font-extrabold text-slate-900 group-hover:text-emerald-800 truncate block">Rider</span>
-                <span id="meter-rider-vehicle" class="text-xs font-semibold text-slate-500 truncate block"></span>
               </div>
             </button>
             <div class="eh-contact-actions grid grid-cols-2 gap-2">
@@ -2626,7 +2625,6 @@
         riderId: riderId || null,
         riderName: riderName || null,
         riderPhone: String(item.riderPhone || "").trim() || null,
-        riderPlate: String(item.riderPlate || "").trim() || null,
         routeSummary: `${pLabel} → ${dLabel}`,
         storeName: isSugo ? (String(item.sugoStore || "").trim() || null) : null,
         tripStatus: String(item.status || "pending"),
@@ -2702,7 +2700,7 @@
       const textareaEl = document.getElementById("fb-message");
       if (type === "Report") {
         labelEl.textContent = "Describe the Issue / Report *";
-        textareaEl.placeholder = "Tell us what happened (e.g. rider plate number, fare issue, or app error)...";
+        textareaEl.placeholder = "Tell us what happened (e.g. rider name, fare issue, or app error)...";
       } else if (type === "Comment") {
         labelEl.textContent = "Your Comment *";
         textareaEl.placeholder = "Share your ride experience or comment with us...";
@@ -4429,8 +4427,6 @@
         status: "pending",
         riderId: null,
         riderName: null,
-        riderMotor: null,
-        riderPlate: null,
         riderPhone: null,
         riderPhoto: "",
         riderCoords: null,
@@ -4803,14 +4799,12 @@
       const meterRiderHeader = document.getElementById("meter-rider-header");
       const meterCallLink = document.getElementById("meter-call-rider-link");
       const meterRiderName = document.getElementById("meter-rider-name");
-      const meterRiderVehicle = document.getElementById("meter-rider-vehicle");
       const meterRiderPhoto = document.getElementById("meter-rider-photo");
 
       if (booking.status === "accepted" || booking.riderName || booking.riderId) {
         const riderRec = findRiderRecordById(booking.riderId);
         const rName = booking.riderName || riderRec?.name || "Rider";
         const rPhone = booking.riderPhone || riderRec?.phone || "";
-        const rMotor = booking.riderMotor || riderRec?.motor || "";
         const rPhoto = resolveRiderPhotoUrl(booking, booking.riderId);
         currentRiderPreviewData = { name: rName, phone: rPhone, photo: rPhoto };
 
@@ -4822,11 +4816,6 @@
           meterCallLink.classList.toggle("opacity-50", !callable);
         }
         if (meterRiderName) meterRiderName.textContent = rName;
-        if (meterRiderVehicle) {
-          // Motorcycle model only; the plate number is not shown on the card.
-          meterRiderVehicle.textContent = rMotor;
-          meterRiderVehicle.classList.toggle("hidden", !rMotor);
-        }
         if (meterRiderPhoto) {
           meterRiderPhoto.src = rPhoto || FALLBACK_RIDER_AVATAR;
           meterRiderPhoto.onerror = () => { meterRiderPhoto.src = FALLBACK_RIDER_AVATAR; };
