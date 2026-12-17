@@ -117,18 +117,18 @@
       <div class="p-4 space-y-3 text-xs">
         <div class="rounded-xl bg-emerald-50 border border-emerald-200 p-3">
           <p class="font-bold text-slate-900 text-sm" id="wallet-modal-name">---</p>
-          <p class="text-[11px] text-slate-600">Karon nga balanse: <strong id="wallet-modal-balance">₱0</strong></p>
+          <p class="text-[11px] text-slate-600">Current balance: <strong id="wallet-modal-balance">₱0</strong></p>
         </div>
         <div class="grid grid-cols-2 gap-2" role="group" aria-label="Type">
           <label class="flex items-center gap-1.5 rounded-lg border border-slate-200 px-2.5 py-2 cursor-pointer has-[:checked]:border-emerald-500 has-[:checked]:bg-emerald-50">
             <input type="radio" name="wallet-type" value="topup" checked class="accent-emerald-600" /> <span class="font-bold">Top Up (+)</span>
           </label>
           <label class="flex items-center gap-1.5 rounded-lg border border-slate-200 px-2.5 py-2 cursor-pointer has-[:checked]:border-red-400 has-[:checked]:bg-red-50">
-            <input type="radio" name="wallet-type" value="correction" class="accent-red-600" /> <span class="font-bold">Bawas (−)</span>
+            <input type="radio" name="wallet-type" value="correction" class="accent-red-600" /> <span class="font-bold">Deduct (−)</span>
           </label>
         </div>
         <label class="block">
-          <span class="font-bold text-slate-700">Kantidad (₱)</span>
+          <span class="font-bold text-slate-700">Amount (₱)</span>
           <input id="wallet-amount" type="number" inputmode="decimal" min="1" max="100000" step="0.01" required
             class="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2.5 text-base font-extrabold focus:outline-none focus:ring-2 focus:ring-emerald-500" placeholder="500" />
         </label>
@@ -163,7 +163,7 @@
       </div>
       <div class="p-4 space-y-3 text-xs">
         <p class="text-slate-700 leading-relaxed">
-          Sigurado ka nga gusto nimo i-delete permanently kining account? Dili na ni ma-undo.
+          Are you sure you want to permanently delete this account? This cannot be undone.
         </p>
         <div class="rounded-xl bg-red-50 border border-red-200 p-3 space-y-1">
           <p class="font-extrabold text-red-900" id="delete-confirm-role-badge">ACCOUNT</p>
@@ -573,7 +573,7 @@
     // Barangays with official boundaries (ehatud-barangays.js); lat/lng is a point inside each one.
     const LOCATIONS = window.EHatudBarangays.list.map((l) => ({ ...l }));
 
-    const ADMIN_EMAIL = "admin@e-hatud.app"; // i-create kini nga user sa Firebase Authentication
+    const ADMIN_EMAIL = "admin@e-hatud.app"; // create this user in Firebase Authentication
     const DEFAULT_FARE_CONFIG = {
       baseFare: 20,
       ratePerKm: 10,
@@ -984,7 +984,7 @@
       if (realtimeChannel) realtimeChannel.postMessage({ type: "ACCOUNTS_UPDATED", riderId, at: Date.now() });
       allAccounts = accounts;
       renderAdminView();
-      showToast(`${cleanRiderName(target.name)}: ${pct}% income sa sunod nga mga biyahe.`, "success");
+      showToast(`${cleanRiderName(target.name)}: ${pct}% income on upcoming trips.`, "success");
     };
 
     // ---- Rider wallets: admin top-up / correction; trips take E-Hatud's share (rider app). ----
@@ -1015,8 +1015,8 @@
       const type = (document.querySelector('input[name="wallet-type"]:checked') || {}).value === "correction" ? "correction" : "topup";
       const amount = Math.round(Number(document.getElementById("wallet-amount").value) * 100) / 100;
       const note = document.getElementById("wallet-note").value.trim().slice(0, 80);
-      if (!(amount > 0 && amount <= 100000)) { showToast("Butang og kantidad nga 1 hangtod 100,000.", "warning"); return; }
-      if (!(isFirebaseLive && rtdb)) { showToast("Walay koneksyon sa cloud.", "error"); return; }
+      if (!(amount > 0 && amount <= 100000)) { showToast("Enter an amount from 1 to 100,000.", "warning"); return; }
+      if (!(isFirebaseLive && rtdb)) { showToast("No cloud connection.", "error"); return; }
       walletBusy = true;
       const btn = document.getElementById("btn-wallet-save"); if (btn) btn.disabled = true;
       try {
@@ -1032,7 +1032,7 @@
         await push(ref(rtdb, `e_hatud/wallet_tx/${rid}`), tx);
         document.getElementById("wallet-modal").classList.add("hidden");
         walletModalRiderId = null;
-        showToast(`${type === "topup" ? "Top-up" : "Bawas"} ${EHatud.income.peso(amount)} • Bag-ong balanse ${EHatud.income.peso(after)}`, "success");
+        showToast(`${type === "topup" ? "Top-up" : "Deduction"} ${EHatud.income.peso(amount)} • New balance ${EHatud.income.peso(after)}`, "success");
       } catch (err) {
         showToast("Wallet save failed: " + (err.code || err.message || err), "error");
       } finally {
@@ -1041,10 +1041,10 @@
     };
     function walletHistoryHTML(riderId) {
       const list = Object.values(walletTx[riderId] || {}).filter((t) => t && t.atMs).sort((a, b) => b.atMs - a.atMs).slice(0, 20);
-      if (!list.length) return `<p class="text-[11px] text-slate-400 py-1">Wala pa'y top-up o kaltas.</p>`;
+      if (!list.length) return `<p class="text-[11px] text-slate-400 py-1">No top-ups or deductions yet.</p>`;
       return list.map((t) => {
         const plus = t.type === "topup";
-        const label = t.type === "topup" ? "Top-up" : t.type === "correction" ? "Bawas (Admin)" : `Kaltas #${escapeHTML(String(t.bookingId || "").slice(-6).toUpperCase())}`;
+        const label = t.type === "topup" ? "Top-up" : t.type === "correction" ? "Deduction (Admin)" : `Trip #${escapeHTML(String(t.bookingId || "").slice(-6).toUpperCase())}`;
         return `<div class="flex items-center justify-between gap-2 py-1 border-b border-slate-100 last:border-0">
             <span class="min-w-0 truncate"><strong class="text-slate-800">${label}</strong> <span class="text-slate-400">${escapeHTML(new Date(t.atMs).toLocaleString("en-PH", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }))}${t.note ? " • " + escapeHTML(String(t.note)) : ""}</span></span>
             <span class="shrink-0 font-extrabold ${plus ? "text-emerald-700" : "text-red-600"}">${plus ? "+" : "−"}${EHatud.income.peso(t.amount)}</span>
@@ -1401,8 +1401,8 @@
 
     window.adminCancelBooking = async function (bookingId) {
       const target = allBookings.find((b) => String(b.id) === String(bookingId));
-      const label = target?.passengerName ? ` booking ni ${target.passengerName}` : " kining booking";
-      if (!window.confirm(`Sigurado ka nga gusto nimo i-cancel${label}?`)) {
+      const label = target?.passengerName ? ` ${target.passengerName}'s booking` : " this booking";
+      if (!window.confirm(`Are you sure you want to cancel${label}?`)) {
         return;
       }
 
@@ -1526,8 +1526,8 @@
               <span><strong>Rider ${inc.pct}%:</strong> ${EHatud.income.peso(inc.rider)}</span>
               <span class="text-emerald-800"><strong>E-Hatud ${100 - inc.pct}%:</strong> ${EHatud.income.peso(inc.company)}</span>
               ${Number(b.walletDue) > 0 ? (riderWallets[b.riderId] && riderWallets[b.riderId].applied && riderWallets[b.riderId].applied[String(b.id)] != null
-                ? `<span class="text-slate-500"><i class="fa-solid fa-wallet mr-0.5"></i>Kinaltas sa wallet</span>`
-                : `<span class="text-amber-700 font-bold"><i class="fa-solid fa-clock mr-0.5"></i>Wala pa makaltas sa wallet</span>`) : ""}
+                ? `<span class="text-slate-500"><i class="fa-solid fa-wallet mr-0.5"></i>Deducted from wallet</span>`
+                : `<span class="text-amber-700 font-bold"><i class="fa-solid fa-clock mr-0.5"></i>Not yet deducted from wallet</span>`) : ""}
             </p>`; })() : ""}
             <p class="text-[11px] text-slate-500 truncate">
               <strong>Rider:</strong> ${b.riderName ? `${escapeHTML(cleanRiderName(b.riderName))} (${escapeHTML(b.riderPlate || "")})` : "None yet"}
@@ -1678,7 +1678,7 @@
                       <i class="fa-solid fa-plus mr-1"></i>Top Up
                     </button>
                   </div>
-                  ${walletBalanceOf(String(acc.id)) <= 0 && EHatud.income.pct(acc) < 100 ? `<p class="text-[10px] font-bold text-red-700">Dili makadawat og booking hangtod ma-top up.</p>` : ""}
+                  ${walletBalanceOf(String(acc.id)) <= 0 && EHatud.income.pct(acc) < 100 ? `<p class="text-[10px] font-bold text-red-700">Cannot accept bookings until topped up.</p>` : ""}
                   <details>
                     <summary class="text-[11px] font-bold text-emerald-700 cursor-pointer">Wallet history</summary>
                     <div class="mt-1 max-h-40 overflow-y-auto text-[11px]">${walletHistoryHTML(String(acc.id))}</div>
@@ -2379,7 +2379,7 @@
           const mins = Number(window.prompt("Maintenance duration (minutes)?", "60"));
           if (!mins || mins < 1) return;
           if (!window.confirm("Turn ON maintenance? Customers and riders will be locked out.")) return;
-          payload = { enabled: true, passengerDisabled: true, riderDisabled: true, noticeActive: false, title: "System Maintenance", message: "Adunay system maintenance. Palihug balik unya.", startAtMs: now, endsAtMs: now + mins * 60000, updatedAtMs: now };
+          payload = { enabled: true, passengerDisabled: true, riderDisabled: true, noticeActive: false, title: "System Maintenance", message: "System maintenance is in progress. Please come back later.", startAtMs: now, endsAtMs: now + mins * 60000, updatedAtMs: now };
         }
         try { await set(ref(rtdb, "e_hatud/maintenance"), payload); showToast("Maintenance " + (payload.enabled ? "ON" : "OFF"), "success"); }
         catch (e) { showToast("Failed: " + (e.message || e), "error"); }
