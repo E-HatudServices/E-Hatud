@@ -754,6 +754,20 @@
             </button>
           </div>
 
+          <details id="rider-wallet-box" class="rounded-xl border border-emerald-200 bg-emerald-50/50 px-3 py-2 group">
+            <summary class="flex items-center justify-between gap-2 cursor-pointer list-none">
+              <div class="flex items-center gap-2 min-w-0">
+                <i class="fa-solid fa-wallet text-emerald-600 text-sm shrink-0"></i>
+                <span class="text-[10px] font-extrabold uppercase tracking-wider text-slate-500">Wallet</span>
+                <span id="rider-wallet-balance" class="text-lg font-extrabold text-slate-900">₱0</span>
+              </div>
+              <span class="text-[11px] font-bold text-emerald-700 shrink-0">History <i class="fa-solid fa-chevron-down text-[9px] transition group-open:rotate-180"></i></span>
+            </summary>
+            <p class="text-[10px] text-slate-500 mt-1">Ang bahin sa E-Hatud sa matag biyahe awtomatikong kaltason dinhi.</p>
+            <div id="rider-wallet-history" class="mt-1.5 max-h-48 overflow-y-auto"></div>
+          </details>
+          <p id="rider-wallet-warning" class="hidden -mt-1.5 rounded-lg bg-red-50 border border-red-200 px-2.5 py-1.5 text-[11px] font-bold text-red-700"><i class="fa-solid fa-triangle-exclamation mr-1"></i>Kulang ang wallet: dili ka makadawat og booking hangtod mag-top up ang Admin.</p>
+
           <div id="rider-gps-location-box" class="rounded-xl border border-amber-300 bg-amber-50/90 px-3 py-2.5 flex items-center justify-between gap-2.5">
             <div class="flex items-start gap-2 min-w-0">
               <i id="rider-gps-status-icon" class="fa-solid fa-location-dot text-amber-600 text-sm mt-0.5 shrink-0"></i>
@@ -3043,7 +3057,76 @@
       return n ? String(n.city || "") : "";
     }
 
+    // ---- Rider wallet (e_hatud/rider_wallets/<id>, history in e_hatud/wallet_tx/<id>) ----
+    // The admin tops it up; each completed trip below 100 % takes E-Hatud's share from it, once per trip.
+    let riderWallet = null;      // { balance, applied: { bookingId: amount } } from RTDB
+    let riderWalletTx = [];
+    const walletApplying = new Set();
+    function riderWalletBalance() { return Number((riderWallet && riderWallet.balance) || 0); }
+    function isRiderWalletBlocked() {
+      return Boolean(currentRiderAccount && EHatud.income.pct(currentRiderAccount) < 100 && riderWalletBalance() <= 0);
+    }
+    async function applyWalletDeduction(bookingId, amount) {
+      if (!(isFirebaseLive && rtdb && currentRiderAccount) || !(amount > 0) || walletApplying.has(bookingId)) return false;
+      if (riderWallet && riderWallet.applied && riderWallet.applied[bookingId] != null) return false;
+      const rid = currentRiderAccount.id;
+      walletApplying.add(bookingId);
+      try {
+        // The history entry is create-only in the rules, so it also proves an earlier deduction.
+        if ((await get(ref(rtdb, `e_hatud/wallet_tx/${rid}/D-${bookingId}`))).exists()) return false;
+        const at = EHatud.now();
+        const res = await runTransaction(ref(rtdb, `e_hatud/rider_wallets/${rid}`), (cur) => {
+          const w = cur || { balance: 0 };
+          if (w.applied && w.applied[bookingId] != null) return; // already taken: abort
+          const balance = Math.round((Number(w.balance || 0) - amount) * 100) / 100;
+          return { ...w, balance, applied: { ...(w.applied || {}), [bookingId]: amount }, updatedAtMs: at };
+        });
+        if (!res.committed) return false;
+        const after = Number(res.snapshot.val() && res.snapshot.val().balance) || 0;
+        await set(ref(rtdb, `e_hatud/wallet_tx/${rid}/D-${bookingId}`), { type: "deduct", amount, bookingId, balanceAfter: after, atMs: at }).catch(() => {});
+        return true;
+      } finally {
+        walletApplying.delete(bookingId);
+      }
+    }
+    // Catch up on trips completed while offline (walletDue recorded on the booking, not yet taken).
+    function reconcileWalletDeductions() {
+      if (!(isFirebaseLive && rtdb && currentRiderAccount && riderWallet !== null) || isRiderOffline()) return;
+      allBookings.forEach((b) => {
+        if (b && b.status === "completed" && b.riderId === currentRiderAccount.id && Number(b.walletDue) > 0 &&
+            !(riderWallet.applied && riderWallet.applied[String(b.id)] != null)) {
+          applyWalletDeduction(String(b.id), Number(b.walletDue)).catch(() => {});
+        }
+      });
+    }
+    setInterval(reconcileWalletDeductions, 15000);
+    function renderRiderWallet() {
+      const balEl = document.getElementById("rider-wallet-balance");
+      if (!balEl) return;
+      const bal = riderWalletBalance();
+      balEl.textContent = EHatud.income.peso(bal);
+      balEl.className = `text-lg font-extrabold ${bal <= 0 ? "text-red-600" : "text-slate-900"}`;
+      const warn = document.getElementById("rider-wallet-warning");
+      if (warn) warn.classList.toggle("hidden", !isRiderWalletBlocked());
+      const list = document.getElementById("rider-wallet-history");
+      if (list) {
+        list.innerHTML = riderWalletTx.length ? riderWalletTx.map((t) => {
+          const plus = t.type === "topup";
+          const label = t.type === "topup" ? "Top-up" : t.type === "correction" ? "Bawas (Admin)" : `Kaltas #${escapeHtml(String(t.bookingId || "").slice(-6).toUpperCase())}`;
+          return `<div class="flex items-center justify-between gap-2 py-1.5 border-b border-slate-100 last:border-0">
+              <div class="min-w-0"><span class="text-xs font-bold text-slate-800">${label}</span>
+                <span class="block text-[10px] text-slate-400">${formatTripDate(t.atMs)}${t.note ? " • " + escapeHtml(String(t.note)) : ""}</span></div>
+              <div class="text-right shrink-0"><span class="text-xs font-extrabold ${plus ? "text-emerald-700" : "text-red-600"}">${plus ? "+" : "−"}${EHatud.income.peso(t.amount)}</span>
+                ${typeof t.balanceAfter === "number" ? `<span class="block text-[10px] text-slate-400">${EHatud.income.peso(t.balanceAfter)}</span>` : ""}</div>
+            </div>`;
+        }).join("") : `<p class="text-[11px] text-slate-400 py-1">Wala pa'y top-up o kaltas.</p>`;
+      }
+    }
+
     function isRiderEligibleForBooking(booking) {
+      if (isRiderWalletBlocked()) {
+        return { eligible: false, reason: `WALLET ${EHatud.income.peso(riderWalletBalance())} — Pag-top up sa Admin`, pickupCity: "", riderCity: "", wallet: true };
+      }
       if (!isRiderGpsReady()) {
         return { eligible: false, reason: "GPS REQUIRED — Turn on GPS first", pickupCity: "", riderCity: "" };
       }
@@ -3097,6 +3180,10 @@
       updateDutyBadgeUI();
       if (getMyActiveBooking()) {
         showToast("Finish or cancel your active trip first.", "warning");
+        return;
+      }
+      if (isRiderWalletBlocked()) {
+        showToast(`Wallet ${EHatud.income.peso(riderWalletBalance())}: pag-top up sa Admin una makadawat og booking.`, "warning");
         return;
       }
 
@@ -3434,12 +3521,16 @@
           riderIncomePct: EHatud.income.pct(currentRiderAccount),
           completedAtMs: doneAt
         };
+        // E-Hatud's share is taken from the rider's wallet (once per trip, see applyWalletDeduction).
+        const walletDue = EHatud.income.split({ ...live, ...completion }).company;
+        if (walletDue > 0) completion.walletDue = walletDue;
         if (isSugo) {
           completion.itemCost = m.itemCost;
           completion.totalDue = finalAmount + m.itemCost;
         }
         const saved = await patchBooking(active.id, completion, { guard: true });
         if (saved) {
+          if (completion.walletDue > 0) applyWalletDeduction(String(active.id), completion.walletDue).catch(() => {});
           resetMeterDistance();
           EHatud.voice.meterEvent("completed", String(active.id));
           const offlineNote = isRiderOffline() ? " Saved offline; it syncs when you reconnect." : "";
@@ -3705,6 +3796,7 @@
       const totalEarnings = completedTrips.reduce((sum, b) => sum + EHatud.income.split(b).rider, 0);
 
       document.getElementById("rider-earnings-total").textContent = EHatud.income.peso(totalEarnings);
+      renderRiderWallet();
       const pctEl = document.getElementById("rider-income-pct");
       if (pctEl) pctEl.textContent = `${EHatud.income.pct(currentRiderAccount)}% sa pamasahe`;
       document.getElementById("rider-stat-completed").textContent = completedTrips.length;
@@ -4238,6 +4330,17 @@
         }
       }, () => {}));
 
+      riderWallet = null; riderWalletTx = [];
+      riderUnsubs.push(onValue(ref(rtdb, `e_hatud/rider_wallets/${id}`), (snap) => {
+        riderWallet = snap.val() || { balance: 0 };
+        renderRiderWallet();
+        renderRiderView();
+        reconcileWalletDeductions();
+      }, () => {}));
+      riderUnsubs.push(onValue(query(ref(rtdb, `e_hatud/wallet_tx/${id}`), limitToLast(30)), (snap) => {
+        riderWalletTx = Object.values(snap.val() || {}).filter((t) => t && t.atMs).sort((a, b) => b.atMs - a.atMs);
+        renderRiderWallet();
+      }, () => {}));
       riderUnsubs.push(onValue(ref(rtdb, `e_hatud/rider_accounts/${id}`), async (snap) => {
         if (!snap.exists()) {
           const acc = currentRiderAccount;

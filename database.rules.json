@@ -319,6 +319,35 @@
       "admin_audit": {
         ".read": "auth.uid === 'HwP4ubLT8Qh4JRJWxgJVwibWNso2'",
         ".write": "auth.uid === 'HwP4ubLT8Qh4JRJWxgJVwibWNso2'"
+      },
+      "rider_wallets": {
+        ".read": "auth != null",
+        "$rid": {
+          ".write": "auth != null",
+          "balance": {
+            ".validate": "newData.isNumber() && (auth.uid === 'HwP4ubLT8Qh4JRJWxgJVwibWNso2' || (data.exists() ? newData.val() <= data.val() : newData.val() <= 0))"
+          },
+          "applied": {
+            "$bid": {
+              ".validate": "newData.isNumber() && newData.val() > 0"
+            }
+          },
+          "updatedAtMs": {
+            ".validate": "newData.isNumber()"
+          },
+          "$other": {
+            ".validate": "auth.uid === 'HwP4ubLT8Qh4JRJWxgJVwibWNso2'"
+          }
+        }
+      },
+      "wallet_tx": {
+        ".read": "auth != null",
+        "$rid": {
+          "$tx": {
+            ".write": "auth.uid === 'HwP4ubLT8Qh4JRJWxgJVwibWNso2' || (auth != null && !data.exists())",
+            ".validate": "newData.hasChildren(['type', 'amount', 'atMs']) && newData.child('amount').isNumber() && newData.child('amount').val() > 0 && newData.child('atMs').isNumber() && (auth.uid === 'HwP4ubLT8Qh4JRJWxgJVwibWNso2' ? newData.child('type').val().matches(/^(topup|deduct|correction)$/) : newData.child('type').val() === 'deduct')"
+          }
+        }
       }
     }
   }
