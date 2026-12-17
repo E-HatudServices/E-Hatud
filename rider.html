@@ -3225,29 +3225,89 @@
       syncRiderCancelLock();
     }
 
-    // Anti-cheat: once the meter has started, the rider cannot cancel within CANCEL_LOCK_RADIUS_M of the
-    // drop-off (a cancelled trip has no fare and no wallet deduction). Uses the last known GPS position.
+    // Anti-cheat: once the meter has started and the rider has come within CANCEL_LOCK_RADIUS_M of the
+    // drop-off, Cancel stays locked for the rest of the trip, even if the rider drives away again
+    // (a cancelled trip has no fare and no wallet deduction). The first time is saved on the booking
+    // (nearDropoffAtMs) so the lock survives reloads and other phones.
     const CANCEL_LOCK_RADIUS_M = 300;
-    function isCancelLockedNearDropoff(b) {
+    const CANCEL_LOCKED_MSG = "Cancel is locked: you already reached the drop-off area. Complete the trip instead.";
+    const nearDropoffSeen = new Set();
+    let nearDropoffSavingId = null;
+    function isWithinDropoffLockRadius(b) {
       if (!b || !b.meterStartedAtMs || !riderCoords || typeof riderCoords.lat !== "number") return false;
       const d = b.dropoffCoords;
       if (!d || typeof d.lat !== "number" || typeof d.lng !== "number") return false;
       return computeHaversineKm(riderCoords.lat, riderCoords.lng, d.lat, d.lng) * 1000 <= CANCEL_LOCK_RADIUS_M;
     }
+    function isCancelLockedNearDropoff(b) {
+      if (!b || !b.meterStartedAtMs) return false;
+      if (b.nearDropoffAtMs || nearDropoffSeen.has(String(b.id))) return true;
+      if (!isWithinDropoffLockRadius(b)) return false;
+      nearDropoffSeen.add(String(b.id));
+      return true;
+    }
+    async function saveNearDropoff(b) {
+      if (!b || b.nearDropoffAtMs || nearDropoffSavingId === String(b.id) || finalizingBookingId === String(b.id)) return;
+      nearDropoffSavingId = String(b.id);
+      try {
+        await patchBooking(b.id, { nearDropoffAtMs: EHatud.now() }, { guard: true });
+      } finally {
+        nearDropoffSavingId = null;
+      }
+    }
     function syncRiderCancelLock() {
       const btn = document.getElementById("btn-rider-cancel");
+      const active = getMyActiveBooking();
+      const locked = isCancelLockedNearDropoff(active);
+      if (locked && active && active.status === "accepted" && !active.nearDropoffAtMs) saveNearDropoff(active);
+      if (btn) {
+        if (locked) btn.disabled = true;
+        else if (!tripActionBusy) btn.disabled = false;
+        btn.classList.toggle("opacity-60", locked || tripActionBusy);
+        btn.classList.toggle("cursor-not-allowed", locked);
+        btn.dataset.locked = locked ? "1" : "0";
+        btn.title = locked ? "Cancel is locked after reaching the drop-off area" : "";
+        const label = btn.querySelector("span");
+        const icon = btn.querySelector("i");
+        if (label) label.textContent = locked ? "Cancel locked" : "Cancel";
+        if (icon) icon.className = locked ? "fa-solid fa-lock" : "fa-solid fa-ban";
+      }
+      syncRiderStartGate();
+    }
+
+    // Start Meter only works at the pickup point (the store, for Sugo): once GPS has detected the
+    // arrival (arrivedAtMs), or while the rider is within START_METER_RADIUS_M of the pickup pin.
+    const START_METER_RADIUS_M = 100;
+    function getStartMeterGate(b) {
+      if (!b || b.meterStartedAtMs || b.arrivedAtMs) return { open: true, dM: null };
+      const p = b.pickupCoords;
+      if (!p || typeof p.lat !== "number" || typeof p.lng !== "number") return { open: true, dM: null };
+      if (!riderCoords || typeof riderCoords.lat !== "number") return { open: false, dM: null };
+      const dM = distanceToPickupM(b, riderCoords);
+      return { open: dM != null && dM <= START_METER_RADIUS_M, dM };
+    }
+    function startMeterLockedMsg(b, gate) {
+      const place = b && b.serviceType === "sugo" ? "store / pickup point" : "pickup point";
+      return gate.dM == null
+        ? `Waiting for your GPS location. Start Meter unlocks at the ${place}.`
+        : `Start Meter unlocks at the ${place}. You are ${formatMeters(gate.dM)} away.`;
+    }
+    function syncRiderStartGate() {
+      const btn = document.getElementById("btn-rider-pickup");
       if (!btn) return;
-      const locked = isCancelLockedNearDropoff(getMyActiveBooking());
-      if (locked) btn.disabled = true;
-      else if (!tripActionBusy) btn.disabled = false;
+      const active = getMyActiveBooking();
+      const isStart = Boolean(active) && !active.meterStartedAtMs;
+      const gate = isStart ? getStartMeterGate(active) : { open: true };
+      const locked = isStart && !gate.open;
+      btn.setAttribute("aria-disabled", locked ? "true" : "false");
+      btn.dataset.gate = locked ? "locked" : "open";
       btn.classList.toggle("opacity-60", locked || tripActionBusy);
       btn.classList.toggle("cursor-not-allowed", locked);
-      btn.dataset.locked = locked ? "1" : "0";
-      btn.title = locked ? "Cancel is not available near the drop-off" : "";
-      const label = btn.querySelector("span");
-      const icon = btn.querySelector("i");
-      if (label) label.textContent = locked ? "Near drop-off" : "Cancel";
-      if (icon) icon.className = locked ? "fa-solid fa-lock" : "fa-solid fa-ban";
+      if (isStart) {
+        const icon = document.getElementById("btn-rider-pickup-icon");
+        if (icon) icon.className = locked ? "fa-solid fa-lock" : "fa-solid fa-play";
+        btn.title = locked ? startMeterLockedMsg(active, gate) : "Start Meter";
+      }
     }
 
     window.startPickupMeter = async function () {
@@ -3262,16 +3322,16 @@
         showToast("Meter is already active!", "info");
         return;
       }
+      const gate = getStartMeterGate(active);
+      if (!gate.open) {
+        showToast(startMeterLockedMsg(active, gate), "warning");
+        syncRiderStartGate();
+        return;
+      }
       const arrivalPatch = {};
       if (!active.arrivedAtMs) {
-        // GPS has not detected arrival yet (weak signal or the pin is slightly off): confirm before starting.
-        const dM = distanceToPickupM(active, active.riderCoords || riderCoords);
-        if (dM != null && dM > ARRIVAL_RADIUS_M) {
-          const place = active.serviceType === "sugo" ? "store / pickup pin" : "pickup pin";
-          const ok = await askConfirm("Start Meter Now?", `You are about ${formatMeters(dM)} from the ${place}. Start the meter anyway?`);
-          if (!ok) return;
-        }
-        Object.assign(arrivalPatch, { arrivedAtMs: EHatud.now(), riderStage: "arrived", arrivalSource: "manual_start", arrivalDistanceM: dM });
+        // GPS has not recorded the arrival yet but the rider is within START_METER_RADIUS_M of the pin.
+        Object.assign(arrivalPatch, { arrivedAtMs: EHatud.now(), riderStage: "arrived", arrivalSource: "manual_start", arrivalDistanceM: gate.dM });
       }
       setTripActionBusy(true);
       try {
@@ -3386,7 +3446,7 @@
       const active = getMyActiveBooking();
       if (!active) return;
       if (isCancelLockedNearDropoff(active)) {
-        showToast("You are near the drop-off. Complete the trip instead of cancelling.", "warning");
+        showToast(CANCEL_LOCKED_MSG, "warning");
         syncRiderCancelLock();
         return;
       }
@@ -3396,7 +3456,7 @@
         if (!ok) return;
         if (!getMyActiveBooking()) return;
         if (isCancelLockedNearDropoff(getMyActiveBooking())) {
-          showToast("You are near the drop-off. Complete the trip instead of cancelling.", "warning");
+          showToast(CANCEL_LOCKED_MSG, "warning");
           return;
         }
         finalizingBookingId = String(active.id);
@@ -3966,6 +4026,7 @@
         const pickupIconEl = document.getElementById("btn-rider-pickup-icon");
         if (pickupIconEl) pickupIconEl.className = meterState === "pause" ? "fa-solid fa-pause" : "fa-solid fa-play";
         pickupBtn.title = pickupBtnLabel.textContent;
+        syncRiderStartGate();
         const completeIconEl = document.getElementById("btn-rider-complete-icon");
         if (completeIconEl) completeIconEl.className = "fa-solid fa-flag-checkered";
 
