@@ -205,6 +205,7 @@
           <div class="bg-white rounded-2xl border border-slate-200/90 p-3.5 shadow-xs">
             <span class="text-[10px] font-bold uppercase text-slate-400 block">Total Fare</span>
             <span id="kpi-revenue" class="text-lg lg:text-xl font-extrabold text-emerald-700 mt-0.5 block">₱0</span>
+            <span id="admin-company-share" class="text-[10px] font-bold text-slate-500 block">E-Hatud ₱0</span>
           </div>
           <div class="bg-white rounded-2xl border border-slate-200/90 p-3.5 shadow-xs">
             <span class="text-[10px] font-bold uppercase text-slate-400 block">Active / Pend</span>
@@ -914,6 +915,31 @@
       );
     };
 
+    // Rider income share (90 / 95 / 100 % of the fare). Applies to trips completed from now on;
+    // each completed trip keeps the percentage it was completed with.
+    window.setRiderIncomePct = async function (riderId, pctRaw) {
+      const pct = Number(pctRaw);
+      if (!EHatud.income.PCTS.includes(pct)) return;
+      const accounts = loadAccountsForAction();
+      const target = accounts.find((a) => String(a.id) === String(riderId) && String(a.role || "").toLowerCase() === "rider");
+      if (!target || target.orphan) { showToast("Rider account not found.", "error"); return; }
+      if (EHatud.income.pct(target) === pct) return;
+      if (isFirebaseLive && rtdb) {
+        try {
+          await update(ref(rtdb, `e_hatud/rider_accounts/${target.id}`), { incomePct: pct, incomePctUpdatedAtMs: Date.now() });
+        } catch (e) {
+          showToast("Cloud sync failed: " + (e.message || e), "error");
+          return;
+        }
+      }
+      target.incomePct = pct;
+      try { localStorage.setItem(STORAGE_KEY_ACCOUNTS, JSON.stringify(accounts)); } catch (e) {}
+      if (realtimeChannel) realtimeChannel.postMessage({ type: "ACCOUNTS_UPDATED", riderId, at: Date.now() });
+      allAccounts = accounts;
+      renderAdminView();
+      showToast(`${cleanRiderName(target.name)}: ${pct}% income sa sunod nga mga biyahe.`, "success");
+    };
+
     window.setPassengerStatus = async function (passengerId, nextSuspended) {
       const accounts = loadAccountsForAction();
       const target = accounts.find((a) => String(a.id) === String(passengerId) && String(a.role || "passenger").toLowerCase() !== "rider");
@@ -1304,6 +1330,8 @@
       const onlineList = getOnlineRidersList();
       document.getElementById("kpi-online-riders").textContent = String(onlineList.length);
       document.getElementById("kpi-revenue").textContent = `₱${totalRevenue.toLocaleString("en-PH")}`;
+      const companyShare = completed.reduce((sum, b) => sum + EHatud.income.split(b).company, 0);
+      document.getElementById("admin-company-share").textContent = `E-Hatud ${EHatud.income.peso(companyShare)}`;
       document.getElementById("kpi-active").textContent = String(activeOrPending.length);
       document.getElementById("kpi-completed").textContent = String(completed.length);
       document.getElementById("kpi-pending-riders").textContent = String(pendingRiders.length);
@@ -1381,6 +1409,11 @@
               <p class="text-[11px] text-slate-600 truncate"><strong>Drop-off Barangay:</strong> ${escapeHTML(sanitizeLocationText(b.dropoffName, b.dropoffCoords))}</p>
             `}
             ${fareLine}
+            ${b.status === "completed" ? (() => { const inc = EHatud.income.split(b); return `
+            <p class="text-[11px] text-slate-600 flex flex-wrap gap-x-2 gap-y-0.5">
+              <span><strong>Rider ${inc.pct}%:</strong> ${EHatud.income.peso(inc.rider)}</span>
+              <span class="text-emerald-800"><strong>E-Hatud ${100 - inc.pct}%:</strong> ${EHatud.income.peso(inc.company)}</span>
+            </p>`; })() : ""}
             <p class="text-[11px] text-slate-500 truncate">
               <strong>Rider:</strong> ${b.riderName ? `${escapeHTML(cleanRiderName(b.riderName))} (${escapeHTML(b.riderPlate || "")})` : "None yet"}
             </p>
@@ -1507,6 +1540,19 @@
                       </button>
                     `;
                   }).join("")}
+                </div>
+              ` : ""}
+
+              ${!acc.orphan ? `
+                <div class="flex items-center gap-2 flex-wrap">
+                  <span class="text-[11px] font-bold text-slate-700">Rider Income:</span>
+                  <div class="inline-flex rounded-lg border border-emerald-200 overflow-hidden" role="group" aria-label="Rider income share">
+                    ${EHatud.income.PCTS.map((p) => {
+                      const on = EHatud.income.pct(acc) === p;
+                      return `<button type="button" data-a="${escapeHTML(String(acc.id))}" data-p="${p}" aria-pressed="${on}" onclick="setRiderIncomePct(this.dataset.a, this.dataset.p)"
+                        class="px-2.5 py-1 text-[11px] font-extrabold transition cursor-pointer ${on ? "bg-emerald-600 text-white" : "bg-white text-emerald-800 hover:bg-emerald-50"}">${p}%</button>`;
+                    }).join("")}
+                  </div>
                 </div>
               ` : ""}
 

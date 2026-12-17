@@ -98,6 +98,10 @@
           "phone": {
             ".write": "auth.uid === 'HwP4ubLT8Qh4JRJWxgJVwibWNso2' || (auth != null && data.exists() && newData.val() === data.val())"
           },
+          "incomePct": {
+            ".write": "auth.uid === 'HwP4ubLT8Qh4JRJWxgJVwibWNso2' || (auth != null && newData.val() === data.val())",
+            ".validate": "newData.isNumber() && (newData.val() === 90 || newData.val() === 95 || newData.val() === 100)"
+          },
           "password": {
             ".write": "auth.uid === 'HwP4ubLT8Qh4JRJWxgJVwibWNso2' || (auth != null && !newData.exists())",
             ".validate": "auth.uid === 'HwP4ubLT8Qh4JRJWxgJVwibWNso2'"

@@ -1205,9 +1205,26 @@
     return { hash: hash, verify: verify, strip: strip, tempPassword: tempPassword, promptNewPassword: promptNewPassword, openReset: openReset, normName: normName, normPlate: normPlate, normPhone: normPhone, ALGO: ALGO };
   })();
 
+  /* Rider income share: the admin sets 90, 95 or 100 % per rider (rider_accounts/<id>/incomePct).
+   * Each completed trip records the rider's percentage at completion (bookings/<id>/riderIncomePct),
+   * so a later change applies only to new trips. Trips without a record count as 100 %. */
+  var income = (function () {
+    var PCTS = [90, 95, 100];
+    function norm(v) { var n = Number(v); return PCTS.indexOf(n) >= 0 ? n : 100; }
+    function pct(acc) { return norm(acc && acc.incomePct); }
+    function round2(n) { return Math.round(n * 100) / 100; }
+    function fareOf(b) { return Number((b && (b.meterFare != null ? b.meterFare : b.fare != null ? b.fare : b.estimateFare)) || 0); }
+    function split(b) {
+      var fare = fareOf(b), p = norm(b && b.riderIncomePct), rider = round2(fare * p / 100);
+      return { fare: fare, pct: p, rider: rider, company: round2(fare - rider) };
+    }
+    function peso(n) { var v = round2(Number(n) || 0); return "\u20b1" + v.toLocaleString("en-PH", { minimumFractionDigits: v % 1 ? 2 : 0, maximumFractionDigits: 2 }); }
+    return { PCTS: PCTS, norm: norm, pct: pct, split: split, peso: peso };
+  })();
+
   /* Safe mode: open any page with ?safe=1 to disable voice/updater/SW and wipe E-Hatud caches (for troubleshooting). */
   if (/[?&]safe=1/.test(location.search)) {
-    W.EHatud = { now: now, trustedNow: now, setServerOffset: setServerOffset, meter: meter, gps: gps, map: mapKit, sugoPickupText: sugoPickupText, cleanPlace: cleanPlace, sugoBoxesHTML: sugoBoxesHTML, chat: chat, call: call, creds: creds, serial: serial,
+    W.EHatud = { now: now, trustedNow: now, setServerOffset: setServerOffset, meter: meter, gps: gps, map: mapKit, sugoPickupText: sugoPickupText, cleanPlace: cleanPlace, sugoBoxesHTML: sugoBoxesHTML, chat: chat, call: call, creds: creds, serial: serial, income: income,
       voice: { muted: true, say: function () {}, meterEvent: function () { return false; }, setMuted: function () { return true; }, toggle: function () { return true; } }, updater: { init: function () {}, onRemote: function () {} } };
     if ("serviceWorker" in navigator) navigator.serviceWorker.getRegistrations().then(function (rs) { rs.forEach(function (r) { r.unregister(); }); });
     if (W.caches) caches.keys().then(function (ks) { ks.forEach(function (k) { caches.delete(k); }); });
@@ -1319,7 +1336,7 @@
   }
 
   W.EHatud = {
-    now: now, trustedNow: now, setServerOffset: setServerOffset, voice: voice, meter: meter, gps: gps, map: mapKit, sugoPickupText: sugoPickupText, cleanPlace: cleanPlace, sugoBoxesHTML: sugoBoxesHTML, chat: chat, call: call, creds: creds, serial: serial,
+    now: now, trustedNow: now, setServerOffset: setServerOffset, voice: voice, meter: meter, gps: gps, map: mapKit, sugoPickupText: sugoPickupText, cleanPlace: cleanPlace, sugoBoxesHTML: sugoBoxesHTML, chat: chat, call: call, creds: creds, serial: serial, income: income,
     updater: { init: function (o) { if (o && o.hasActiveTrip) hasActiveTrip = o.hasActiveTrip; buildUI(); }, onRemote: onRemote }
   };
 
