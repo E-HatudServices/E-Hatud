@@ -471,11 +471,11 @@
               class="w-full min-h-[44px] px-3.5 py-2 rounded-xl bg-white border border-slate-200 focus:border-emerald-500 text-sm text-slate-900 outline-none" />
           </div>
           <div>
-            <label class="block text-xs font-bold text-slate-700 mb-1">Password / PIN *</label>
-            <input type="password" id="rider-login-password" required placeholder="Enter password or PIN"
+            <label class="block text-xs font-bold text-slate-700 mb-1">Password *</label>
+            <input type="password" id="rider-login-password" required placeholder="Enter password"
               class="w-full min-h-[44px] px-3.5 py-2 rounded-xl bg-white border border-slate-200 focus:border-emerald-500 text-sm text-slate-900 outline-none" />
             <div class="flex justify-end mt-1">
-              <button type="button" id="btn-rider-forgot-password" class="eh-forgot-link" onclick="playTapSound(); openRiderForgotPassword()">Forgot Password / PIN?</button>
+              <button type="button" id="btn-rider-forgot-password" class="eh-forgot-link" onclick="playTapSound(); openRiderForgotPassword()">Forgot Password?</button>
             </div>
           </div>
           <button type="submit"
@@ -564,7 +564,7 @@
           </div>
 
           <div>
-            <label class="block text-xs font-bold text-slate-700 mb-1">Create Password / PIN *</label>
+            <label class="block text-xs font-bold text-slate-700 mb-1">Create Password *</label>
             <input type="password" id="rider-reg-password" required minlength="4" placeholder="At least 4 characters"
               class="w-full min-h-[44px] px-3.5 py-2 rounded-xl bg-white border border-slate-200 focus:border-emerald-500 text-sm text-slate-900 outline-none" />
           </div>
@@ -600,7 +600,7 @@
                 <ol class="px-4 pb-4 pt-1 space-y-2.5 text-xs text-slate-600 leading-relaxed">
                   <li class="step-anim-item flex items-start gap-2.5">
                     <span class="w-5 h-5 rounded-full bg-emerald-600 text-white text-[10px] font-extrabold flex items-center justify-center shrink-0 mt-0.5">1</span>
-                    <span><strong class="text-slate-800">Create Account with Photo &amp; Documents:</strong> Register with your mobile number, PIN/password, a formal-attire profile photo with a white background, your motorcycle details, and a valid Driver's License, a separate OR, and a separate CR. Wait for Admin approval before going ONLINE.</span>
+                    <span><strong class="text-slate-800">Create Account with Photo &amp; Documents:</strong> Register with your mobile number, password, a formal-attire profile photo with a white background, and a valid Driver's License, a separate OR, and a separate CR. Wait for Admin approval before going ONLINE.</span>
                   </li>
                   <li class="step-anim-item flex items-start gap-2.5">
                     <span class="w-5 h-5 rounded-full bg-emerald-600 text-white text-[10px] font-extrabold flex items-center justify-center shrink-0 mt-0.5">2</span>
@@ -1884,7 +1884,7 @@
       await withTimeout(set(ref(rtdb, `e_hatud/credentials/${id}`), rec), 8000);
       return rec;
     }
-    // Forgot Password / PIN: verify mobile + full name on the rider record, then save a new
+    // Forgot Password: verify mobile + full name on the rider record, then save a new
     // hashed credential (with the matching details as proof, checked again by the database rules).
     window.openRiderForgotPassword = function () {
       EHatud.creds.openReset({
@@ -1915,7 +1915,7 @@
           document.getElementById("rider-login-phone").value = phoneTyped;
           const pw = document.getElementById("rider-login-password"); pw.value = "";
           try { pw.focus(); } catch (e) {}
-          showToast("Password updated. Log in with your new password / PIN.", "success");
+          showToast("Password updated. Log in with your new password.", "success");
         }
       });
     };
@@ -1927,7 +1927,7 @@
       try { localStorage.setItem(STORAGE_KEY_ACCOUNTS, JSON.stringify(list)); } catch (e) {}
     }
 
-    const DUPLICATE_RIDER_MSG = "This mobile number already has a Rider account. Please log in or use Forgot Password / PIN.";
+    const DUPLICATE_RIDER_MSG = "This mobile number already has a Rider account. Please log in or use Forgot Password.";
     let riderRegisterBusy = false;
     window.setRiderRegPhoneError = function (msg) {
       const el = document.getElementById("rider-reg-phone-error");

@@ -1075,7 +1075,7 @@
         };
       });
     }
-    /* "Forgot Password / PIN?" without SMS: step 1 verifies the registered mobile number + full name
+    /* "Forgot Password?" without SMS: step 1 verifies the registered mobile number + full name
        against the account record; step 2 saves a new hashed password.
        o: { role: "passenger"|"rider", minLen, lookup(phoneDigits) -> {ok, rec}, save(rec, newPassword) -> Promise,
             onDone(phoneTyped) }   lookup's ok=false means the server could not be reached. */
@@ -1090,7 +1090,7 @@
       ov.setAttribute("role", "dialog"); ov.setAttribute("aria-modal", "true"); ov.setAttribute("aria-labelledby", "eh-reset-title");
       var card = document.createElement("div"); card.className = "eh-reset-card";
       var head = document.createElement("div"); head.className = "eh-reset-head";
-      var title = document.createElement("h3"); title.id = "eh-reset-title"; title.textContent = "Forgot Password / PIN?";
+      var title = document.createElement("h3"); title.id = "eh-reset-title"; title.textContent = "Forgot Password?";
       var close = document.createElement("button"); close.type = "button"; close.id = "eh-reset-close"; close.className = "eh-reset-x"; close.setAttribute("aria-label", "Close"); close.textContent = "×";
       head.appendChild(title); head.appendChild(close);
       var stepLbl = document.createElement("p"); stepLbl.id = "eh-reset-step"; stepLbl.className = "eh-reset-step";
@@ -1149,14 +1149,14 @@
       function fail() { resetFails += 1; if (resetFails >= 5) { resetFails = 0; resetLockUntil = Date.now() + 60000; } }
 
       function step2(rec, phoneTyped) {
-        stepLbl.textContent = "Step 2 of 2 — Set a new Password / PIN";
+        stepLbl.textContent = "Step 2 of 2 — Set a new Password";
         body.textContent = "";
         var f = document.createElement("form"); f.noValidate = true;
         var hint = document.createElement("p"); hint.className = "eh-reset-hint";
-        hint.textContent = "Account verified: " + String(rec.name || "") + ". Choose a new password or PIN (" + minLen + "+ characters).";
-        var a = input("eh-reset-new1", "New Password / PIN *", "password", "At least " + minLen + " characters", "new-password");
-        var b = input("eh-reset-new2", "Confirm New Password / PIN *", "password", "Type it again", "new-password");
-        var err = errorLine(), go = button("eh-reset-save", "Save New Password / PIN");
+        hint.textContent = "Account verified: " + String(rec.name || "") + ". Choose a new password (" + minLen + "+ characters).";
+        var a = input("eh-reset-new1", "New Password *", "password", "At least " + minLen + " characters", "new-password");
+        var b = input("eh-reset-new2", "Confirm New Password *", "password", "Type it again", "new-password");
+        var err = errorLine(), go = button("eh-reset-save", "Save New Password");
         [hint, a.wrap, b.wrap, err, go].forEach(function (n) { f.appendChild(n); });
         body.appendChild(f);
         setTimeout(function () { try { a.el.focus(); } catch (e) {} }, 50);
@@ -1164,7 +1164,7 @@
           ev.preventDefault();
           err.textContent = "";
           var v = a.el.value;
-          if (!v || !b.el.value) { err.textContent = "Enter and confirm your new password / PIN."; return; }
+          if (!v || !b.el.value) { err.textContent = "Enter and confirm your new password."; return; }
           if (v.length < minLen) { err.textContent = "Use at least " + minLen + " characters."; return; }
           if (/^(.)\1+$/.test(v) || ["123456", "1234567", "12345678", "654321", "password", "qwerty", "1234", "0000"].indexOf(v.toLowerCase()) >= 0) { err.textContent = "Too easy to guess. Choose another."; return; }
           if (v !== b.el.value) { err.textContent = "The two entries don't match."; return; }
@@ -1174,7 +1174,7 @@
             success(phoneTyped);
           } catch (e3) {
             err.textContent = "Couldn't save the new password. Check your connection and try again.";
-            go.disabled = false; go.textContent = "Save New Password / PIN";
+            go.disabled = false; go.textContent = "Save New Password";
           }
         };
       }
@@ -1184,8 +1184,8 @@
         body.textContent = "";
         var ok = document.createElement("div"); ok.className = "eh-reset-ok"; ok.id = "eh-reset-success";
         var icon = document.createElement("div"); icon.className = "eh-reset-ok-icon"; icon.textContent = "✓";
-        var t = document.createElement("p"); t.className = "eh-reset-ok-title"; t.textContent = "Password / PIN updated!";
-        var d = document.createElement("p"); d.className = "eh-reset-hint"; d.textContent = "Log in now with your mobile number and new password / PIN.";
+        var t = document.createElement("p"); t.className = "eh-reset-ok-title"; t.textContent = "Password updated!";
+        var d = document.createElement("p"); d.className = "eh-reset-hint"; d.textContent = "Log in now with your mobile number and new password.";
         var back = document.createElement("button"); back.type = "button"; back.id = "eh-reset-back"; back.className = "eh-reset-btn"; back.textContent = "Back to Log In";
         back.onclick = function () { done(); if (typeof o.onDone === "function") o.onDone(phoneTyped); };
         [icon, t, d, back].forEach(function (n) { ok.appendChild(n); });

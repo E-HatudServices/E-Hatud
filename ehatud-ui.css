@@ -1040,3 +1040,18 @@ body.eh-book-fit #passenger-booking-card.eh-sugo-step1 #input-sugo-message {
   height: clamp(140px, calc(50vh - 165px), 320px) !important;
   height: clamp(140px, calc(50dvh - 165px), 320px) !important;
 }
+
+/* ---- v46: Area Operator console: one-row tabs, 2x2 KPIs, compact area/wallet bar ---- */
+.eh-operator-mode .eh-kpi-pending { display: none !important; }
+.eh-operator-mode #admin-scope-bar { flex-wrap: nowrap; }
+.eh-operator-mode #admin-scope-bar > div:first-child { flex: 1 1 auto; }
+.eh-operator-mode #scope-op-wallet { white-space: nowrap; padding: .25rem .625rem; border-radius: 9999px; background: #ecfdf5; border: 1px solid #a7f3d0; color: #065f46; }
+#opw-request-box > summary::-webkit-details-marker { display: none; }
+@media (max-width: 1023.98px) {
+  /* Four tabs (Live Riders, Bookings, My Riders, Wallet) in one equal row. */
+  .eh-operator-mode #admin-sidebar > button,
+  .eh-operator-mode #admin-sidebar > button:nth-child(n + 5) { grid-column: span 3 / span 3; }
+}
+@media (min-width: 1024px) {
+  .eh-operator-mode #admin-app-content > section:nth-of-type(2) { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}

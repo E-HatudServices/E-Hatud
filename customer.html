@@ -620,11 +620,11 @@
                 class="w-full min-h-[44px] px-3.5 py-2 rounded-xl bg-white border border-slate-200 focus:border-emerald-500 text-sm text-slate-900 outline-none" />
             </div>
             <div>
-              <label class="block text-xs font-bold text-slate-700 mb-1">Password / PIN *</label>
-              <input type="password" id="login-password" required placeholder="Enter your password or PIN"
+              <label class="block text-xs font-bold text-slate-700 mb-1">Password *</label>
+              <input type="password" id="login-password" required placeholder="Enter your password"
                 class="w-full min-h-[44px] px-3.5 py-2 rounded-xl bg-white border border-slate-200 focus:border-emerald-500 text-sm text-slate-900 outline-none" />
               <div class="flex justify-end mt-1">
-                <button type="button" id="btn-forgot-password" class="eh-forgot-link" onclick="playTapSound(); openForgotPassword()">Forgot Password / PIN?</button>
+                <button type="button" id="btn-forgot-password" class="eh-forgot-link" onclick="playTapSound(); openForgotPassword()">Forgot Password?</button>
               </div>
             </div>
             <button type="submit"
@@ -673,7 +673,7 @@
               <p id="reg-phone-error" class="hidden mt-1.5 text-[11px] font-bold text-red-600 leading-snug" role="alert"></p>
             </div>
             <div>
-              <label class="block text-xs font-bold text-slate-700 mb-1">Create Password / PIN *</label>
+              <label class="block text-xs font-bold text-slate-700 mb-1">Create Password *</label>
               <input type="password" id="reg-password" required minlength="6" placeholder="At least 6 characters"
                 class="w-full min-h-[44px] px-3.5 py-2 rounded-xl bg-white border border-slate-200 focus:border-emerald-500 text-sm text-slate-900 outline-none" />
             </div>
@@ -709,7 +709,7 @@
                 <ol class="px-4 pb-4 pt-1 space-y-2.5 text-xs text-slate-600 leading-relaxed">
                   <li class="step-anim-item flex items-start gap-2.5">
                     <span class="w-5 h-5 rounded-full bg-emerald-600 text-white text-[10px] font-extrabold flex items-center justify-center shrink-0 mt-0.5">1</span>
-                    <span><strong class="text-slate-800">Create Account with Photo:</strong> Register with your mobile number, PIN/password, and a required profile photo (formal attire with a white background for riders).</span>
+                    <span><strong class="text-slate-800">Create Account with Photo:</strong> Register with your mobile number, password, and a required profile photo (formal attire with a white background for riders).</span>
                   </li>
                   <li class="step-anim-item flex items-start gap-2.5">
                     <span class="w-5 h-5 rounded-full bg-emerald-600 text-white text-[10px] font-extrabold flex items-center justify-center shrink-0 mt-0.5">2</span>
@@ -2192,7 +2192,7 @@
       return rec;
     }
 
-    // Forgot Password / PIN: verify mobile + full name on the account record, then save a new hashed
+    // Forgot Password: verify mobile + full name on the account record, then save a new hashed
     // credential (with the matching details as proof, checked again by the database rules).
     window.openForgotPassword = function () {
       EHatud.creds.openReset({
@@ -2216,7 +2216,7 @@
           document.getElementById("login-phone").value = phoneTyped;
           const pw = document.getElementById("login-password"); pw.value = "";
           try { pw.focus(); } catch (e) {}
-          showToast("Password updated. Log in with your new password / PIN.", "success");
+          showToast("Password updated. Log in with your new password.", "success");
         }
       });
     };
@@ -2244,7 +2244,7 @@
       return false;
     }
 
-    const DUPLICATE_PASSENGER_MSG = "This mobile number already has a Passenger account. Please log in or use Forgot Password / PIN.";
+    const DUPLICATE_PASSENGER_MSG = "This mobile number already has a Passenger account. Please log in or use Forgot Password.";
     window.setRegisterPhoneError = function (msg) {
       const el = document.getElementById("reg-phone-error");
       const input = document.getElementById("reg-phone");
