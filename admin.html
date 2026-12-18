@@ -118,8 +118,9 @@
         <div class="rounded-xl bg-emerald-50 border border-emerald-200 p-3">
           <p class="font-bold text-slate-900 text-sm" id="wallet-modal-name">---</p>
           <p class="text-[11px] text-slate-600">Current balance: <strong id="wallet-modal-balance">₱0</strong></p>
+          <p id="wallet-modal-from" class="hidden text-[11px] text-slate-600">From my wallet: <strong id="wallet-modal-op-balance">₱0</strong></p>
         </div>
-        <div class="grid grid-cols-2 gap-2" role="group" aria-label="Type">
+        <div id="wallet-type-group" class="grid grid-cols-2 gap-2" role="group" aria-label="Type">
           <label class="flex items-center gap-1.5 rounded-lg border border-slate-200 px-2.5 py-2 cursor-pointer has-[:checked]:border-emerald-500 has-[:checked]:bg-emerald-50">
             <input type="radio" name="wallet-type" value="topup" checked class="accent-emerald-600" /> <span class="font-bold">Top Up (+)</span>
           </label>
@@ -198,12 +199,12 @@
             <!-- One aligned row: E-Hatud • ADMIN • live badge • version (single source: appReleaseConfig.version) -->
             <div class="eh-title-row eh-admin-chips">
               <h1 class="font-extrabold text-base lg:text-lg tracking-tight">E-Hatud</h1>
-              <span class="eh-role-pill eh-chip bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">ADMIN</span>
+              <span id="admin-role-pill" class="eh-role-pill eh-chip bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">ADMIN</span>
               <span id="admin-live-badge" class="eh-chip bg-slate-800 text-slate-300 border border-slate-700">Connecting...</span>
               <span id="header-release-version" class="eh-chip bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">—</span>
             </div>
             <div class="eh-status-row">
-              <span class="eh-header-areas text-[11px] text-slate-400">Alubijid • Laguindingan • El Salvador • Opol</span>
+              <span id="admin-header-areas" class="eh-header-areas text-[11px] text-slate-400">Alubijid • Laguindingan • El Salvador • Opol</span>
             </div>
           </div>
         </div>
@@ -223,25 +224,50 @@
         <div>
           <span class="text-[10px] font-extrabold uppercase tracking-wider px-2 py-0.5 rounded bg-slate-100 text-slate-800">Restricted Access</span>
           <h2 class="text-lg font-extrabold text-slate-900 mt-1">Admin Log In</h2>
-          <p class="text-xs text-slate-500">Enter admin passcode to manage live riders, bookings, accounts, fare rates, and app releases.</p>
+          <p class="text-xs text-slate-500">Super Admin: enter the admin passcode only. Area Operator: enter your email and password.</p>
         </div>
 
         <form id="admin-login-form" onsubmit="handleAdminLogin(event)" class="space-y-3">
           <div>
-            <label class="block text-xs font-bold text-slate-700 mb-1">Admin Passcode *</label>
-            <input type="password" id="admin-passcode-input" required placeholder="Enter admin passcode"
+            <label for="admin-email-input" class="block text-xs font-bold text-slate-700 mb-1">Operator Email <span class="font-semibold text-slate-400">(leave empty for Super Admin)</span></label>
+            <input type="email" id="admin-email-input" autocomplete="username" placeholder="operator@email.com"
+              class="w-full min-h-[44px] px-3.5 py-2 rounded-xl bg-white border border-slate-200 focus:border-emerald-600 text-sm text-slate-900 outline-none" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">Password / Passcode *</label>
+            <input type="password" id="admin-passcode-input" required placeholder="Enter password" autocomplete="current-password"
               class="w-full min-h-[44px] px-3.5 py-2 rounded-xl bg-white border border-slate-200 focus:border-emerald-600 text-sm text-slate-900 outline-none" />
           </div>
           <button type="submit"
             class="w-full min-h-[48px] px-4 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-extrabold text-sm shadow-sm flex items-center justify-center gap-2 transition cursor-pointer">
             <i class="fa-solid fa-lock-open"></i>
-            <span>Unlock Admin Console</span>
+            <span>Log In</span>
           </button>
         </form>
       </section>
 
       <!-- Protected Admin Content -->
       <div id="admin-app-content" class="hidden space-y-4">
+
+        <!-- Area scope: Super Admin picks an area (or all); an Area Operator always sees only their own area. -->
+        <section id="admin-scope-bar" class="bg-white rounded-2xl border border-slate-200/90 px-3.5 py-2.5 shadow-xs flex items-center justify-between gap-2 flex-wrap">
+          <div class="flex items-center gap-2 min-w-0">
+            <i class="fa-solid fa-location-dot text-emerald-600"></i>
+            <span id="scope-role-label" class="text-[11px] font-extrabold uppercase tracking-wider text-slate-500">Super Admin</span>
+            <span id="scope-area-fixed" class="hidden text-sm font-extrabold text-slate-900 truncate"></span>
+            <select id="scope-area-select" onchange="setScopeArea(this.value)" aria-label="Area"
+              class="min-h-[34px] px-2.5 rounded-lg bg-slate-50 border border-slate-200 text-xs font-bold text-slate-800 outline-none">
+              <option value="ALL">All areas</option>
+              <option>El Salvador City</option>
+                <option>Opol</option>
+                <option>Alubijid</option>
+                <option>Laguindingan</option>
+            </select>
+          </div>
+          <div id="scope-op-wallet" class="hidden text-xs font-bold text-slate-700">
+            <i class="fa-solid fa-wallet text-emerald-600 mr-1"></i>My Wallet: <strong id="scope-op-balance" class="text-sm text-slate-900">₱0</strong>
+          </div>
+        </section>
 
         <!-- KPI Summary Grid -->
         <section class="grid grid-cols-2 lg:grid-cols-5 gap-2.5 lg:gap-3.5">
@@ -309,10 +335,92 @@
               <span class="truncate">Feedback</span>
               <span id="x-fb-count" class="eh-unread-badge hidden">0</span>
             </button>
+            <button type="button" onclick="setAdminTab('operators')" data-admin-tab="operators" data-super-only
+              class="admin-tab-btn py-2.5 px-2.5 lg:px-3 rounded-xl text-[11px] lg:text-xs font-bold text-slate-600 hover:bg-slate-100 transition flex items-center justify-center lg:justify-start gap-1.5 lg:gap-2 cursor-pointer">
+              <i class="fa-solid fa-user-tie w-4 text-center"></i>
+              <span class="truncate">Operators</span>
+              <span id="op-pending-badge" class="eh-unread-badge hidden">0</span>
+            </button>
+            <button type="button" onclick="setAdminTab('opwallet')" data-admin-tab="opwallet" data-operator-only
+              class="hidden admin-tab-btn py-2.5 px-2.5 lg:px-3 rounded-xl text-[11px] lg:text-xs font-bold text-slate-600 hover:bg-slate-100 transition flex items-center justify-center lg:justify-start gap-1.5 lg:gap-2 cursor-pointer">
+              <i class="fa-solid fa-wallet w-4 text-center"></i>
+              <span class="truncate">My Wallet</span>
+            </button>
           </aside>
 
           <!-- Main Desktop Workspace -->
           <div class="lg:col-span-9 space-y-4">
+
+            <!-- SUPER ADMIN: AREA OPERATORS -->
+            <section id="admin-tab-operators" class="hidden bg-white rounded-2xl border border-slate-200/90 p-4 lg:p-5 shadow-xs space-y-4">
+              <div>
+                <h2 class="text-sm font-extrabold text-slate-900">Area Operators</h2>
+                <p class="text-[11px] text-slate-500">One operator per area. Operators top up the riders of their area from their own wallet; you approve their load requests.</p>
+              </div>
+              <div id="op-requests-box" class="rounded-2xl border border-amber-200 bg-amber-50/60 p-3 space-y-2">
+                <h3 class="text-[11px] font-extrabold uppercase tracking-wider text-amber-900">Pending Top-up Requests (<span id="op-requests-count">0</span>)</h3>
+                <div id="op-requests-list" class="space-y-2"></div>
+              </div>
+              <form id="op-create-form" onsubmit="createOperator(event)" class="rounded-2xl border border-slate-200 bg-slate-50/70 p-3 grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
+                <h3 class="sm:col-span-2 text-[11px] font-extrabold uppercase tracking-wider text-slate-700">Add Operator</h3>
+                <label class="block"><span class="font-bold text-slate-700">Full Name *</span>
+                  <input id="op-name" type="text" required maxlength="80" placeholder="e.g. Beljo Bahian" class="mt-1 w-full min-h-[40px] rounded-xl border border-slate-300 px-3 py-2 text-sm outline-none focus:border-emerald-500" /></label>
+                <label class="block"><span class="font-bold text-slate-700">Area *</span>
+                  <select id="op-area" required class="mt-1 w-full min-h-[40px] rounded-xl border border-slate-300 px-2.5 py-2 text-sm outline-none focus:border-emerald-500">
+                    <option value="">Choose area</option>
+                    <option>El Salvador City</option>
+                <option>Opol</option>
+                <option>Alubijid</option>
+                <option>Laguindingan</option>
+                  </select></label>
+                <label class="block"><span class="font-bold text-slate-700">Email *</span>
+                  <input id="op-email" type="email" required autocomplete="off" placeholder="operator@email.com" class="mt-1 w-full min-h-[40px] rounded-xl border border-slate-300 px-3 py-2 text-sm outline-none focus:border-emerald-500" /></label>
+                <label class="block"><span class="font-bold text-slate-700">Password * <span class="font-semibold text-slate-400">(min. 6)</span></span>
+                  <input id="op-password" type="text" required minlength="6" autocomplete="new-password" placeholder="Temporary password" class="mt-1 w-full min-h-[40px] rounded-xl border border-slate-300 px-3 py-2 text-sm outline-none focus:border-emerald-500" /></label>
+                <div class="sm:col-span-2 flex justify-end">
+                  <button type="submit" id="btn-op-create" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-xs shadow-sm transition"><i class="fa-solid fa-user-plus mr-1"></i>Create Operator</button>
+                </div>
+              </form>
+              <div id="op-list" class="grid grid-cols-1 lg:grid-cols-2 gap-3"></div>
+            </section>
+
+            <!-- AREA OPERATOR: MY WALLET -->
+            <section id="admin-tab-opwallet" class="hidden bg-white rounded-2xl border border-slate-200/90 p-4 lg:p-5 shadow-xs space-y-4">
+              <div class="flex items-center justify-between gap-2 flex-wrap">
+                <div>
+                  <h2 class="text-sm font-extrabold text-slate-900">My Wallet</h2>
+                  <p class="text-[11px] text-slate-500">Request load from the Super Admin, then top up the riders of your area from this wallet.</p>
+                </div>
+                <div class="rounded-xl bg-emerald-50 border border-emerald-200 px-3 py-2 text-right">
+                  <span class="text-[10px] font-bold uppercase text-emerald-800 block">Balance</span>
+                  <span id="opw-balance" class="text-xl font-extrabold text-emerald-700">₱0</span>
+                </div>
+              </div>
+              <form id="opw-request-form" onsubmit="submitTopupRequest(event)" class="rounded-2xl border border-slate-200 bg-slate-50/70 p-3 grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
+                <h3 class="sm:col-span-2 text-[11px] font-extrabold uppercase tracking-wider text-slate-700">Request Load</h3>
+                <label class="block"><span class="font-bold text-slate-700">Amount (₱) *</span>
+                  <input id="opw-amount" type="number" inputmode="numeric" min="1" max="1000000" step="1" required placeholder="1000" class="mt-1 w-full min-h-[40px] rounded-xl border border-slate-300 px-3 py-2 text-base font-extrabold outline-none focus:border-emerald-500" /></label>
+                <label class="block"><span class="font-bold text-slate-700">Reference No. *</span>
+                  <input id="opw-ref" type="text" required maxlength="120" placeholder="GCash / bank reference" class="mt-1 w-full min-h-[40px] rounded-xl border border-slate-300 px-3 py-2 text-sm outline-none focus:border-emerald-500" /></label>
+                <label class="block"><span class="font-bold text-slate-700">Proof of payment <span class="font-semibold text-slate-400">(photo, optional)</span></span>
+                  <input id="opw-proof" type="file" accept="image/*" class="mt-1 w-full text-[11px]" /></label>
+                <label class="block"><span class="font-bold text-slate-700">Note <span class="font-semibold text-slate-400">(optional)</span></span>
+                  <input id="opw-note" type="text" maxlength="300" class="mt-1 w-full min-h-[40px] rounded-xl border border-slate-300 px-3 py-2 text-sm outline-none focus:border-emerald-500" /></label>
+                <div class="sm:col-span-2 flex justify-end">
+                  <button type="submit" id="btn-opw-request" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-xs shadow-sm transition"><i class="fa-solid fa-paper-plane mr-1"></i>Send Request</button>
+                </div>
+              </form>
+              <div class="grid grid-cols-1 lg:grid-cols-2 gap-3">
+                <div class="rounded-2xl border border-slate-200 p-3 space-y-2">
+                  <h3 class="text-[11px] font-extrabold uppercase tracking-wider text-slate-700">My Load Requests</h3>
+                  <div id="opw-requests" class="space-y-1.5 max-h-80 overflow-y-auto text-[11px]"></div>
+                </div>
+                <div class="rounded-2xl border border-slate-200 p-3 space-y-2">
+                  <h3 class="text-[11px] font-extrabold uppercase tracking-wider text-slate-700">Top-up Logs</h3>
+                  <div id="opw-logs" class="max-h-80 overflow-y-auto text-[11px]"></div>
+                </div>
+              </div>
+            </section>
 
             <!-- TAB 0: LIVE ONLINE RIDERS GPS MAP -->
             <section id="admin-tab-livemap" class="hidden bg-white rounded-2xl border border-slate-200/90 p-4 lg:p-5 shadow-xs space-y-4">
@@ -554,9 +662,9 @@
   </div>
 
   <script type="module">
-    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+    import { initializeApp, deleteApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
     import { getAnalytics } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-analytics.js";
-    import { getAuth, signInAnonymously, signInWithCustomToken, signInWithEmailAndPassword, signOut } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+    import { getAuth, signInAnonymously, signInWithCustomToken, signInWithEmailAndPassword, signOut, createUserWithEmailAndPassword, sendPasswordResetEmail } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
     import { getDatabase, ref, set, update, remove, get, push, onValue, runTransaction } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-database.js";
 
     const firebaseConfig = {
@@ -597,6 +705,13 @@
     let realtimeChannel = null;
 
     let isAdminLoggedIn = false;
+    // Area Operators: e_hatud/operators/<uid> {name, email, area, active}. They log in with email + password
+    // and see only their own area; the Super Admin sees every area (or picks one in the scope bar).
+    let isOperator = false;
+    let operatorProfile = null;
+    let scopeArea = "ALL";
+    let operatorsMap = {}, operatorWallets = {}, operatorTopups = {}, operatorTx = {};
+    function isConsoleUser() { return isAdminLoggedIn || isOperator; }
     let currentTab = "bookings";
     let bookingFilter = "ALL";
     let accountFilter = "ALL";
@@ -830,11 +945,13 @@
     window.handleAdminLogin = async function (e) {
       e.preventDefault();
       const code = document.getElementById("admin-passcode-input").value;
+      const emailEl = document.getElementById("admin-email-input");
+      const email = String((emailEl && emailEl.value) || "").trim().toLowerCase();
       try {
         if (!auth) throw new Error("not ready");
-        await signInWithEmailAndPassword(auth, ADMIN_EMAIL, code);
+        await signInWithEmailAndPassword(auth, email || ADMIN_EMAIL, code);
       } catch (err) {
-        showToast("Incorrect admin password (or still connecting).", "error");
+        showToast(email ? "Incorrect email or password (or still connecting)." : "Incorrect admin password (or still connecting).", "error");
         return;
       }
       window.location.reload();
@@ -850,7 +967,8 @@
       const appContent = document.getElementById("admin-app-content");
       const logoutBtn = document.getElementById("btn-admin-logout");
 
-      if (isAdminLoggedIn) {
+      applyRoleUI();
+      if (isConsoleUser()) {
         loginCard.classList.add("hidden");
         appContent.classList.remove("hidden");
         logoutBtn.classList.remove("hidden");
@@ -862,6 +980,8 @@
     }
 
     window.setAdminTab = function (tab) {
+      if (isOperator && ["fares", "release", "operators"].includes(tab)) tab = "bookings";
+      if (!isOperator && tab === "opwallet") tab = "bookings";
       currentTab = tab;
       document.querySelectorAll(".admin-tab-btn").forEach((btn) => {
         const active = btn.getAttribute("data-admin-tab") === tab;
@@ -875,6 +995,9 @@
       document.getElementById("admin-tab-accounts").classList.toggle("hidden", tab !== "accounts");
       document.getElementById("admin-tab-fares").classList.toggle("hidden", tab !== "fares");
       document.getElementById("admin-tab-release").classList.toggle("hidden", tab !== "release");
+      document.getElementById("admin-tab-operators").classList.toggle("hidden", tab !== "operators");
+      document.getElementById("admin-tab-opwallet").classList.toggle("hidden", tab !== "opwallet");
+      applyRoleUI(); // the className reset above must not show tabs this role cannot use
 
       if (tab === "fares") populateFareForm();
       if (tab === "release") populateReleaseForm();
@@ -999,6 +1122,10 @@
       document.getElementById("wallet-modal-name").textContent = cleanRiderName(acc.name || "Rider");
       document.getElementById("wallet-modal-balance").textContent = EHatud.income.peso(walletBalanceOf(walletModalRiderId));
       document.getElementById("wallet-form").reset();
+      // An Area Operator can only top up (+), paid from their own wallet.
+      document.getElementById("wallet-type-group").classList.toggle("hidden", isOperator);
+      document.getElementById("wallet-modal-from").classList.toggle("hidden", !isOperator);
+      document.getElementById("wallet-modal-op-balance").textContent = EHatud.income.peso(myOperatorBalance());
       document.getElementById("wallet-modal").classList.remove("hidden");
       setTimeout(() => document.getElementById("wallet-amount").focus(), 50);
     };
@@ -1017,6 +1144,7 @@
       const note = document.getElementById("wallet-note").value.trim().slice(0, 80);
       if (!(amount > 0 && amount <= 100000)) { showToast("Enter an amount from 1 to 100,000.", "warning"); return; }
       if (!(isFirebaseLive && rtdb)) { showToast("No cloud connection.", "error"); return; }
+      if (isOperator) return operatorTopUpRider(rid, amount, note);
       walletBusy = true;
       const btn = document.getElementById("btn-wallet-save"); if (btn) btn.disabled = true;
       try {
@@ -1044,12 +1172,326 @@
       if (!list.length) return `<p class="text-[11px] text-slate-400 py-1">No top-ups or deductions yet.</p>`;
       return list.map((t) => {
         const plus = t.type === "topup";
-        const label = t.type === "topup" ? "Top-up" : t.type === "correction" ? "Deduction (Admin)" : `Trip #${escapeHTML(String(t.bookingId || "").slice(-6).toUpperCase())}`;
+        const label = t.type === "topup" ? (t.byName ? `Top-up by ${escapeHTML(String(t.byName))}` : "Top-up") : t.type === "correction" ? "Deduction (Admin)" : `Trip #${escapeHTML(String(t.bookingId || "").slice(-6).toUpperCase())}`;
         return `<div class="flex items-center justify-between gap-2 py-1 border-b border-slate-100 last:border-0">
             <span class="min-w-0 truncate"><strong class="text-slate-800">${label}</strong> <span class="text-slate-400">${escapeHTML(new Date(t.atMs).toLocaleString("en-PH", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }))}${t.note ? " • " + escapeHTML(String(t.note)) : ""}</span></span>
             <span class="shrink-0 font-extrabold ${plus ? "text-emerald-700" : "text-red-600"}">${plus ? "+" : "−"}${EHatud.income.peso(t.amount)}</span>
           </div>`;
       }).join("");
+    }
+
+    // ---- Area Operators ----
+    const peso = (n) => EHatud.income.peso(n);
+    const r2 = (n) => Math.round(Number(n) * 100) / 100;
+    const fmtWhen = (ms) => new Date(ms).toLocaleString("en-PH", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+    function myOperatorBalance() {
+      if (!isOperator) return 0;
+      const w = operatorWallets[operatorProfile.uid];
+      return Number((w && w.balance) || 0);
+    }
+    function bookingInScope(b) { return scopeArea === "ALL" || EHatud.areas.ofBooking(b) === scopeArea; }
+    function scopedBookings() { return scopeArea === "ALL" ? allBookings : allBookings.filter(bookingInScope); }
+    function scopedAccounts() {
+      if (scopeArea === "ALL") return allAccounts;
+      return allAccounts.filter((a) => {
+        const isRider = String(a.role || "").toLowerCase() === "rider";
+        return isRider ? EHatud.areas.norm(a.area) === scopeArea : !isOperator;
+      });
+    }
+    function riderAreaHTML(acc) {
+      const area = EHatud.areas.norm(acc.area);
+      if (!isAdminLoggedIn || acc.orphan) {
+        return `<p class="text-[11px] font-bold text-emerald-800 mt-0.5"><i class="fa-solid fa-location-dot mr-1"></i>${escapeHTML(area || "No area")}</p>`;
+      }
+      return `<label class="mt-1 flex items-center gap-1.5 text-[11px] font-bold text-emerald-800"><i class="fa-solid fa-location-dot"></i>
+        <select data-a="${escapeHTML(String(acc.id))}" onchange="setRiderArea(this.dataset.a, this.value)" aria-label="Rider area"
+          class="min-h-[28px] px-1.5 rounded-md border border-emerald-200 bg-white text-[11px] font-bold text-slate-800">
+          <option value="" ${area ? "" : "selected"}>No area</option>
+          ${EHatud.areas.LIST.map((x) => `<option ${x === area ? "selected" : ""}>${escapeHTML(x)}</option>`).join("")}
+        </select></label>`;
+    }
+    window.setRiderArea = async function (riderId, value) {
+      if (!isAdminLoggedIn) return;
+      const area = EHatud.areas.norm(value);
+      try {
+        await set(ref(rtdb, `e_hatud/rider_accounts/${riderId}/area`), area);
+        showToast(area ? `Rider area set to ${area}.` : "Rider area cleared.", "success");
+      } catch (e) {
+        showToast("Could not change the area: " + (e.code || e.message), "error");
+      }
+    };
+    window.setScopeArea = function (value) {
+      if (isOperator) return;
+      scopeArea = EHatud.areas.norm(value) || "ALL";
+      selectedRiderKey = null;
+      renderAdminView();
+    };
+    function applyRoleUI() {
+      const op = isOperator && operatorProfile;
+      document.querySelectorAll("[data-super-only]").forEach((el) => el.classList.toggle("hidden", !isAdminLoggedIn));
+      document.querySelectorAll("[data-operator-only]").forEach((el) => el.classList.toggle("hidden", !isOperator));
+      ["fares", "release"].forEach((t) => { const b = document.querySelector(`[data-admin-tab="${t}"]`); if (b) b.classList.toggle("hidden", isOperator); });
+      ["x-mt", "x-fb"].forEach((id) => { const b = document.getElementById(id); if (b) b.classList.toggle("hidden", isOperator); });
+      const pill = document.getElementById("admin-role-pill");
+      if (pill) pill.textContent = op ? "OPERATOR" : "ADMIN";
+      const areas = document.getElementById("admin-header-areas");
+      if (areas) areas.textContent = op ? `${operatorProfile.name || "Operator"} • ${scopeArea}` : "Alubijid • Laguindingan • El Salvador • Opol";
+      document.getElementById("scope-role-label").textContent = op ? "Area Operator" : "Super Admin";
+      const fixed = document.getElementById("scope-area-fixed");
+      fixed.textContent = op ? scopeArea : "";
+      fixed.classList.toggle("hidden", !op);
+      document.getElementById("scope-area-select").classList.toggle("hidden", Boolean(op));
+      document.getElementById("scope-op-wallet").classList.toggle("hidden", !op);
+    }
+    function topupStatusPill(st) {
+      const c = st === "approved" ? "bg-emerald-100 text-emerald-800 border-emerald-200" : st === "rejected" ? "bg-red-100 text-red-700 border-red-200" : "bg-amber-100 text-amber-800 border-amber-300";
+      return `<span class="px-1.5 py-0.5 rounded border text-[10px] font-extrabold uppercase ${c}">${escapeHTML(st || "pending")}</span>`;
+    }
+    function operatorLogsHTML(uid, limit = 30) {
+      const list = Object.values(operatorTx[uid] || {}).filter((t) => t && t.atMs).sort((a, b) => b.atMs - a.atMs).slice(0, limit);
+      if (!list.length) return `<p class="text-[11px] text-slate-400 py-1">No wallet activity yet.</p>`;
+      return list.map((t) => {
+        const plus = t.type === "load";
+        const label = t.type === "load" ? "Load approved" : t.type === "correction" ? "Correction (Admin)" : `Top-up to ${escapeHTML(String(t.riderName || "rider"))}`;
+        return `<div class="flex items-center justify-between gap-2 py-1 border-b border-slate-100 last:border-0">
+            <span class="min-w-0 truncate"><strong class="text-slate-800">${label}</strong> <span class="text-slate-400">${escapeHTML(fmtWhen(t.atMs))}${t.note ? " • " + escapeHTML(String(t.note)) : ""}</span></span>
+            <span class="shrink-0 font-extrabold ${plus ? "text-emerald-700" : "text-red-600"}">${plus ? "+" : "−"}${peso(t.amount)}</span>
+          </div>`;
+      }).join("");
+    }
+    function proofButton(uid, rid, req) {
+      if (!req.proof) return "";
+      const pid = `topup_${uid}_${rid}`;
+      docPreviewStore.set(pid, { title: `Proof • ${req.reference || ""}`, src: req.proof });
+      return `<button type="button" data-a="${escapeHTML(pid)}" onclick="openDocLightboxById(this.dataset.a)" class="px-2 py-1 rounded-md bg-white border border-slate-300 text-[10px] font-bold text-slate-700"><i class="fa-solid fa-image mr-1"></i>Proof</button>`;
+    }
+    function renderOperatorViews() {
+      if (isOperator) {
+        const uid = operatorProfile.uid, bal = myOperatorBalance();
+        document.getElementById("scope-op-balance").textContent = peso(bal);
+        document.getElementById("opw-balance").textContent = peso(bal);
+        const reqs = Object.entries(operatorTopups[uid] || {}).map(([k, v]) => ({ ...v, id: k })).filter((r) => r && r.createdAtMs).sort((a, b) => b.createdAtMs - a.createdAtMs);
+        document.getElementById("opw-requests").innerHTML = reqs.length ? reqs.map((r) => `
+          <div class="flex items-center justify-between gap-2 rounded-lg border border-slate-200 px-2 py-1.5">
+            <span class="min-w-0 truncate"><strong>${peso(r.amount)}</strong> <span class="text-slate-500">Ref ${escapeHTML(String(r.reference || "—"))} • ${escapeHTML(fmtWhen(r.createdAtMs))}</span></span>
+            ${topupStatusPill(r.status)}
+          </div>`).join("") : `<p class="text-slate-400">No requests yet.</p>`;
+        document.getElementById("opw-logs").innerHTML = operatorLogsHTML(uid);
+        return;
+      }
+      if (!isAdminLoggedIn) return;
+      const pending = [];
+      Object.entries(operatorTopups).forEach(([uid, reqs]) => Object.entries(reqs || {}).forEach(([rid, r]) => { if (r && r.status === "pending") pending.push({ uid, rid, r }); }));
+      pending.sort((a, b) => a.r.createdAtMs - b.r.createdAtMs);
+      const badge = document.getElementById("op-pending-badge");
+      badge.textContent = String(pending.length);
+      badge.classList.toggle("hidden", pending.length === 0);
+      document.getElementById("op-requests-count").textContent = String(pending.length);
+      document.getElementById("op-requests-list").innerHTML = pending.length ? pending.map(({ uid, rid, r }) => {
+        const op = operatorsMap[uid] || {};
+        return `<div class="rounded-xl border border-amber-200 bg-white p-2.5 flex items-center justify-between gap-2 flex-wrap text-[11px]">
+            <div class="min-w-0">
+              <p class="font-extrabold text-slate-900">${escapeHTML(op.name || "Operator")} <span class="font-bold text-emerald-700">• ${escapeHTML(op.area || "")}</span></p>
+              <p class="text-slate-600"><strong class="text-sm text-slate-900">${peso(r.amount)}</strong> • Ref ${escapeHTML(String(r.reference || "—"))} • ${escapeHTML(fmtWhen(r.createdAtMs))}${r.note ? " • " + escapeHTML(String(r.note)) : ""}</p>
+            </div>
+            <div class="flex items-center gap-1.5">
+              ${proofButton(uid, rid, r)}
+              <button type="button" data-u="${escapeHTML(uid)}" data-r="${escapeHTML(rid)}" onclick="decideTopup(this.dataset.u, this.dataset.r, true)" class="px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold">Approve</button>
+              <button type="button" data-u="${escapeHTML(uid)}" data-r="${escapeHTML(rid)}" onclick="decideTopup(this.dataset.u, this.dataset.r, false)" class="px-2.5 py-1.5 rounded-lg bg-red-50 hover:bg-red-100 border border-red-200 text-red-700 font-bold">Reject</button>
+            </div>
+          </div>`;
+      }).join("") : `<p class="text-[11px] text-slate-500">No pending requests.</p>`;
+      const ops = Object.entries(operatorsMap).map(([uid, o]) => ({ ...o, uid })).sort((a, b) => String(a.area).localeCompare(String(b.area)));
+      document.getElementById("op-list").innerHTML = ops.length ? ops.map((o) => {
+        const bal = Number((operatorWallets[o.uid] && operatorWallets[o.uid].balance) || 0);
+        const riders = allAccounts.filter((a) => String(a.role).toLowerCase() === "rider" && EHatud.areas.norm(a.area) === o.area).length;
+        return `<div class="rounded-xl border ${o.active ? "border-emerald-200 bg-emerald-50/40" : "border-slate-200 bg-slate-50"} p-3 space-y-2 text-xs" data-op="${escapeHTML(o.uid)}">
+            <div class="flex items-start justify-between gap-2">
+              <div class="min-w-0">
+                <p class="font-extrabold text-slate-900 truncate">${escapeHTML(o.name || "Operator")} ${o.active ? "" : `<span class="ml-1 px-1.5 py-0.5 rounded bg-slate-200 text-slate-700 text-[10px] font-extrabold uppercase">Inactive</span>`}</p>
+                <p class="text-[11px] text-slate-600 truncate">${escapeHTML(o.email || "")}</p>
+                <p class="text-[11px] font-bold text-emerald-800"><i class="fa-solid fa-location-dot mr-1"></i>${escapeHTML(o.area || "")} • ${riders} rider${riders === 1 ? "" : "s"}</p>
+              </div>
+              <div class="text-right shrink-0"><span class="text-[10px] font-bold uppercase text-slate-500 block">Wallet</span><strong class="text-sm text-slate-900">${peso(bal)}</strong></div>
+            </div>
+            <div class="flex items-center gap-1.5 flex-wrap">
+              <select data-u="${escapeHTML(o.uid)}" onchange="setOperatorArea(this.dataset.u, this.value)" aria-label="Operator area" class="min-h-[30px] px-1.5 rounded-md border border-slate-300 bg-white text-[11px] font-bold">
+                ${EHatud.areas.LIST.map((x) => `<option ${x === o.area ? "selected" : ""}>${escapeHTML(x)}</option>`).join("")}
+              </select>
+              <button type="button" data-u="${escapeHTML(o.uid)}" onclick="setOperatorActive(this.dataset.u, ${o.active ? "false" : "true"})" class="px-2.5 py-1.5 rounded-lg ${o.active ? "bg-amber-50 border border-amber-200 text-amber-800" : "bg-emerald-600 text-white"} font-bold text-[11px]">${o.active ? "Deactivate" : "Activate"}</button>
+              <button type="button" data-u="${escapeHTML(o.uid)}" onclick="sendOperatorReset(this.dataset.u)" class="px-2.5 py-1.5 rounded-lg bg-white border border-slate-300 text-slate-800 font-bold text-[11px]"><i class="fa-solid fa-key mr-1"></i>Reset Password</button>
+            </div>
+            <details><summary class="text-[11px] font-bold text-emerald-700 cursor-pointer">Wallet logs</summary><div class="mt-1 max-h-40 overflow-y-auto text-[11px]">${operatorLogsHTML(o.uid, 20)}</div></details>
+          </div>`;
+      }).join("") : `<p class="lg:col-span-2 p-4 text-center text-xs text-slate-400 bg-slate-50 rounded-xl border border-dashed border-slate-200">No operators yet.</p>`;
+    }
+    let opCreateBusy = false;
+    window.createOperator = async function (e) {
+      e.preventDefault();
+      if (!isAdminLoggedIn || opCreateBusy) return;
+      const name = document.getElementById("op-name").value.trim().replace(/\s+/g, " ").slice(0, 80);
+      const email = document.getElementById("op-email").value.trim().toLowerCase();
+      const password = document.getElementById("op-password").value;
+      const area = EHatud.areas.norm(document.getElementById("op-area").value);
+      if (!name || !email || password.length < 6 || !area) { showToast("Fill in name, email, a password of 6+ characters and the area.", "warning"); return; }
+      const taken = Object.values(operatorsMap).find((o) => o && o.active && o.area === area);
+      if (taken && !(await askConfirm(`${area} already has an active operator (${taken.name}). Add another one?`))) return;
+      opCreateBusy = true;
+      const btn = document.getElementById("btn-op-create"); if (btn) btn.disabled = true;
+      // A second Firebase app creates the login, so the Super Admin stays signed in here.
+      let tmp = null;
+      try {
+        tmp = initializeApp(firebaseApp.options, `op-create-${Date.now()}`);
+        const cred = await createUserWithEmailAndPassword(getAuth(tmp), email, password);
+        const uid = cred.user.uid;
+        const now = Date.now();
+        await update(ref(rtdb), {
+          [`e_hatud/operators/${uid}`]: { name, email, area, active: true, createdAtMs: now },
+          [`e_hatud/operator_wallets/${uid}`]: { balance: 0, updatedAtMs: now }
+        });
+        document.getElementById("op-create-form").reset();
+        showToast(`Operator ${name} created for ${area}. Give them the email and password.`, "success");
+      } catch (err) {
+        const code = String(err && err.code || "");
+        showToast(code === "auth/email-already-in-use" ? "That email already has an account." : code === "auth/invalid-email" ? "Invalid email address." : "Could not create the operator: " + (code || err.message), "error");
+      } finally {
+        if (tmp) { try { await signOut(getAuth(tmp)); } catch (e2) {} try { await deleteApp(tmp); } catch (e2) {} }
+        opCreateBusy = false; if (btn) btn.disabled = false;
+      }
+    };
+    function askConfirm(msg) { return Promise.resolve(window.confirm(msg)); }
+    window.setOperatorActive = async function (uid, active) {
+      if (!isAdminLoggedIn) return;
+      try { await set(ref(rtdb, `e_hatud/operators/${uid}/active`), Boolean(active)); showToast(active ? "Operator activated." : "Operator deactivated.", "success"); }
+      catch (e) { showToast("Could not update the operator: " + (e.code || e.message), "error"); }
+    };
+    window.setOperatorArea = async function (uid, value) {
+      if (!isAdminLoggedIn) return;
+      const area = EHatud.areas.norm(value);
+      if (!area) return;
+      try { await set(ref(rtdb, `e_hatud/operators/${uid}/area`), area); showToast(`Operator area set to ${area}.`, "success"); }
+      catch (e) { showToast("Could not update the operator: " + (e.code || e.message), "error"); }
+    };
+    window.sendOperatorReset = async function (uid) {
+      const o = operatorsMap[uid];
+      if (!isAdminLoggedIn || !o || !o.email) return;
+      try { await sendPasswordResetEmail(auth, o.email); showToast(`Password reset email sent to ${o.email}.`, "success"); }
+      catch (e) { showToast("Could not send the reset email: " + (e.code || e.message), "error"); }
+    };
+    const topupBusy = new Set();
+    window.decideTopup = async function (uid, reqId, approve) {
+      if (!isAdminLoggedIn || topupBusy.has(reqId)) return;
+      topupBusy.add(reqId);
+      try {
+        const reqRef = ref(rtdb, `e_hatud/operator_topups/${uid}/${reqId}`);
+        // Claim the request first so it can be decided only once.
+        const claim = await runTransaction(reqRef, (cur) => {
+          if (!cur || cur.status !== "pending") return;
+          return { ...cur, status: approve ? "approved" : "rejected", decidedAtMs: Date.now() };
+        });
+        if (!claim.committed) { showToast("This request was already decided.", "info"); return; }
+        const req = claim.snapshot.val();
+        if (!approve) { showToast("Request rejected.", "success"); return; }
+        const amount = r2(req.amount);
+        const at = Date.now();
+        const res = await runTransaction(ref(rtdb, `e_hatud/operator_wallets/${uid}`), (cur) => {
+          const w = cur || { balance: 0 };
+          return { ...w, balance: r2(Number(w.balance || 0) + amount), updatedAtMs: at };
+        });
+        const after = Number(res.snapshot.val() && res.snapshot.val().balance) || 0;
+        await set(ref(rtdb, `e_hatud/operator_tx/${uid}/L-${reqId}`), { type: "load", amount, balanceAfter: after, atMs: at, requestId: reqId, note: `Ref ${String(req.reference || "").slice(0, 60)}` });
+        showToast(`Approved ${peso(amount)} • Operator wallet ${peso(after)}`, "success");
+      } catch (e) {
+        showToast("Could not decide the request: " + (e.code || e.message), "error");
+      } finally {
+        topupBusy.delete(reqId);
+      }
+    };
+    function fileToDataURL(file, maxW = 1000, quality = 0.7) {
+      return new Promise((resolve, reject) => {
+        const img = new Image(), url = URL.createObjectURL(file);
+        img.onload = () => {
+          const k = Math.min(1, maxW / Math.max(img.width, img.height));
+          const c = document.createElement("canvas");
+          c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+          c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+          URL.revokeObjectURL(url);
+          resolve(c.toDataURL("image/jpeg", quality));
+        };
+        img.onerror = () => { URL.revokeObjectURL(url); reject(new Error("bad image")); };
+        img.src = url;
+      });
+    }
+    let topupRequestBusy = false;
+    window.submitTopupRequest = async function (e) {
+      e.preventDefault();
+      if (!isOperator || topupRequestBusy) return;
+      const amount = Math.round(Number(document.getElementById("opw-amount").value));
+      const reference = document.getElementById("opw-ref").value.trim().slice(0, 120);
+      const note = document.getElementById("opw-note").value.trim().slice(0, 300);
+      const file = document.getElementById("opw-proof").files[0];
+      if (!(amount >= 1 && amount <= 1000000) || !reference) { showToast("Enter the amount and the reference number.", "warning"); return; }
+      topupRequestBusy = true;
+      const btn = document.getElementById("btn-opw-request"); if (btn) btn.disabled = true;
+      try {
+        const req = { amount, reference, status: "pending", createdAtMs: Date.now(), operatorName: operatorProfile.name || "", area: scopeArea };
+        if (note) req.note = note;
+        if (file) {
+          try { req.proof = await fileToDataURL(file); } catch (err) { showToast("Could not read the photo. Sending without proof.", "warning"); }
+        }
+        await push(ref(rtdb, `e_hatud/operator_topups/${operatorProfile.uid}`), req);
+        document.getElementById("opw-request-form").reset();
+        showToast(`Request for ${peso(amount)} sent to the Super Admin.`, "success");
+      } catch (err) {
+        showToast("Could not send the request: " + (err.code || err.message), "error");
+      } finally {
+        topupRequestBusy = false; if (btn) btn.disabled = false;
+      }
+    };
+    // Operator → rider top-up: one multi-path write moves the amount from the operator's wallet to the
+    // rider's; the database rules accept it only when both balances change by the same amount.
+    async function operatorTopUpRider(rid, amountRaw, note) {
+      const amount = r2(amountRaw);
+      const acc = loadAccountsForAction().find((a) => String(a.id) === String(rid));
+      if (!acc || EHatud.areas.norm(acc.area) !== scopeArea) { showToast("You can only top up riders of your area.", "error"); return; }
+      walletBusy = true;
+      const btn = document.getElementById("btn-wallet-save"); if (btn) btn.disabled = true;
+      const uid = operatorProfile.uid;
+      try {
+        for (let attempt = 0; attempt < 3; attempt++) {
+          const [rs, os] = await Promise.all([get(ref(rtdb, `e_hatud/rider_wallets/${rid}/balance`)), get(ref(rtdb, `e_hatud/operator_wallets/${uid}/balance`))]);
+          const rOld = Number(rs.val() || 0), oOld = Number(os.val() || 0);
+          if (amount > oOld) { showToast(`Not enough balance in your wallet (${peso(oOld)}). Request load first.`, "warning"); return; }
+          const rNew = r2(rOld + amount), oNew = r2(oOld - (rNew - rOld));
+          const at = Date.now(), txId = `OP-${at}-${Math.random().toString(36).slice(2, 7)}`;
+          const riderName = cleanRiderName(acc.name || "Rider");
+          const rtx = { type: "topup", amount: r2(rNew - rOld), balanceAfter: rNew, atMs: at, by: uid, byName: operatorProfile.name || "Operator" };
+          const otx = { type: "transfer", amount: r2(rNew - rOld), riderId: String(rid), riderName, balanceAfter: oNew, atMs: at };
+          if (note) { rtx.note = note; otx.note = note; }
+          try {
+            await update(ref(rtdb), {
+              [`e_hatud/rider_wallets/${rid}/balance`]: rNew,
+              [`e_hatud/rider_wallets/${rid}/updatedAtMs`]: at,
+              [`e_hatud/operator_wallets/${uid}/balance`]: oNew,
+              [`e_hatud/operator_wallets/${uid}/updatedAtMs`]: at,
+              [`e_hatud/wallet_tx/${rid}/${txId}`]: rtx,
+              [`e_hatud/operator_tx/${uid}/${txId}`]: otx
+            });
+          } catch (err) {
+            // A balance changed in between (e.g. a trip deduction): read again and retry.
+            if (attempt < 2 && /PERMISSION_DENIED|permission/i.test(String(err.code || err.message))) continue;
+            throw err;
+          }
+          document.getElementById("wallet-modal").classList.add("hidden");
+          walletModalRiderId = null;
+          showToast(`Topped up ${riderName} ${peso(amount)} • Your wallet ${peso(oNew)}`, "success");
+          return;
+        }
+      } catch (err) {
+        showToast("Top-up failed: " + (err.code || err.message || err), "error");
+      } finally {
+        walletBusy = false; if (btn) btn.disabled = false;
+      }
     }
 
     window.setPassengerStatus = async function (passengerId, nextSuspended) {
@@ -1430,11 +1872,12 @@
     };
 
     function renderAdminView() {
-      if (!isAdminLoggedIn) return;
+      if (!isConsoleUser()) return;
 
-      const completed = allBookings.filter((b) => b.status === "completed");
-      const activeOrPending = allBookings.filter((b) => b.status === "pending" || b.status === "accepted");
-      const pendingRiders = allAccounts.filter((a) => String(a.role || "").toLowerCase() === "rider" && (a.approvalStatus || "pending") === "pending");
+      const bookingsInScope = scopedBookings();
+      const completed = bookingsInScope.filter((b) => b.status === "completed");
+      const activeOrPending = bookingsInScope.filter((b) => b.status === "pending" || b.status === "accepted");
+      const pendingRiders = scopedAccounts().filter((a) => String(a.role || "").toLowerCase() === "rider" && (a.approvalStatus || "pending") === "pending");
       const totalRevenue = completed.reduce((sum, r) => sum + Number(r.fare ?? r.meterFare ?? r.estimateFare ?? 0), 0);
 
       const onlineList = getOnlineRidersList();
@@ -1449,13 +1892,14 @@
       renderOnlineRidersMap();
       renderBookingsTab();
       renderAccountsTab();
+      renderOperatorViews();
     }
 
     window.renderBookingsTab = renderBookingsTab; // used by oninput on the search box (module scope is not global)
     function renderBookingsTab() {
       const listEl = document.getElementById("admin-bookings-list");
       const searchQ = String(document.getElementById("booking-search-input")?.value || "").trim().toLowerCase();
-      const filtered = allBookings.filter((b) => {
+      const filtered = scopedBookings().filter((b) => {
         const matchesStatus = bookingFilter === "ALL" || b.status === bookingFilter;
         if (!matchesStatus) return false;
         if (!searchQ) return true;
@@ -1486,7 +1930,7 @@
           cancelled: "bg-red-100 text-red-700"
         };
         const badgeClass = badgeMap[b.status] || "bg-slate-100 text-slate-700";
-        const canCancel = b.status === "pending" || b.status === "accepted";
+        const canCancel = isAdminLoggedIn && (b.status === "pending" || b.status === "accepted");
         const mtr = b.meterStartedAtMs && window.EHatud && EHatud.meter ? EHatud.meter.compute(b, {}) : null;
         const fareLine = mtr ? `
             <p class="text-[11px] text-slate-600 flex flex-wrap gap-x-2 gap-y-0.5">
@@ -1563,7 +2007,7 @@
     }
 
     function renderAccountsTab() {
-      const uniqueAccounts = deduplicateAccountsList(allAccounts);
+      const uniqueAccounts = deduplicateAccountsList(scopedAccounts());
 
       const passengers = uniqueAccounts.filter((acc) => {
         const role = String(acc.role || "passenger").trim().toLowerCase();
@@ -1573,6 +2017,8 @@
         const role = String(acc.role || "").trim().toLowerCase();
         return role === "rider";
       });
+      // Area Operators manage riders only.
+      if (isOperator) passengers.length = 0;
 
       document.getElementById("acc-count-riders").textContent = String(riders.length);
       document.getElementById("acc-count-passengers").textContent = String(passengers.length);
@@ -1583,7 +2029,7 @@
       const passengersBlock = document.getElementById("admin-passengers-block");
 
       ridersBlock.classList.toggle("hidden", accountFilter === "passenger");
-      passengersBlock.classList.toggle("hidden", accountFilter === "rider");
+      passengersBlock.classList.toggle("hidden", accountFilter === "rider" || isOperator);
 
       const ridersListEl = document.getElementById("admin-riders-list");
       if (riders.length === 0) {
@@ -1617,6 +2063,7 @@
                       <span class="font-extrabold text-slate-900 truncate">${escapeHTML(displayName)}</span>
                     </div>
                     <p class="text-[11px] text-slate-600 mt-0.5">${escapeHTML(acc.phone || "")}</p>
+                    ${riderAreaHTML(acc)}
                   </div>
                 </div>
               </div>
@@ -1653,7 +2100,7 @@
               ` : ""}
 
               ${!acc.orphan ? `
-                <div class="flex items-center gap-2 flex-wrap">
+                ${isAdminLoggedIn ? `<div class="flex items-center gap-2 flex-wrap">
                   <span class="text-[11px] font-bold text-slate-700">Rider Income:</span>
                   <div class="inline-flex rounded-lg border border-emerald-200 overflow-hidden" role="group" aria-label="Rider income share">
                     ${EHatud.income.PCTS.map((p) => {
@@ -1662,7 +2109,7 @@
                         class="px-2.5 py-1 text-[11px] font-extrabold transition cursor-pointer ${on ? "bg-emerald-600 text-white" : "bg-white text-emerald-800 hover:bg-emerald-50"}">${p}%</button>`;
                     }).join("")}
                   </div>
-                </div>
+                </div>` : ""}
                 <div class="rounded-lg border ${walletBalanceOf(String(acc.id)) <= 0 && EHatud.income.pct(acc) < 100 ? "border-red-200 bg-red-50/60" : "border-emerald-200 bg-white/70"} px-2.5 py-2 space-y-1.5">
                   <div class="flex items-center justify-between gap-2">
                     <span class="text-[11px] font-bold text-slate-700"><i class="fa-solid fa-wallet text-emerald-600 mr-1"></i>Wallet:
@@ -1680,7 +2127,7 @@
                 </div>
               ` : ""}
 
-              <div class="flex items-center gap-2 pt-1 flex-wrap">
+              ${isAdminLoggedIn ? `<div class="flex items-center gap-2 pt-1 flex-wrap">
                 ${!acc.orphan && status !== "approved" ? `
                   <button type="button" data-a="${escapeHTML(String(acc.id))}" onclick="setRiderApprovalStatus(this.dataset.a, 'approved')"
                     class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-[11px] transition cursor-pointer">
@@ -1704,7 +2151,7 @@
                   <i class="fa-solid fa-trash-can"></i>
                   <span>Delete</span>
                 </button>
-              </div>
+              </div>` : ""}
             </div>
           `;
         }).join("");
@@ -1802,6 +2249,19 @@
         if (!auth.currentUser) await signInAnonymously(auth);
         currentUser = auth.currentUser;
         isAdminLoggedIn = Boolean(currentUser && currentUser.email === ADMIN_EMAIL);
+        if (!isAdminLoggedIn && currentUser && !currentUser.isAnonymous) {
+          try {
+            const opSnap = await get(ref(rtdb, `e_hatud/operators/${currentUser.uid}`));
+            const op = opSnap.val();
+            if (op && op.active === true && EHatud.areas.norm(op.area)) {
+              isOperator = true;
+              operatorProfile = { ...op, uid: currentUser.uid };
+              scopeArea = EHatud.areas.norm(op.area);
+            } else if (op) {
+              showToast("This operator account is inactive. Contact the Super Admin.", "error");
+            }
+          } catch (e) {}
+        }
         syncAdminAuthUI();
         if (isAdminLoggedIn) { populateFareForm(); populateReleaseForm(); }
         if (!currentUser) throw new Error("No auth user");
@@ -1854,8 +2314,10 @@
         };
         let custAcc = {}, ridAcc = {};
         const mergeCloud = () => {
-          migrateLegacyCredentials(custAcc, ridAcc);
-          backfillRiderPhoneIndex(ridAcc);
+          if (isAdminLoggedIn) {
+            migrateLegacyCredentials(custAcc, ridAcc);
+            backfillRiderPhoneIndex(ridAcc);
+          }
           cloudAccounts = {};
           // Account records never carry password data into the admin UI or its local cache.
           Object.entries(custAcc).forEach(([k, x]) => { if (x && typeof x === "object") cloudAccounts[k] = { ...EHatud.creds.strip(x), role: "passenger" }; });
@@ -1864,10 +2326,28 @@
         };
         const accErr = (err) => { showToast("Cannot read accounts: " + (err.code || err.message), "error"); };
         if (isAdminLoggedIn) onValue(ref(rtdb, "e_hatud/customer_accounts"), (s) => { custAcc = s.val() || {}; mergeCloud(); }, accErr);
-        if (isAdminLoggedIn) onValue(ref(rtdb, "e_hatud/rider_accounts"), (s) => { ridAcc = s.val() || {}; mergeCloud(); }, accErr);
-        if (isAdminLoggedIn) onValue(ref(rtdb, "e_hatud/riders"), (s) => { presence = s.val() || {}; rebuildAccounts(); }, () => {});
-        if (isAdminLoggedIn) onValue(ref(rtdb, "e_hatud/rider_wallets"), (s) => { riderWallets = s.val() || {}; renderAdminView(); }, () => {});
-        if (isAdminLoggedIn) onValue(ref(rtdb, "e_hatud/wallet_tx"), (s) => { walletTx = s.val() || {}; renderAdminView(); }, () => {});
+        if (isConsoleUser()) onValue(ref(rtdb, "e_hatud/rider_accounts"), (s) => { ridAcc = s.val() || {}; mergeCloud(); }, accErr);
+        if (isConsoleUser()) onValue(ref(rtdb, "e_hatud/riders"), (s) => { presence = s.val() || {}; rebuildAccounts(); }, () => {});
+        if (isConsoleUser()) onValue(ref(rtdb, "e_hatud/rider_wallets"), (s) => { riderWallets = s.val() || {}; renderAdminView(); }, () => {});
+        if (isConsoleUser()) onValue(ref(rtdb, "e_hatud/wallet_tx"), (s) => { walletTx = s.val() || {}; renderAdminView(); }, () => {});
+        if (isAdminLoggedIn) {
+          onValue(ref(rtdb, "e_hatud/operators"), (s) => { operatorsMap = s.val() || {}; renderOperatorViews(); }, () => {});
+          onValue(ref(rtdb, "e_hatud/operator_wallets"), (s) => { operatorWallets = s.val() || {}; renderOperatorViews(); }, () => {});
+          onValue(ref(rtdb, "e_hatud/operator_topups"), (s) => { operatorTopups = s.val() || {}; renderOperatorViews(); }, () => {});
+          onValue(ref(rtdb, "e_hatud/operator_tx"), (s) => { operatorTx = s.val() || {}; renderOperatorViews(); }, () => {});
+        }
+        if (isOperator) {
+          const uid = operatorProfile.uid;
+          onValue(ref(rtdb, `e_hatud/operators/${uid}`), (s) => {
+            const op = s.val();
+            if (!op || op.active !== true || EHatud.areas.norm(op.area) !== scopeArea) { window.location.reload(); return; }
+            operatorProfile = { ...op, uid };
+            applyRoleUI();
+          }, () => {});
+          onValue(ref(rtdb, `e_hatud/operator_wallets/${uid}`), (s) => { operatorWallets = { [uid]: s.val() || {} }; renderOperatorViews(); }, () => {});
+          onValue(ref(rtdb, `e_hatud/operator_topups/${uid}`), (s) => { operatorTopups = { [uid]: s.val() || {} }; renderOperatorViews(); }, () => {});
+          onValue(ref(rtdb, `e_hatud/operator_tx/${uid}`), (s) => { operatorTx = { [uid]: s.val() || {} }; renderOperatorViews(); }, () => {});
+        }
         if (isAdminLoggedIn) onValue(ref(rtdb, "e_hatud/deleted_accounts"), (s) => {
           deletedAccountIds = new Map(Object.entries(s.val() || {}).map(([k, v]) => [String(k), v || {}]));
           rebuildAccounts();
@@ -1996,7 +2476,8 @@
         }
       });
 
-      return Array.from(merged.values());
+      // Riders of the current scope only (an operator's area, or the Super Admin's chosen area).
+      return Array.from(merged.values()).filter((r) => scopeArea === "ALL" || EHatud.areas.norm(r.area) === scopeArea);
     }
 
     function detectRiderArea(rider) {
