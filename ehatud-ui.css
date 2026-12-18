@@ -1046,7 +1046,7 @@ body.eh-book-fit #passenger-booking-card.eh-sugo-step1 #input-sugo-message {
 .eh-operator-mode #admin-scope-bar { flex-wrap: nowrap; }
 .eh-operator-mode #admin-scope-bar > div:first-child { flex: 1 1 auto; }
 .eh-operator-mode #scope-op-wallet { white-space: nowrap; padding: .25rem .625rem; border-radius: 9999px; background: #ecfdf5; border: 1px solid #a7f3d0; color: #065f46; }
-#opw-request-box > summary::-webkit-details-marker { display: none; }
+#opw-request-box > summary::-webkit-details-marker, #op-create-box > summary::-webkit-details-marker { display: none; }
 @media (max-width: 1023.98px) {
   /* Four tabs (Live Riders, Bookings, My Riders, Wallet) in one equal row. */
   .eh-operator-mode #admin-sidebar > button,
@@ -1081,3 +1081,25 @@ body.eh-book-fit #passenger-booking-card.eh-sugo-step1 #input-sugo-message {
 /* Scope bar sits first in the content; keep the KPI card styling off its inner groups. */
 .eh-admin #admin-app-content #admin-scope-bar > div:not(#scope-op-wallet) { padding: 0; box-shadow: none; border-radius: 0; background: transparent; }
 #admin-header-areas.hidden { display: none !important; }
+
+/* ---- v50: Admin on phones fits one screen. Header, scope bar, KPIs and the tab grid stay put;
+   only the active panel scrolls inside the space that is left. Desktop is unchanged. ---- */
+@media (max-width: 1023.98px) {
+  body.eh-admin:has(#admin-app-content:not(.hidden)) { height: 100vh; height: 100dvh; min-height: 0; overflow: hidden; }
+  body.eh-admin:has(#admin-app-content:not(.hidden)) > div:has(> header.eh-header) { height: 100vh; height: 100dvh; min-height: 0; overflow: hidden; }
+  .eh-admin main:has(> #admin-app-content:not(.hidden)) { flex: 1 1 auto; min-height: 0; overflow: hidden; display: flex; flex-direction: column; padding: 8px 10px 6px; }
+  .eh-admin main:has(> #admin-app-content:not(.hidden)) > * { margin-top: 0 !important; margin-bottom: 0 !important; }
+  .eh-admin #admin-app-content:not(.hidden) { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; gap: 6px; padding-bottom: 0; }
+  .eh-admin #admin-app-content:not(.hidden) > * { margin-top: 0 !important; margin-bottom: 0 !important; flex-shrink: 0; }
+  .eh-admin #admin-app-content:not(.hidden) > div:has(> #admin-sidebar) { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; align-items: stretch; gap: 6px; }
+  .eh-admin #admin-sidebar { flex-shrink: 0; }
+  .eh-admin #admin-sidebar + div { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; border-radius: 1rem; }
+  .eh-admin #admin-sidebar + div > * { margin-top: 0 !important; }
+  .eh-admin #admin-scope-bar { padding-top: 6px; padding-bottom: 6px; }
+  /* Super Admin: all 8 tabs in two rows of four. */
+  .eh-admin:not(.eh-operator-mode) #admin-sidebar > button,
+  .eh-admin:not(.eh-operator-mode) #admin-sidebar > button:nth-child(n + 5) { grid-column: span 3 / span 3; }
+  .eh-admin #admin-sidebar > button { min-height: 46px; padding-top: 4px; padding-bottom: 4px; gap: 2px; font-size: 10.5px; }
+  .eh-admin #admin-kpis > div { padding-top: .3rem !important; padding-bottom: .3rem !important; }
+  body.eh-admin:has(#admin-app-content:not(.hidden)) #admin-footer { flex-shrink: 0; padding-top: 5px; padding-bottom: calc(5px + var(--eh-safe-bottom, 0px)); }
+}
