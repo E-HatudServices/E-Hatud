@@ -1080,3 +1080,4 @@ body.eh-book-fit #passenger-booking-card.eh-sugo-step1 #input-sugo-message {
 }
 /* Scope bar sits first in the content; keep the KPI card styling off its inner groups. */
 .eh-admin #admin-app-content #admin-scope-bar > div:not(#scope-op-wallet) { padding: 0; box-shadow: none; border-radius: 0; background: transparent; }
+#admin-header-areas.hidden { display: none !important; }
