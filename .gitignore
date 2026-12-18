@@ -1,3 +1,12 @@
 *-debug.log
 node_modules/
 .firebase/
+# Android build output and signing keys (never commit keys)
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
+*.jks
+*.keystore
+*.p12
+keystore*.b64

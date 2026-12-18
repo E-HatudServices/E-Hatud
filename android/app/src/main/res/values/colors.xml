@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="eh_status_bar">#059669</color>
+    <color name="eh_nav_bar">#FFFFFF</color>
+    <color name="eh_splash_bg">#F1F5F9</color>
+    <color name="ic_launcher_background">#F1F5F9</color>
+</resources>
