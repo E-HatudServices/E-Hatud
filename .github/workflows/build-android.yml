@@ -1,6 +1,6 @@
 name: Build Android
 
-# Builds the Customer (click.ehatud.customer) and Rider (click.ehatud.rider)
+# Builds the Customer (click.ehatud.customer), Rider (click.ehatud.rider) and Admin (click.ehatud.admin)
 # release bundles (.aab) for the Play Store, plus release APKs (.apk) that testers
 # can install directly on a phone (free testing without the Play Store). Signing uses GitHub Secrets only:
 #   ANDROID_KEYSTORE_BASE64, ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS, ANDROID_KEY_PASSWORD
@@ -133,6 +133,14 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
+      - name: Upload Admin bundle
+        uses: actions/upload-artifact@v6
+        with:
+          name: ehatud-admin-${{ env.VERSION_NAME }}-${{ env.VERSION_CODE }}${{ steps.keystore.outputs.signed != 'true' && '-UNSIGNED' || '' }}
+          path: android/app/build/outputs/bundle/adminRelease/*.aab
+          if-no-files-found: error
+          retention-days: 14
+
       - name: Upload Customer APK (for testers)
         uses: actions/upload-artifact@v6
         with:
@@ -149,12 +157,21 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
+      - name: Upload Admin APK
+        uses: actions/upload-artifact@v6
+        with:
+          name: ehatud-admin-${{ env.VERSION_NAME }}-${{ env.VERSION_CODE }}-apk${{ steps.keystore.outputs.signed != 'true' && '-UNSIGNED' || '' }}
+          path: android/app/build/outputs/apk/admin/release/*.apk
+          if-no-files-found: error
+          retention-days: 14
+
       - name: Prepare release APKs
         if: inputs.publish_release && steps.keystore.outputs.signed == 'true'
         run: |
           mkdir -p release
           cp android/app/build/outputs/apk/customer/release/app-customer-release.apk "release/E-Hatud-$VERSION_NAME.apk"
           cp android/app/build/outputs/apk/rider/release/app-rider-release.apk "release/E-Hatud-Rider-$VERSION_NAME.apk"
+          cp android/app/build/outputs/apk/admin/release/app-admin-release.apk "release/E-Hatud-Admin-$VERSION_NAME.apk"
           ls -l release
 
       - name: Upload release APKs
@@ -201,6 +218,7 @@ jobs:
             echo
             echo "- E-Hatud (Customer): $BASE/E-Hatud-$VERSION_NAME.apk"
             echo "- E-Hatud Rider: $BASE/E-Hatud-Rider-$VERSION_NAME.apk"
+            echo "- E-Hatud Admin: $BASE/E-Hatud-Admin-$VERSION_NAME.apk"
           } > notes.md
           gh release create "$TAG" release/*.apk \
             --repo "$GITHUB_REPOSITORY" \
@@ -210,3 +228,4 @@ jobs:
             --prerelease
           echo "Customer APK: $BASE/E-Hatud-$VERSION_NAME.apk" >> "$GITHUB_STEP_SUMMARY"
           echo "Rider APK: $BASE/E-Hatud-Rider-$VERSION_NAME.apk" >> "$GITHUB_STEP_SUMMARY"
+          echo "Admin APK: $BASE/E-Hatud-Admin-$VERSION_NAME.apk" >> "$GITHUB_STEP_SUMMARY"

@@ -36,6 +36,12 @@ android {
             resValue "string", "app_name", "E-Hatud Rider"
             manifestPlaceholders += [launchPath: "/rider.html"]
         }
+        admin {
+            dimension "app"
+            applicationId "click.ehatud.admin"
+            resValue "string", "app_name", "E-Hatud Admin"
+            manifestPlaceholders += [launchPath: "/admin.html"]
+        }
     }
 
     signingConfigs {
