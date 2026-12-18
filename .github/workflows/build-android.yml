@@ -90,7 +90,7 @@ jobs:
           done
 
       - name: Upload Customer bundle
-        uses: actions/upload-artifact@v5
+        uses: actions/upload-artifact@v6
         with:
           name: ehatud-customer-${{ env.VERSION_NAME }}-${{ env.VERSION_CODE }}${{ steps.keystore.outputs.signed != 'true' && '-UNSIGNED' || '' }}
           path: android/app/build/outputs/bundle/customerRelease/*.aab
@@ -98,7 +98,7 @@ jobs:
           retention-days: 14
 
       - name: Upload Rider bundle
-        uses: actions/upload-artifact@v5
+        uses: actions/upload-artifact@v6
         with:
           name: ehatud-rider-${{ env.VERSION_NAME }}-${{ env.VERSION_CODE }}${{ steps.keystore.outputs.signed != 'true' && '-UNSIGNED' || '' }}
           path: android/app/build/outputs/bundle/riderRelease/*.aab
