@@ -29,7 +29,11 @@ secrets they build UNSIGNED bundles as a compile check.
 
 ## Free testing with the APK (no Play Store)
 
-1. Download the `…-apk` artifact (a `.zip`) and unzip it to get the `.apk`.
+1. Easiest: run the workflow on `main` with **Publish release** checked. It creates a
+   GitHub Release `v<version name>` with direct links (no login, no unzip):
+   `https://github.com/E-HatudServices/E-Hatud/releases/download/v<version>/E-Hatud-<version>.apk`
+   and `…/E-Hatud-Rider-<version>.apk`. Use a new version name each time.
+   Otherwise, download the `…-apk` artifact (a `.zip`) and unzip it to get the `.apk`.
 2. Send the `.apk` to testers (Messenger, Google Drive, etc.).
 3. On the tester's phone: open the `.apk`, allow "Install unknown apps" for the app
    that opened it (Chrome, Files, Messenger), then tap Install.
