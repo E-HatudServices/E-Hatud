@@ -224,7 +224,7 @@
         <div>
           <span class="text-[10px] font-extrabold uppercase tracking-wider px-2 py-0.5 rounded bg-slate-100 text-slate-800">Restricted Access</span>
           <h2 class="text-lg font-extrabold text-slate-900 mt-1">Admin Log In</h2>
-          <p class="text-xs text-slate-500">Super Admin: enter the admin passcode only. Area Operator: enter your email and password.</p>
+          <p class="text-xs text-slate-500">Super Admin: enter the admin password only. Area Operator: enter your email and password.</p>
         </div>
 
         <form id="admin-login-form" onsubmit="handleAdminLogin(event)" class="space-y-3">
@@ -234,9 +234,12 @@
               class="w-full min-h-[44px] px-3.5 py-2 rounded-xl bg-white border border-slate-200 focus:border-emerald-600 text-sm text-slate-900 outline-none" />
           </div>
           <div>
-            <label class="block text-xs font-bold text-slate-700 mb-1">Password / Passcode *</label>
+            <label for="admin-passcode-input" class="block text-xs font-bold text-slate-700 mb-1">Password *</label>
             <input type="password" id="admin-passcode-input" required placeholder="Enter password" autocomplete="current-password"
               class="w-full min-h-[44px] px-3.5 py-2 rounded-xl bg-white border border-slate-200 focus:border-emerald-600 text-sm text-slate-900 outline-none" />
+            <div class="mt-1.5 flex justify-end">
+              <button type="button" id="btn-admin-forgot-password" class="eh-forgot-link" onclick="sendOperatorForgotPassword()">Forgot Password?</button>
+            </div>
           </div>
           <button type="submit"
             class="w-full min-h-[48px] px-4 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-extrabold text-sm shadow-sm flex items-center justify-center gap-2 transition cursor-pointer">
@@ -265,7 +268,7 @@
             </select>
           </div>
           <div id="scope-op-wallet" class="hidden text-xs font-bold text-slate-700">
-            <i class="fa-solid fa-wallet text-emerald-600 mr-1"></i>My Wallet: <strong id="scope-op-balance" class="text-sm text-slate-900">₱0</strong>
+            <i class="fa-solid fa-wallet text-emerald-600 mr-1"></i>Wallet <strong id="scope-op-balance" class="text-sm text-slate-900">₱0</strong>
           </div>
         </section>
 
@@ -276,7 +279,7 @@
             <span id="kpi-online-riders" class="text-lg lg:text-xl font-extrabold text-emerald-600 mt-0.5 block">0</span>
           </div>
           <div class="bg-white rounded-2xl border border-slate-200/90 p-3.5 shadow-xs">
-            <span class="text-[10px] font-bold uppercase text-slate-400 block">Total Fare</span>
+            <span id="revenue-label" class="text-[10px] font-bold uppercase text-slate-400 block">Total Fare</span>
             <span id="kpi-revenue" class="text-lg lg:text-xl font-extrabold text-emerald-700 mt-0.5 block">₱0</span>
             <span id="admin-company-share" class="text-[10px] font-bold text-slate-500 block">E-Hatud ₱0</span>
           </div>
@@ -385,26 +388,28 @@
             </section>
 
             <!-- AREA OPERATOR: MY WALLET -->
-            <section id="admin-tab-opwallet" class="hidden bg-white rounded-2xl border border-slate-200/90 p-4 lg:p-5 shadow-xs space-y-4">
-              <div class="flex items-center justify-between gap-2 flex-wrap">
-                <div>
-                  <h2 class="text-sm font-extrabold text-slate-900">My Wallet</h2>
-                  <p class="text-[11px] text-slate-500">Request load from the Super Admin, then top up the riders of your area from this wallet.</p>
+            <section id="admin-tab-opwallet" class="hidden bg-white rounded-2xl border border-slate-200/90 p-4 lg:p-5 shadow-xs space-y-3">
+              <div>
+                <h2 class="text-sm font-extrabold text-slate-900">My Wallet</h2>
+                <p class="text-[11px] text-slate-500">Top up the riders of your area from this wallet. Request load from the Super Admin when it runs low.</p>
+              </div>
+              <div class="grid grid-cols-2 gap-2.5">
+                <div class="rounded-xl bg-emerald-600 text-white px-3.5 py-3">
+                  <span class="text-[10px] font-bold uppercase tracking-wider text-emerald-100 block">Balance</span>
+                  <span id="opw-balance" class="text-2xl font-extrabold leading-tight block">₱0</span>
                 </div>
-                <div class="flex items-stretch gap-2">
-                  <div class="rounded-xl bg-white border border-emerald-200 px-3 py-2 text-right">
-                    <span class="text-[10px] font-bold uppercase text-emerald-800 block">Commission earned</span>
-                    <span id="opw-commission" class="text-xl font-extrabold text-slate-900">₱0</span>
-                    <span class="text-[10px] text-slate-500 block">Half of E-Hatud's share of your riders' trips</span>
-                  </div>
-                  <div class="rounded-xl bg-emerald-50 border border-emerald-200 px-3 py-2 text-right">
-                    <span class="text-[10px] font-bold uppercase text-emerald-800 block">Balance</span>
-                    <span id="opw-balance" class="text-xl font-extrabold text-emerald-700">₱0</span>
-                  </div>
+                <div class="rounded-xl bg-emerald-50 border border-emerald-200 px-3.5 py-3">
+                  <span class="text-[10px] font-bold uppercase tracking-wider text-emerald-800 block">Commission</span>
+                  <span id="opw-commission" class="text-2xl font-extrabold leading-tight text-slate-900 block">₱0</span>
+                  <span class="text-[10px] text-slate-500 block leading-snug">5% of your riders' trips</span>
                 </div>
               </div>
-              <form id="opw-request-form" onsubmit="submitTopupRequest(event)" class="rounded-2xl border border-slate-200 bg-slate-50/70 p-3 grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
-                <h3 class="sm:col-span-2 text-[11px] font-extrabold uppercase tracking-wider text-slate-700">Request Load</h3>
+              <details id="opw-request-box" class="rounded-2xl border border-slate-200 bg-slate-50/70 group">
+                <summary class="list-none cursor-pointer select-none px-3 py-2.5 flex items-center justify-between gap-2 text-xs font-extrabold text-slate-800">
+                  <span><i class="fa-solid fa-circle-plus text-emerald-600 mr-1.5"></i>Request Load</span>
+                  <i class="fa-solid fa-chevron-down text-slate-400 transition group-open:rotate-180"></i>
+                </summary>
+              <form id="opw-request-form" onsubmit="submitTopupRequest(event)" class="px-3 pb-3 grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
                 <label class="block"><span class="font-bold text-slate-700">Amount (₱) *</span>
                   <input id="opw-amount" type="number" inputmode="numeric" min="1" max="1000000" step="1" required placeholder="1000" class="mt-1 w-full min-h-[40px] rounded-xl border border-slate-300 px-3 py-2 text-base font-extrabold outline-none focus:border-emerald-500" /></label>
                 <label class="block"><span class="font-bold text-slate-700">Reference No. *</span>
@@ -417,13 +422,14 @@
                   <button type="submit" id="btn-opw-request" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-xs shadow-sm transition"><i class="fa-solid fa-paper-plane mr-1"></i>Send Request</button>
                 </div>
               </form>
+              </details>
               <div class="grid grid-cols-1 lg:grid-cols-2 gap-3">
                 <div class="rounded-2xl border border-slate-200 p-3 space-y-2">
                   <h3 class="text-[11px] font-extrabold uppercase tracking-wider text-slate-700">My Load Requests</h3>
                   <div id="opw-requests" class="space-y-1.5 max-h-80 overflow-y-auto text-[11px]"></div>
                 </div>
                 <div class="rounded-2xl border border-slate-200 p-3 space-y-2">
-                  <h3 class="text-[11px] font-extrabold uppercase tracking-wider text-slate-700">Top-up Logs</h3>
+                  <h3 class="text-[11px] font-extrabold uppercase tracking-wider text-slate-700">Wallet Activity</h3>
                   <div id="opw-logs" class="max-h-80 overflow-y-auto text-[11px]"></div>
                 </div>
               </div>
@@ -503,10 +509,10 @@
             <section id="admin-tab-accounts" class="hidden bg-white rounded-2xl border border-slate-200/90 p-4 lg:p-5 shadow-xs space-y-4">
               <div class="flex items-center justify-between gap-2 flex-wrap">
                 <div>
-                  <h2 class="text-sm font-extrabold text-slate-900">Registered Accounts</h2>
-                  <p class="text-[11px] text-slate-500">Approve new riders and view separate rider/passenger counts.</p>
+                  <h2 id="acc-title" class="text-sm font-extrabold text-slate-900">Registered Accounts</h2>
+                  <p id="acc-subtitle" class="text-[11px] text-slate-500">Approve new riders and view separate rider/passenger counts.</p>
                 </div>
-                <div class="flex gap-1">
+                <div class="flex gap-1" data-super-only>
                   <button type="button" onclick="setAccountFilter('ALL')" data-acc-filter="ALL"
                     class="acc-filter-btn px-2.5 py-1 rounded-lg text-[10px] font-bold bg-slate-900 text-white cursor-pointer">Both</button>
                   <button type="button" onclick="setAccountFilter('rider')" data-acc-filter="rider"
@@ -516,7 +522,7 @@
                 </div>
               </div>
 
-              <div class="grid grid-cols-2 gap-2.5 lg:gap-4">
+              <div class="grid grid-cols-2 gap-2.5 lg:gap-4" data-super-only>
                 <div class="rounded-xl border border-emerald-200 bg-emerald-50/80 p-3">
                   <span class="text-[10px] font-extrabold uppercase tracking-wider text-emerald-800 block">Riders</span>
                   <span id="acc-count-riders" class="text-xl font-extrabold text-emerald-900 mt-0.5 block">0</span>
@@ -965,6 +971,33 @@
       window.location.reload();
     };
 
+    // Area Operators reset their own password by email (Firebase sends the link). The Super Admin password is
+    // not reset here.
+    let forgotBusy = false;
+    window.sendOperatorForgotPassword = async function () {
+      const emailEl = document.getElementById("admin-email-input");
+      const email = String((emailEl && emailEl.value) || "").trim().toLowerCase();
+      if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+        showToast("Enter your operator email first, then tap Forgot Password.", "warning");
+        if (emailEl) emailEl.focus();
+        return;
+      }
+      if (email === ADMIN_EMAIL) { showToast("The Super Admin password cannot be reset here.", "warning"); return; }
+      if (forgotBusy || !auth) return;
+      forgotBusy = true;
+      const btn = document.getElementById("btn-admin-forgot-password"); if (btn) btn.disabled = true;
+      try {
+        await sendPasswordResetEmail(auth, email);
+        showToast(`If ${email} is an operator account, a password reset link was sent to it. Check your inbox and spam folder.`, "success");
+      } catch (err) {
+        const code = String(err && err.code || "");
+        if (code === "auth/user-not-found") showToast(`If ${email} is an operator account, a password reset link was sent to it. Check your inbox and spam folder.`, "success");
+        else showToast(code === "auth/invalid-email" ? "Invalid email address." : code === "auth/too-many-requests" ? "Too many tries. Please wait a few minutes." : "Could not send the reset email: " + (code || err.message), "error");
+      } finally {
+        forgotBusy = false; if (btn) btn.disabled = false;
+      }
+    };
+
     window.logoutAdmin = async function () {
       try { await signOut(auth); } catch (e) {}
       window.location.reload();
@@ -1250,6 +1283,15 @@
       fixed.classList.toggle("hidden", !op);
       document.getElementById("scope-area-select").classList.toggle("hidden", Boolean(op));
       document.getElementById("scope-op-wallet").classList.toggle("hidden", !op);
+      // Operator console: a simpler layout (see .eh-operator-mode in ehatud-ui.css) and wording for their riders.
+      document.body.classList.toggle("eh-operator-mode", Boolean(op));
+      document.getElementById("acc-title").textContent = op ? "My Riders" : "Registered Accounts";
+      document.getElementById("acc-subtitle").textContent = op ? `Riders of ${scopeArea}. Top up their wallets from your wallet.` : "Approve new riders and view separate rider/passenger counts.";
+      document.getElementById("revenue-label").textContent = op ? "Area Fares" : "Total Fare";
+      const accTab = document.querySelector('[data-admin-tab="accounts"] span');
+      if (accTab) accTab.textContent = op ? "My Riders" : "Accounts";
+      const walletTab = document.querySelector('[data-admin-tab="opwallet"] span');
+      if (walletTab) walletTab.textContent = op ? "Wallet" : "My Wallet";
     }
     function topupStatusPill(st) {
       const c = st === "approved" ? "bg-emerald-100 text-emerald-800 border-emerald-200" : st === "rejected" ? "bg-red-100 text-red-700 border-red-200" : "bg-amber-100 text-amber-800 border-amber-300";
@@ -1553,6 +1595,7 @@
         }
         await push(ref(rtdb, `e_hatud/operator_topups/${operatorProfile.uid}`), req);
         document.getElementById("opw-request-form").reset();
+        document.getElementById("opw-request-box").open = false;
         showToast(`Request for ${peso(amount)} sent to the Super Admin.`, "success");
       } catch (err) {
         showToast("Could not send the request: " + (err.code || err.message), "error");
