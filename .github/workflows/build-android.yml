@@ -7,6 +7,8 @@ name: Build Android
 # Manual runs (workflow_dispatch) require all four and fail without them.
 # Push / pull request runs without the secrets build UNSIGNED bundles and APKs as a compile check.
 # Unsigned APKs cannot be installed; only signed APKs (manual runs) are for testers.
+# A manual run on main with "publish_release" checked also creates a GitHub Release
+# (tag v<version_name>, marked pre-release) with both APKs, giving direct download links.
 
 on:
   workflow_dispatch:
@@ -19,6 +21,11 @@ on:
         description: "Version code (whole number, must go up each upload). Empty = run number."
         required: false
         default: ""
+      publish_release:
+        description: "Publish the APKs as a GitHub Release (tag v<version name>, main only)"
+        type: boolean
+        required: false
+        default: false
   push:
     paths:
       - "android/**"
@@ -41,6 +48,8 @@ jobs:
   bundle:
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    outputs:
+      signed: ${{ steps.keystore.outputs.signed }}
     env:
       VERSION_NAME: ${{ inputs.version_name || '1.0.0' }}
       VERSION_CODE: ${{ inputs.version_code || github.run_number }}
@@ -140,6 +149,64 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
+      - name: Prepare release APKs
+        if: inputs.publish_release && steps.keystore.outputs.signed == 'true'
+        run: |
+          mkdir -p release
+          cp android/app/build/outputs/apk/customer/release/app-customer-release.apk "release/E-Hatud-$VERSION_NAME.apk"
+          cp android/app/build/outputs/apk/rider/release/app-rider-release.apk "release/E-Hatud-Rider-$VERSION_NAME.apk"
+          ls -l release
+
+      - name: Upload release APKs
+        if: inputs.publish_release && steps.keystore.outputs.signed == 'true'
+        uses: actions/upload-artifact@v6
+        with:
+          name: release-apks
+          path: release/*.apk
+          if-no-files-found: error
+          retention-days: 1
+
       - name: Remove temporary keystore
         if: always()
         run: rm -f "$RUNNER_TEMP/upload.jks"
+
+  release:
+    # Runs only for a manual run on main with "publish_release" checked and signed APKs.
+    needs: bundle
+    if: github.event_name == 'workflow_dispatch' && inputs.publish_release && github.ref == 'refs/heads/main' && needs.bundle.outputs.signed == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    env:
+      VERSION_NAME: ${{ inputs.version_name }}
+      VERSION_CODE: ${{ inputs.version_code || github.run_number }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: release-apks
+          path: release
+
+      - name: Create GitHub Release
+        run: |
+          TAG="v$VERSION_NAME"
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "::error::Release $TAG already exists. Use a new version name."
+            exit 1
+          fi
+          BASE="https://github.com/$GITHUB_REPOSITORY/releases/download/$TAG"
+          {
+            echo "Test build $VERSION_NAME (version code $VERSION_CODE). Install on Android: open the link, then allow \"Install unknown apps\"."
+            echo
+            echo "- E-Hatud (Customer): $BASE/E-Hatud-$VERSION_NAME.apk"
+            echo "- E-Hatud Rider: $BASE/E-Hatud-Rider-$VERSION_NAME.apk"
+          } > notes.md
+          gh release create "$TAG" release/*.apk \
+            --repo "$GITHUB_REPOSITORY" \
+            --target "$GITHUB_SHA" \
+            --title "E-Hatud $VERSION_NAME (test)" \
+            --notes-file notes.md \
+            --prerelease
+          echo "Customer APK: $BASE/E-Hatud-$VERSION_NAME.apk" >> "$GITHUB_STEP_SUMMARY"
+          echo "Rider APK: $BASE/E-Hatud-Rider-$VERSION_NAME.apk" >> "$GITHUB_STEP_SUMMARY"
