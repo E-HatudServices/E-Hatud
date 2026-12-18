@@ -100,6 +100,25 @@
     </div>
   </div>
 
+  <!-- Quick actions (scope bar): Add Area to an operator, or pick a rider to top up. -->
+  <div id="quick-modal" onclick="closeQuickAction(event)"
+    class="hidden fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm p-4 flex items-center justify-center">
+    <form id="quick-form" onsubmit="submitQuickAction(event)" onclick="event.stopPropagation()" class="bg-white rounded-2xl border border-slate-200 shadow-2xl max-w-sm w-full overflow-hidden">
+      <div class="flex items-center justify-between px-4 py-3 bg-slate-900 text-white">
+        <span id="quick-title" class="text-xs font-extrabold uppercase tracking-wider">Add Area</span>
+        <button type="button" onclick="closeQuickAction()" aria-label="Close" class="w-8 h-8 rounded-lg hover:bg-white/10 font-extrabold">✕</button>
+      </div>
+      <div class="p-4 space-y-3 text-xs">
+        <label class="block"><span id="quick-label-1" class="font-bold text-slate-700">Operator</span>
+          <select id="quick-select-1" onchange="syncQuickAction()" class="mt-1 w-full min-h-[42px] rounded-xl border border-slate-300 bg-white px-2.5 text-sm font-bold outline-none focus:border-emerald-500"></select></label>
+        <label id="quick-field-2" class="block"><span class="font-bold text-slate-700">Area to add</span>
+          <select id="quick-select-2" class="mt-1 w-full min-h-[42px] rounded-xl border border-slate-300 bg-white px-2.5 text-sm font-bold outline-none focus:border-emerald-500"></select></label>
+        <p id="quick-hint" class="text-[11px] text-slate-500"></p>
+        <button type="submit" id="btn-quick-go" class="w-full min-h-[44px] rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-sm">Add Area</button>
+      </div>
+    </form>
+  </div>
+
   <!-- Rider Wallet Top-up / Correction Modal -->
   <div id="wallet-modal" onclick="closeWalletModal(event)"
     class="hidden fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm p-4 flex items-center justify-center">
@@ -257,8 +276,14 @@
           <div class="flex items-center gap-2 min-w-0">
             <i class="fa-solid fa-location-dot text-emerald-600"></i>
             <span id="scope-role-label" class="text-[11px] font-extrabold uppercase tracking-wider text-slate-500">Super Admin</span>
-            <span id="scope-all-note" class="text-xs font-bold text-slate-700">All areas • set areas in Operators</span>
+            <span id="scope-all-note" class="text-xs font-bold text-slate-700">All areas</span>
             <span id="scope-area-fixed" class="hidden text-sm font-extrabold text-slate-900 truncate"></span>
+          </div>
+          <div id="quick-actions" class="flex items-center gap-1.5 shrink-0">
+            <button type="button" id="btn-quick-add-area" data-super-only onclick="openQuickAction('area')"
+              class="min-h-[34px] px-3 rounded-full border border-emerald-300 bg-white text-emerald-800 text-xs font-extrabold flex items-center gap-1.5 cursor-pointer hover:bg-emerald-50 transition"><i class="fa-solid fa-map-location-dot"></i><span>Add Area</span></button>
+            <button type="button" id="btn-quick-topup" onclick="openQuickAction('topup')"
+              class="min-h-[34px] px-3 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold flex items-center gap-1.5 cursor-pointer transition shadow-sm"><i class="fa-solid fa-wallet"></i><span>Top Up</span></button>
           </div>
           <div id="scope-op-wallet" class="hidden text-xs font-bold text-slate-700">
             <i class="fa-solid fa-wallet text-emerald-600 mr-1"></i>Wallet <strong id="scope-op-balance" class="text-sm text-slate-900">₱0</strong>
@@ -266,18 +291,18 @@
         </section>
 
         <!-- KPI Summary Grid -->
-        <section class="grid grid-cols-2 lg:grid-cols-5 gap-2.5 lg:gap-3.5">
+        <section id="admin-kpis" class="grid grid-cols-2 lg:grid-cols-5 gap-2.5 lg:gap-3.5">
           <div class="bg-white rounded-2xl border border-slate-200/90 p-3.5 shadow-xs">
-            <span class="text-[10px] font-bold uppercase text-slate-400 block">Online Riders</span>
+            <span class="text-[10px] font-bold uppercase text-slate-400 block">Online</span>
             <span id="kpi-online-riders" class="text-lg lg:text-xl font-extrabold text-emerald-600 mt-0.5 block">0</span>
           </div>
-          <div class="bg-white rounded-2xl border border-slate-200/90 p-3.5 shadow-xs">
+          <div class="eh-kpi-fare bg-white rounded-2xl border border-slate-200/90 p-3.5 shadow-xs">
             <span id="revenue-label" class="text-[10px] font-bold uppercase text-slate-400 block">Total Fare</span>
             <span id="kpi-revenue" class="text-lg lg:text-xl font-extrabold text-emerald-700 mt-0.5 block">₱0</span>
             <span id="admin-company-share" class="text-[10px] font-bold text-slate-500 block">E-Hatud ₱0</span>
           </div>
           <div class="bg-white rounded-2xl border border-slate-200/90 p-3.5 shadow-xs">
-            <span class="text-[10px] font-bold uppercase text-slate-400 block">Active / Pend</span>
+            <span class="text-[10px] font-bold uppercase text-slate-400 block">Active</span>
             <span id="kpi-active" class="text-lg lg:text-xl font-extrabold text-amber-600 mt-0.5 block">0</span>
           </div>
           <div class="bg-white rounded-2xl border border-slate-200/90 p-3.5 shadow-xs">
@@ -285,7 +310,7 @@
             <span id="kpi-completed" class="text-lg lg:text-xl font-extrabold text-slate-900 mt-0.5 block">0</span>
           </div>
           <div class="eh-kpi-pending col-span-2 lg:col-span-1 bg-white rounded-2xl border border-slate-200/90 p-3.5 shadow-xs">
-            <span class="text-[10px] font-bold uppercase text-slate-400 block">Pending Riders</span>
+            <span class="text-[10px] font-bold uppercase text-slate-400 block">Pending</span>
             <span id="kpi-pending-riders" class="text-lg lg:text-xl font-extrabold text-red-600 mt-0.5 block">0</span>
           </div>
         </section>
@@ -662,9 +687,8 @@
 
     </main>
 
-    <footer class="mt-auto border-t border-slate-200 bg-white px-4 py-3 text-center text-[11px] text-slate-500">
-      <span class="block">E-Hatud Admin • Alubijid • Laguindingan • El Salvador • Opol</span>
-      <span class="block mt-0.5 font-bold text-emerald-700">God Protect Every Ride</span>
+    <footer id="admin-footer" class="mt-auto border-t border-slate-200 bg-white px-4 py-3 text-center text-[11px] text-slate-500">
+      God Protect Every Ride
     </footer>
   </div>
 
@@ -1532,6 +1556,62 @@
       const other = Object.entries(operatorsMap).find(([k, x]) => k !== uid && x && x.active && EHatud.areas.ofOperator(x).includes(area));
       if (other && !(await askConfirm(`${area} already has an active operator (${other[1].name}). Add it to ${o.name} too?`))) { renderOperatorViews(); return; }
       await saveOperatorAreas(uid, [...cur, area], `${area} added to ${o.name || "the operator"}.`);
+    };
+    // ---- Quick actions in the scope bar ----
+    let quickMode = null;
+    function quickRiders() {
+      return scopedAccounts().filter((a) => String(a.role || "").toLowerCase() === "rider" && !a.orphan && a.approvalStatus === "approved")
+        .sort((a, b) => cleanRiderName(a.name || "").localeCompare(cleanRiderName(b.name || "")));
+    }
+    window.syncQuickAction = function () {
+      if (quickMode !== "area") return;
+      const o = operatorsMap[document.getElementById("quick-select-1").value];
+      const have = EHatud.areas.ofOperator(o), free = EHatud.areas.LIST.filter((x) => !have.includes(x));
+      document.getElementById("quick-select-2").innerHTML = free.map((x) => `<option>${escapeHTML(x)}</option>`).join("");
+      document.getElementById("quick-hint").textContent = o ? `Current: ${have.join(", ") || "none"}` + (free.length ? "" : " • already has every area") : "";
+      document.getElementById("btn-quick-go").disabled = !free.length;
+    };
+    window.openQuickAction = function (mode) {
+      if (!isConsoleUser()) return;
+      if (mode === "area" && !isAdminLoggedIn) return;
+      const sel1 = document.getElementById("quick-select-1");
+      if (mode === "area") {
+        const ops = Object.entries(operatorsMap).filter(([, o]) => o && o.active === true).sort((a, b) => String(a[1].name).localeCompare(String(b[1].name)));
+        if (!ops.length) { showToast("Create an operator first (Operators tab).", "warning"); window.setAdminTab("operators"); return; }
+        sel1.innerHTML = ops.map(([uid, o]) => `<option value="${escapeHTML(uid)}">${escapeHTML(o.name || "Operator")} — ${escapeHTML(EHatud.areas.ofOperator(o).join(", "))}</option>`).join("");
+      } else {
+        const riders = quickRiders();
+        if (!riders.length) { showToast(isOperator ? "No approved riders in your areas yet." : "No approved riders yet.", "warning"); return; }
+        sel1.innerHTML = riders.map((a) => `<option value="${escapeHTML(String(a.id))}">${escapeHTML(cleanRiderName(a.name || "Rider"))} • ${escapeHTML(EHatud.areas.norm(a.area) || "No area")} • ${escapeHTML(EHatud.income.peso(walletBalanceOf(String(a.id))))}</option>`).join("");
+      }
+      quickMode = mode;
+      document.getElementById("quick-title").textContent = mode === "area" ? "Add Area" : "Top Up Rider";
+      document.getElementById("quick-label-1").textContent = mode === "area" ? "Operator" : "Rider";
+      document.getElementById("quick-field-2").classList.toggle("hidden", mode !== "area");
+      document.getElementById("btn-quick-go").textContent = mode === "area" ? "Add Area" : "Next";
+      document.getElementById("btn-quick-go").disabled = false;
+      document.getElementById("quick-hint").textContent = mode === "area" ? "" : (isOperator ? "Paid from your operator wallet." : "Pick the rider, then enter the amount.");
+      syncQuickAction();
+      document.getElementById("quick-modal").classList.remove("hidden");
+    };
+    window.closeQuickAction = function (e) {
+      if (e && e.target && e.target.id !== "quick-modal") return;
+      document.getElementById("quick-modal").classList.add("hidden");
+      quickMode = null;
+    };
+    window.submitQuickAction = async function (e) {
+      e.preventDefault();
+      const v1 = document.getElementById("quick-select-1").value, mode = quickMode;
+      if (!v1 || !mode) return;
+      if (mode === "area") {
+        const area = document.getElementById("quick-select-2").value;
+        if (!area) return;
+        closeQuickAction();
+        await window.addOperatorArea(v1, area);
+      } else {
+        closeQuickAction();
+        window.openWalletModal(v1);
+      }
     };
     window.removeOperatorArea = async function (uid, value) {
       const o = operatorsMap[uid], area = EHatud.areas.norm(value);

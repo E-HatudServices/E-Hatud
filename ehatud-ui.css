@@ -1055,3 +1055,28 @@ body.eh-book-fit #passenger-booking-card.eh-sugo-step1 #input-sugo-message {
 @media (min-width: 1024px) {
   .eh-operator-mode #admin-app-content > section:nth-of-type(2) { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 }
+
+/* ---- v48: compact KPI strip + quick actions (Add Area / Top Up) in the scope bar ---- */
+#admin-scope-bar { flex-wrap: nowrap; }
+#admin-scope-bar > div:first-child { flex: 1 1 auto; min-width: 0; }
+#quick-modal select:disabled, #btn-quick-go:disabled { opacity: .5; cursor: not-allowed; }
+@media (max-width: 1023.98px) {
+  /* Online / Active / Pending / Completed in one small row; Total Fare (with the shares) on its own row under it. */
+  #admin-kpis { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+  .eh-operator-mode #admin-kpis { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  #admin-kpis > div { padding: .4rem .5rem !important; border-radius: 14px; min-width: 0; }
+  #admin-kpis > div > span:first-child { font-size: 9px; line-height: 1.15; letter-spacing: .02em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .eh-admin #admin-kpis [id^="kpi-"] { font-size: 1.125rem; line-height: 1.2; margin-top: 1px; }
+  #admin-kpis > .eh-kpi-pending { grid-column: auto !important; display: block !important; }
+  .eh-operator-mode #admin-kpis > .eh-kpi-pending { display: none !important; }
+  #admin-kpis > .eh-kpi-fare { grid-column: 1 / -1; order: 5; display: flex; align-items: baseline; justify-content: space-between; gap: .5rem; flex-wrap: wrap; }
+  #admin-kpis > .eh-kpi-fare > span { display: inline-block; }
+  #admin-kpis > .eh-kpi-fare > #admin-company-share { flex-basis: 100%; }
+}
+@media (max-width: 479.98px) {
+  /* The header already says ADMIN / OPERATOR; keep the bar to one line. */
+  #scope-role-label { display: none; }
+  #quick-actions > button { padding: 0 .6rem; }
+}
+/* Scope bar sits first in the content; keep the KPI card styling off its inner groups. */
+.eh-admin #admin-app-content #admin-scope-bar > div:not(#scope-op-wallet) { padding: 0; box-shadow: none; border-radius: 0; background: transparent; }
