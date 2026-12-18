@@ -1,10 +1,12 @@
 name: Build Android
 
 # Builds the Customer (click.ehatud.customer) and Rider (click.ehatud.rider)
-# release bundles (.aab). Signing uses GitHub Secrets only:
+# release bundles (.aab) for the Play Store, plus release APKs (.apk) that testers
+# can install directly on a phone (free testing without the Play Store). Signing uses GitHub Secrets only:
 #   ANDROID_KEYSTORE_BASE64, ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS, ANDROID_KEY_PASSWORD
 # Manual runs (workflow_dispatch) require all four and fail without them.
-# Push / pull request runs without the secrets build UNSIGNED bundles as a compile check.
+# Push / pull request runs without the secrets build UNSIGNED bundles and APKs as a compile check.
+# Unsigned APKs cannot be installed; only signed APKs (manual runs) are for testers.
 
 on:
   workflow_dispatch:
@@ -84,12 +86,12 @@ jobs:
           KEY_PASS: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: bash .github/scripts/check-signing.sh "$ANDROID_KEYSTORE_PATH"
 
-      - name: Build release bundles
+      - name: Build release bundles and APKs
         env:
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
-        run: gradle -p android --no-daemon bundleRelease
+        run: gradle -p android --no-daemon bundleRelease assembleRelease
 
       - name: Verify signatures
         if: steps.keystore.outputs.signed == 'true'
@@ -97,6 +99,13 @@ jobs:
           for f in android/app/build/outputs/bundle/*Release/*.aab; do
             jarsigner -verify "$f" | tail -1
             jarsigner -verify "$f" | grep -q "jar verified" || { echo "::error::$f is not signed"; exit 1; }
+          done
+          APKSIGNER=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)
+          for f in android/app/build/outputs/apk/*/release/*.apk; do
+            case "$f" in *-unsigned.apk) echo "::error::$f is not signed"; exit 1;; esac
+            "$APKSIGNER" verify --print-certs "$f" | grep -i "SHA-256" | head -1
+            "$APKSIGNER" verify "$f" || { echo "::error::$f failed signature check"; exit 1; }
+            echo "$f verified"
           done
 
       - name: Upload Customer bundle
@@ -112,6 +121,22 @@ jobs:
         with:
           name: ehatud-rider-${{ env.VERSION_NAME }}-${{ env.VERSION_CODE }}${{ steps.keystore.outputs.signed != 'true' && '-UNSIGNED' || '' }}
           path: android/app/build/outputs/bundle/riderRelease/*.aab
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Upload Customer APK (for testers)
+        uses: actions/upload-artifact@v6
+        with:
+          name: ehatud-customer-${{ env.VERSION_NAME }}-${{ env.VERSION_CODE }}-apk${{ steps.keystore.outputs.signed != 'true' && '-UNSIGNED' || '' }}
+          path: android/app/build/outputs/apk/customer/release/*.apk
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Upload Rider APK (for testers)
+        uses: actions/upload-artifact@v6
+        with:
+          name: ehatud-rider-${{ env.VERSION_NAME }}-${{ env.VERSION_CODE }}-apk${{ steps.keystore.outputs.signed != 'true' && '-UNSIGNED' || '' }}
+          path: android/app/build/outputs/apk/rider/release/*.apk
           if-no-files-found: error
           retention-days: 14
 
