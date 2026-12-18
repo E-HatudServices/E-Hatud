@@ -257,15 +257,8 @@
           <div class="flex items-center gap-2 min-w-0">
             <i class="fa-solid fa-location-dot text-emerald-600"></i>
             <span id="scope-role-label" class="text-[11px] font-extrabold uppercase tracking-wider text-slate-500">Super Admin</span>
+            <span id="scope-all-note" class="text-xs font-bold text-slate-700">All areas • set areas in Operators</span>
             <span id="scope-area-fixed" class="hidden text-sm font-extrabold text-slate-900 truncate"></span>
-            <select id="scope-area-select" onchange="setScopeArea(this.value)" aria-label="Area"
-              class="min-h-[34px] px-2.5 rounded-lg bg-slate-50 border border-slate-200 text-xs font-bold text-slate-800 outline-none">
-              <option value="ALL">All areas</option>
-              <option>El Salvador City</option>
-                <option>Opol</option>
-                <option>Alubijid</option>
-                <option>Laguindingan</option>
-            </select>
           </div>
           <div id="scope-op-wallet" class="hidden text-xs font-bold text-slate-700">
             <i class="fa-solid fa-wallet text-emerald-600 mr-1"></i>Wallet <strong id="scope-op-balance" class="text-sm text-slate-900">₱0</strong>
@@ -358,7 +351,7 @@
             <section id="admin-tab-operators" class="hidden bg-white rounded-2xl border border-slate-200/90 p-4 lg:p-5 shadow-xs space-y-4">
               <div>
                 <h2 class="text-sm font-extrabold text-slate-900">Area Operators</h2>
-                <p class="text-[11px] text-slate-500">One operator per area. Operators top up the riders of their area from their own wallet; you approve their load requests.</p>
+                <p class="text-[11px] text-slate-500">Set each operator's areas (use + Add area for more). Operators top up the riders of their areas from their own wallet; you approve their load requests.</p>
               </div>
               <div id="op-requests-box" class="rounded-2xl border border-amber-200 bg-amber-50/60 p-3 space-y-2">
                 <h3 class="text-[11px] font-extrabold uppercase tracking-wider text-amber-900">Pending Top-up Requests (<span id="op-requests-count">0</span>)</h3>
@@ -670,7 +663,8 @@
     </main>
 
     <footer class="mt-auto border-t border-slate-200 bg-white px-4 py-3 text-center text-[11px] text-slate-500">
-      E-Hatud Admin • Alubijid • Laguindingan • El Salvador • Opol
+      <span class="block">E-Hatud Admin • Alubijid • Laguindingan • El Salvador • Opol</span>
+      <span class="block mt-0.5 font-bold text-emerald-700">God Protect Every Ride</span>
     </footer>
   </div>
 
@@ -722,7 +716,10 @@
     // and see only their own area; the Super Admin sees every area (or picks one in the scope bar).
     let isOperator = false;
     let operatorProfile = null;
-    let scopeArea = "ALL";
+    // null = every area (Super Admin); an Area Operator sees only their own areas.
+    let scopeAreas = null;
+    const inScope = (area) => !scopeAreas || (Boolean(area) && scopeAreas.includes(area));
+    const scopeLabel = () => (scopeAreas ? scopeAreas.join(" • ") : "All areas");
     let operatorsMap = {}, operatorWallets = {}, operatorTopups = {}, operatorTx = {}, areaOperators = {};
     let operatorsReady = false, operatorTxReady = false, areaOperatorsReady = false;
     function isConsoleUser() { return isAdminLoggedIn || isOperator; }
@@ -1230,13 +1227,13 @@
       const w = operatorWallets[operatorProfile.uid];
       return Number((w && w.balance) || 0);
     }
-    function bookingInScope(b) { return scopeArea === "ALL" || EHatud.areas.ofBooking(b) === scopeArea; }
-    function scopedBookings() { return scopeArea === "ALL" ? allBookings : allBookings.filter(bookingInScope); }
+    function bookingInScope(b) { return inScope(EHatud.areas.ofBooking(b)); }
+    function scopedBookings() { return scopeAreas ? allBookings.filter(bookingInScope) : allBookings; }
     function scopedAccounts() {
-      if (scopeArea === "ALL") return allAccounts;
+      if (!scopeAreas) return allAccounts;
       return allAccounts.filter((a) => {
         const isRider = String(a.role || "").toLowerCase() === "rider";
-        return isRider ? EHatud.areas.norm(a.area) === scopeArea : !isOperator;
+        return isRider ? inScope(EHatud.areas.norm(a.area)) : !isOperator;
       });
     }
     function riderAreaHTML(acc) {
@@ -1261,12 +1258,6 @@
         showToast("Could not change the area: " + (e.code || e.message), "error");
       }
     };
-    window.setScopeArea = function (value) {
-      if (isOperator) return;
-      scopeArea = EHatud.areas.norm(value) || "ALL";
-      selectedRiderKey = null;
-      renderAdminView();
-    };
     function applyRoleUI() {
       const op = isOperator && operatorProfile;
       document.querySelectorAll("[data-super-only]").forEach((el) => el.classList.toggle("hidden", !isAdminLoggedIn));
@@ -1276,17 +1267,17 @@
       const pill = document.getElementById("admin-role-pill");
       if (pill) pill.textContent = op ? "OPERATOR" : "ADMIN";
       const areas = document.getElementById("admin-header-areas");
-      if (areas) areas.textContent = op ? `${operatorProfile.name || "Operator"} • ${scopeArea}` : "Alubijid • Laguindingan • El Salvador • Opol";
+      if (areas) areas.textContent = op ? `${operatorProfile.name || "Operator"} • ${scopeLabel()}` : "Alubijid • Laguindingan • El Salvador • Opol";
       document.getElementById("scope-role-label").textContent = op ? "Area Operator" : "Super Admin";
       const fixed = document.getElementById("scope-area-fixed");
-      fixed.textContent = op ? scopeArea : "";
+      fixed.textContent = op ? scopeLabel() : "";
       fixed.classList.toggle("hidden", !op);
-      document.getElementById("scope-area-select").classList.toggle("hidden", Boolean(op));
+      document.getElementById("scope-all-note").classList.toggle("hidden", Boolean(op));
       document.getElementById("scope-op-wallet").classList.toggle("hidden", !op);
       // Operator console: a simpler layout (see .eh-operator-mode in ehatud-ui.css) and wording for their riders.
       document.body.classList.toggle("eh-operator-mode", Boolean(op));
       document.getElementById("acc-title").textContent = op ? "My Riders" : "Registered Accounts";
-      document.getElementById("acc-subtitle").textContent = op ? `Riders of ${scopeArea}. Top up their wallets from your wallet.` : "Approve new riders and view separate rider/passenger counts.";
+      document.getElementById("acc-subtitle").textContent = op ? `Riders of ${scopeLabel()}. Top up their wallets from your wallet.` : "Approve new riders and view separate rider/passenger counts.";
       document.getElementById("revenue-label").textContent = op ? "Area Fares" : "Total Fare";
       const accTab = document.querySelector('[data-admin-tab="accounts"] span');
       if (accTab) accTab.textContent = op ? "My Riders" : "Accounts";
@@ -1327,8 +1318,8 @@
       const want = {};
       EHatud.areas.LIST.forEach((area) => {
         const cur = areaOperators[area], curOp = cur && operatorsMap[cur.uid];
-        if (curOp && curOp.active === true && curOp.area === area) { want[area] = { uid: cur.uid, name: String(curOp.name || "Operator") }; return; }
-        const pick = Object.entries(operatorsMap).filter(([, o]) => o && o.active === true && o.area === area)
+        if (curOp && curOp.active === true && EHatud.areas.ofOperator(curOp).includes(area)) { want[area] = { uid: cur.uid, name: String(curOp.name || "Operator") }; return; }
+        const pick = Object.entries(operatorsMap).filter(([, o]) => o && o.active === true && EHatud.areas.ofOperator(o).includes(area))
           .sort((a, b) => Number(b[1].createdAtMs || 0) - Number(a[1].createdAtMs || 0))[0];
         want[area] = pick ? { uid: pick[0], name: String(pick[1].name || "Operator") } : null;
       });
@@ -1356,8 +1347,8 @@
         const w = riderWallets[b.riderId];
         if (!(w && w.applied && Number(w.applied[bid]) > 0)) return false;
         const acc = allAccounts.find((a) => String(a.id) === String(b.riderId));
-        const opArea = isOperator ? scopeArea : operatorsMap[uid].area;
-        return Boolean(acc && EHatud.areas.norm(acc.area) === opArea);
+        const opAreas = isOperator ? scopeAreas : EHatud.areas.ofOperator(operatorsMap[uid]);
+        return Boolean(acc && opAreas.includes(EHatud.areas.norm(acc.area)));
       });
     }
     async function creditCommission(b) {
@@ -1444,7 +1435,7 @@
         const op = operatorsMap[uid] || {};
         return `<div class="rounded-xl border border-amber-200 bg-white p-2.5 flex items-center justify-between gap-2 flex-wrap text-[11px]">
             <div class="min-w-0">
-              <p class="font-extrabold text-slate-900">${escapeHTML(op.name || "Operator")} <span class="font-bold text-emerald-700">• ${escapeHTML(op.area || "")}</span></p>
+              <p class="font-extrabold text-slate-900">${escapeHTML(op.name || "Operator")} <span class="font-bold text-emerald-700">• ${escapeHTML(EHatud.areas.ofOperator(op).join(", "))}</span></p>
               <p class="text-slate-600"><strong class="text-sm text-slate-900">${peso(r.amount)}</strong> • Ref ${escapeHTML(String(r.reference || "—"))} • ${escapeHTML(fmtWhen(r.createdAtMs))}${r.note ? " • " + escapeHTML(String(r.note)) : ""}</p>
             </div>
             <div class="flex items-center gap-1.5">
@@ -1457,21 +1448,25 @@
       const ops = Object.entries(operatorsMap).map(([uid, o]) => ({ ...o, uid })).sort((a, b) => String(a.area).localeCompare(String(b.area)));
       document.getElementById("op-list").innerHTML = ops.length ? ops.map((o) => {
         const bal = Number((operatorWallets[o.uid] && operatorWallets[o.uid].balance) || 0);
-        const riders = allAccounts.filter((a) => String(a.role).toLowerCase() === "rider" && EHatud.areas.norm(a.area) === o.area).length;
+        const oAreas = EHatud.areas.ofOperator(o), free = EHatud.areas.LIST.filter((x) => !oAreas.includes(x));
+        const riders = allAccounts.filter((a) => String(a.role).toLowerCase() === "rider" && oAreas.includes(EHatud.areas.norm(a.area))).length;
         return `<div class="rounded-xl border ${o.active ? "border-emerald-200 bg-emerald-50/40" : "border-slate-200 bg-slate-50"} p-3 space-y-2 text-xs" data-op="${escapeHTML(o.uid)}">
             <div class="flex items-start justify-between gap-2">
               <div class="min-w-0">
                 <p class="font-extrabold text-slate-900 truncate">${escapeHTML(o.name || "Operator")} ${o.active ? "" : `<span class="ml-1 px-1.5 py-0.5 rounded bg-slate-200 text-slate-700 text-[10px] font-extrabold uppercase">Inactive</span>`}</p>
                 <p class="text-[11px] text-slate-600 truncate">${escapeHTML(o.email || "")}</p>
-                <p class="text-[11px] font-bold text-emerald-800"><i class="fa-solid fa-location-dot mr-1"></i>${escapeHTML(o.area || "")} • ${riders} rider${riders === 1 ? "" : "s"}</p>
+                <p class="text-[11px] font-bold text-emerald-800"><i class="fa-solid fa-location-dot mr-1"></i>${oAreas.length} area${oAreas.length === 1 ? "" : "s"} • ${riders} rider${riders === 1 ? "" : "s"}</p>
               </div>
               <div class="text-right shrink-0"><span class="text-[10px] font-bold uppercase text-slate-500 block">Wallet</span><strong class="text-sm text-slate-900">${peso(bal)}</strong>
                 <span class="text-[10px] font-bold text-emerald-700 block">Commission ${peso(commissionTotal(o.uid))}</span></div>
             </div>
+            <div class="flex items-center gap-1.5 flex-wrap" data-op-areas="${escapeHTML(o.uid)}">
+              ${oAreas.map((x) => `<span class="inline-flex items-center gap-1 pl-2 pr-1 py-0.5 rounded-full bg-white border border-emerald-300 text-[11px] font-bold text-emerald-800">${escapeHTML(x)}${oAreas.length > 1 ? `<button type="button" data-u="${escapeHTML(o.uid)}" data-a="${escapeHTML(x)}" onclick="removeOperatorArea(this.dataset.u, this.dataset.a)" aria-label="Remove ${escapeHTML(x)}" class="w-5 h-5 rounded-full hover:bg-red-50 text-red-600 font-extrabold leading-none">×</button>` : ""}</span>`).join("")}
+              ${free.length ? `<select data-u="${escapeHTML(o.uid)}" onchange="addOperatorArea(this.dataset.u, this.value); this.value = ''" aria-label="Add area" class="min-h-[30px] px-1.5 rounded-full border border-dashed border-emerald-400 bg-white text-[11px] font-bold text-emerald-700">
+                <option value="">+ Add area</option>${free.map((x) => `<option>${escapeHTML(x)}</option>`).join("")}
+              </select>` : ""}
+            </div>
             <div class="flex items-center gap-1.5 flex-wrap">
-              <select data-u="${escapeHTML(o.uid)}" onchange="setOperatorArea(this.dataset.u, this.value)" aria-label="Operator area" class="min-h-[30px] px-1.5 rounded-md border border-slate-300 bg-white text-[11px] font-bold">
-                ${EHatud.areas.LIST.map((x) => `<option ${x === o.area ? "selected" : ""}>${escapeHTML(x)}</option>`).join("")}
-              </select>
               <button type="button" data-u="${escapeHTML(o.uid)}" onclick="setOperatorActive(this.dataset.u, ${o.active ? "false" : "true"})" class="px-2.5 py-1.5 rounded-lg ${o.active ? "bg-amber-50 border border-amber-200 text-amber-800" : "bg-emerald-600 text-white"} font-bold text-[11px]">${o.active ? "Deactivate" : "Activate"}</button>
               <button type="button" data-u="${escapeHTML(o.uid)}" onclick="sendOperatorReset(this.dataset.u)" class="px-2.5 py-1.5 rounded-lg bg-white border border-slate-300 text-slate-800 font-bold text-[11px]"><i class="fa-solid fa-key mr-1"></i>Reset Password</button>
             </div>
@@ -1488,7 +1483,7 @@
       const password = document.getElementById("op-password").value;
       const area = EHatud.areas.norm(document.getElementById("op-area").value);
       if (!name || !email || password.length < 6 || !area) { showToast("Fill in name, email, a password of 6+ characters and the area.", "warning"); return; }
-      const taken = Object.values(operatorsMap).find((o) => o && o.active && o.area === area);
+      const taken = Object.values(operatorsMap).find((o) => o && o.active && EHatud.areas.ofOperator(o).includes(area));
       if (taken && !(await askConfirm(`${area} already has an active operator (${taken.name}). Add another one?`))) return;
       opCreateBusy = true;
       const btn = document.getElementById("btn-op-create"); if (btn) btn.disabled = true;
@@ -1500,7 +1495,7 @@
         const uid = cred.user.uid;
         const now = Date.now();
         await update(ref(rtdb), {
-          [`e_hatud/operators/${uid}`]: { name, email, area, active: true, createdAtMs: now },
+          [`e_hatud/operators/${uid}`]: { name, email, area, areas: { [area]: true }, active: true, createdAtMs: now },
           [`e_hatud/operator_wallets/${uid}`]: { balance: 0, updatedAtMs: now }
         });
         document.getElementById("op-create-form").reset();
@@ -1519,12 +1514,32 @@
       try { await set(ref(rtdb, `e_hatud/operators/${uid}/active`), Boolean(active)); showToast(active ? "Operator activated." : "Operator deactivated.", "success"); }
       catch (e) { showToast("Could not update the operator: " + (e.code || e.message), "error"); }
     };
-    window.setOperatorArea = async function (uid, value) {
-      if (!isAdminLoggedIn) return;
-      const area = EHatud.areas.norm(value);
-      if (!area) return;
-      try { await set(ref(rtdb, `e_hatud/operators/${uid}/area`), area); showToast(`Operator area set to ${area}.`, "success"); }
+    // An operator holds one or more areas; "area" stays the first one for older readers.
+    async function saveOperatorAreas(uid, list, msg) {
+      const clean = EHatud.areas.LIST.filter((x) => list.includes(x));
+      if (!clean.length) return;
+      const areasMap = {}; clean.forEach((x) => { areasMap[x] = true; });
+      const cur = EHatud.areas.norm(operatorsMap[uid] && operatorsMap[uid].area);
+      const primary = cur && clean.includes(cur) ? cur : clean[0];
+      try { await update(ref(rtdb, `e_hatud/operators/${uid}`), { area: primary, areas: areasMap }); showToast(msg, "success"); }
       catch (e) { showToast("Could not update the operator: " + (e.code || e.message), "error"); }
+    }
+    window.addOperatorArea = async function (uid, value) {
+      const o = operatorsMap[uid], area = EHatud.areas.norm(value);
+      if (!isAdminLoggedIn || !o || !area) return;
+      const cur = EHatud.areas.ofOperator(o);
+      if (cur.includes(area)) return;
+      const other = Object.entries(operatorsMap).find(([k, x]) => k !== uid && x && x.active && EHatud.areas.ofOperator(x).includes(area));
+      if (other && !(await askConfirm(`${area} already has an active operator (${other[1].name}). Add it to ${o.name} too?`))) { renderOperatorViews(); return; }
+      await saveOperatorAreas(uid, [...cur, area], `${area} added to ${o.name || "the operator"}.`);
+    };
+    window.removeOperatorArea = async function (uid, value) {
+      const o = operatorsMap[uid], area = EHatud.areas.norm(value);
+      if (!isAdminLoggedIn || !o || !area) return;
+      const cur = EHatud.areas.ofOperator(o);
+      if (cur.length <= 1) { showToast("An operator needs at least one area.", "warning"); return; }
+      if (!(await askConfirm(`Remove ${area} from ${o.name || "this operator"}?`))) return;
+      await saveOperatorAreas(uid, cur.filter((x) => x !== area), `${area} removed from ${o.name || "the operator"}.`);
     };
     window.sendOperatorReset = async function (uid) {
       const o = operatorsMap[uid];
@@ -1588,7 +1603,7 @@
       topupRequestBusy = true;
       const btn = document.getElementById("btn-opw-request"); if (btn) btn.disabled = true;
       try {
-        const req = { amount, reference, status: "pending", createdAtMs: Date.now(), operatorName: operatorProfile.name || "", area: scopeArea };
+        const req = { amount, reference, status: "pending", createdAtMs: Date.now(), operatorName: operatorProfile.name || "", area: scopeLabel() };
         if (note) req.note = note;
         if (file) {
           try { req.proof = await fileToDataURL(file); } catch (err) { showToast("Could not read the photo. Sending without proof.", "warning"); }
@@ -1608,7 +1623,7 @@
     async function operatorTopUpRider(rid, amountRaw, note) {
       const amount = r2(amountRaw);
       const acc = loadAccountsForAction().find((a) => String(a.id) === String(rid));
-      if (!acc || EHatud.areas.norm(acc.area) !== scopeArea) { showToast("You can only top up riders of your area.", "error"); return; }
+      if (!acc || !inScope(EHatud.areas.norm(acc.area))) { showToast("You can only top up riders of your areas.", "error"); return; }
       walletBusy = true;
       const btn = document.getElementById("btn-wallet-save"); if (btn) btn.disabled = true;
       const uid = operatorProfile.uid;
@@ -2417,10 +2432,10 @@
           try {
             const opSnap = await get(ref(rtdb, `e_hatud/operators/${currentUser.uid}`));
             const op = opSnap.val();
-            if (op && op.active === true && EHatud.areas.norm(op.area)) {
+            if (op && op.active === true && EHatud.areas.ofOperator(op).length) {
               isOperator = true;
               operatorProfile = { ...op, uid: currentUser.uid };
-              scopeArea = EHatud.areas.norm(op.area);
+              scopeAreas = EHatud.areas.ofOperator(op);
             } else if (op) {
               showToast("This operator account is inactive. Contact the Super Admin.", "error");
             }
@@ -2505,7 +2520,7 @@
           const uid = operatorProfile.uid;
           onValue(ref(rtdb, `e_hatud/operators/${uid}`), (s) => {
             const op = s.val();
-            if (!op || op.active !== true || EHatud.areas.norm(op.area) !== scopeArea) { window.location.reload(); return; }
+            if (!op || op.active !== true || EHatud.areas.ofOperator(op).join("|") !== scopeAreas.join("|")) { window.location.reload(); return; }
             operatorProfile = { ...op, uid };
             applyRoleUI();
           }, () => {});
@@ -2641,8 +2656,8 @@
         }
       });
 
-      // Riders of the current scope only (an operator's area, or the Super Admin's chosen area).
-      return Array.from(merged.values()).filter((r) => scopeArea === "ALL" || EHatud.areas.norm(r.area) === scopeArea);
+      // An operator sees only the riders of their areas; the Super Admin sees all.
+      return Array.from(merged.values()).filter((r) => inScope(EHatud.areas.norm(r.area)));
     }
 
     function detectRiderArea(rider) {

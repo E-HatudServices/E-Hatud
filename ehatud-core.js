@@ -1244,7 +1244,15 @@
       return best ? norm(best.city) : null;
     }
     function ofBooking(b) { return (b && norm(b.area)) || ofCoords(b && b.pickupCoords); }
-    return { LIST: LIST, norm: norm, ofCoords: ofCoords, ofBooking: ofBooking };
+    // An Area Operator may hold several areas: operators/<uid>/area (the first) plus operators/<uid>/areas/<name> = true.
+    function ofOperator(op) {
+      var out = [], add = function (a) { a = norm(a); if (a && out.indexOf(a) < 0) out.push(a); };
+      if (!op) return out;
+      add(op.area);
+      Object.keys(op.areas || {}).forEach(function (k) { if (op.areas[k] === true) add(k); });
+      return out;
+    }
+    return { LIST: LIST, norm: norm, ofCoords: ofCoords, ofBooking: ofBooking, ofOperator: ofOperator };
   })();
 
   /* Safe mode: open any page with ?safe=1 to disable voice/updater/SW and wipe E-Hatud caches (for troubleshooting). */
