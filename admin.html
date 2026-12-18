@@ -391,9 +391,16 @@
                   <h2 class="text-sm font-extrabold text-slate-900">My Wallet</h2>
                   <p class="text-[11px] text-slate-500">Request load from the Super Admin, then top up the riders of your area from this wallet.</p>
                 </div>
-                <div class="rounded-xl bg-emerald-50 border border-emerald-200 px-3 py-2 text-right">
-                  <span class="text-[10px] font-bold uppercase text-emerald-800 block">Balance</span>
-                  <span id="opw-balance" class="text-xl font-extrabold text-emerald-700">₱0</span>
+                <div class="flex items-stretch gap-2">
+                  <div class="rounded-xl bg-white border border-emerald-200 px-3 py-2 text-right">
+                    <span class="text-[10px] font-bold uppercase text-emerald-800 block">Commission earned</span>
+                    <span id="opw-commission" class="text-xl font-extrabold text-slate-900">₱0</span>
+                    <span class="text-[10px] text-slate-500 block">Half of E-Hatud's share of your riders' trips</span>
+                  </div>
+                  <div class="rounded-xl bg-emerald-50 border border-emerald-200 px-3 py-2 text-right">
+                    <span class="text-[10px] font-bold uppercase text-emerald-800 block">Balance</span>
+                    <span id="opw-balance" class="text-xl font-extrabold text-emerald-700">₱0</span>
+                  </div>
                 </div>
               </div>
               <form id="opw-request-form" onsubmit="submitTopupRequest(event)" class="rounded-2xl border border-slate-200 bg-slate-50/70 p-3 grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
@@ -710,7 +717,8 @@
     let isOperator = false;
     let operatorProfile = null;
     let scopeArea = "ALL";
-    let operatorsMap = {}, operatorWallets = {}, operatorTopups = {}, operatorTx = {};
+    let operatorsMap = {}, operatorWallets = {}, operatorTopups = {}, operatorTx = {}, areaOperators = {};
+    let operatorsReady = false, operatorTxReady = false, areaOperatorsReady = false;
     function isConsoleUser() { return isAdminLoggedIn || isOperator; }
     let currentTab = "bookings";
     let bookingFilter = "ALL";
@@ -1251,8 +1259,9 @@
       const list = Object.values(operatorTx[uid] || {}).filter((t) => t && t.atMs).sort((a, b) => b.atMs - a.atMs).slice(0, limit);
       if (!list.length) return `<p class="text-[11px] text-slate-400 py-1">No wallet activity yet.</p>`;
       return list.map((t) => {
-        const plus = t.type === "load";
-        const label = t.type === "load" ? "Load approved" : t.type === "correction" ? "Correction (Admin)" : `Top-up to ${escapeHTML(String(t.riderName || "rider"))}`;
+        const plus = t.type === "load" || t.type === "commission";
+        const label = t.type === "load" ? "Load approved" : t.type === "correction" ? "Correction (Admin)"
+          : t.type === "commission" ? `Commission • ${escapeHTML(String(t.riderName || "rider"))}'s trip` : `Top-up to ${escapeHTML(String(t.riderName || "rider"))}`;
         return `<div class="flex items-center justify-between gap-2 py-1 border-b border-slate-100 last:border-0">
             <span class="min-w-0 truncate"><strong class="text-slate-800">${label}</strong> <span class="text-slate-400">${escapeHTML(fmtWhen(t.atMs))}${t.note ? " • " + escapeHTML(String(t.note)) : ""}</span></span>
             <span class="shrink-0 font-extrabold ${plus ? "text-emerald-700" : "text-red-600"}">${plus ? "+" : "−"}${peso(t.amount)}</span>
@@ -1265,11 +1274,113 @@
       docPreviewStore.set(pid, { title: `Proof • ${req.reference || ""}`, src: req.proof });
       return `<button type="button" data-a="${escapeHTML(pid)}" onclick="openDocLightboxById(this.dataset.a)" class="px-2 py-1 rounded-md bg-white border border-slate-300 text-[10px] font-bold text-slate-700"><i class="fa-solid fa-image mr-1"></i>Proof</button>`;
     }
+    function commissionTotal(uid) {
+      return r2(Object.values(operatorTx[uid] || {}).reduce((sum, t) => sum + (t && t.type === "commission" ? Number(t.amount) || 0 : 0), 0));
+    }
+    // Super Admin keeps the public area → operator map (e_hatud/area_operators) in step with the operators:
+    // riders read it at trip completion to record whose area the trip belongs to.
+    let areaSyncBusy = false;
+    async function syncAreaOperators() {
+      if (!isAdminLoggedIn || !operatorsReady || !areaOperatorsReady || areaSyncBusy) return;
+      const want = {};
+      EHatud.areas.LIST.forEach((area) => {
+        const cur = areaOperators[area], curOp = cur && operatorsMap[cur.uid];
+        if (curOp && curOp.active === true && curOp.area === area) { want[area] = { uid: cur.uid, name: String(curOp.name || "Operator") }; return; }
+        const pick = Object.entries(operatorsMap).filter(([, o]) => o && o.active === true && o.area === area)
+          .sort((a, b) => Number(b[1].createdAtMs || 0) - Number(a[1].createdAtMs || 0))[0];
+        want[area] = pick ? { uid: pick[0], name: String(pick[1].name || "Operator") } : null;
+      });
+      const patch = {};
+      EHatud.areas.LIST.forEach((area) => {
+        const a = areaOperators[area] || null, b = want[area];
+        if ((a && a.uid) !== (b && b.uid) || (a && a.name) !== (b && b.name)) patch[`e_hatud/area_operators/${area}`] = b;
+      });
+      if (!Object.keys(patch).length) return;
+      areaSyncBusy = true;
+      try { await update(ref(rtdb), patch); } catch (e) { console.warn("area_operators sync failed", e); } finally { areaSyncBusy = false; }
+    }
+    // Operator commission: half of E-Hatud's share of each completed trip of the operator's riders, once the
+    // rider's wallet deduction is done. The operator's console (or the Super Admin's) moves it into the
+    // operator wallet; operator_tx/<uid>/C-<booking> is create-only, so each trip is credited once.
+    const commissionBusy = new Set();
+    function commissionCandidates() {
+      if (!operatorTxReady) return [];
+      return allBookings.filter((b) => {
+        if (!b || b.status !== "completed" || !b.operatorId || !(Number(b.operatorDue) > 0)) return false;
+        const uid = String(b.operatorId), bid = String(b.id);
+        if (isOperator ? uid !== operatorProfile.uid : !isAdminLoggedIn) return false;
+        if (!isOperator) { const o = operatorsMap[uid]; if (!o || o.active !== true) return false; }
+        if (commissionBusy.has(bid) || (operatorTx[uid] && operatorTx[uid][`C-${bid}`])) return false;
+        const w = riderWallets[b.riderId];
+        if (!(w && w.applied && Number(w.applied[bid]) > 0)) return false;
+        const acc = allAccounts.find((a) => String(a.id) === String(b.riderId));
+        const opArea = isOperator ? scopeArea : operatorsMap[uid].area;
+        return Boolean(acc && EHatud.areas.norm(acc.area) === opArea);
+      });
+    }
+    async function creditCommission(b) {
+      const uid = String(b.operatorId), bid = String(b.id);
+      const applied = Number(riderWallets[b.riderId].applied[bid]);
+      const amount = Math.min(r2(b.operatorDue), r2(applied / 2));
+      if (!(amount > 0)) return;
+      const base = { type: "commission", amount, bookingId: bid, riderId: String(b.riderId), riderName: cleanRiderName(b.riderName || "Rider"), fare: Number(b.fare ?? b.meterFare ?? 0) };
+      commissionBusy.add(bid);
+      try {
+        if (isOperator) {
+          for (let attempt = 0; attempt < 3; attempt++) {
+            const ws = await get(ref(rtdb, `e_hatud/operator_wallets/${uid}`));
+            const w = ws.val() || {};
+            const after = r2(Number(w.balance || 0) + amount), at = Date.now();
+            try {
+              await update(ref(rtdb), {
+                [`e_hatud/operator_wallets/${uid}/balance`]: after,
+                [`e_hatud/operator_wallets/${uid}/updatedAtMs`]: at,
+                [`e_hatud/operator_wallets/${uid}/lastCredit`]: bid,
+                [`e_hatud/operator_tx/${uid}/C-${bid}`]: { ...base, balanceAfter: after, atMs: at }
+              });
+              return;
+            } catch (err) {
+              if (!/PERMISSION_DENIED|permission/i.test(String(err.code || err.message))) throw err;
+              if ((await get(ref(rtdb, `e_hatud/operator_tx/${uid}/C-${bid}`))).exists()) return; // credited elsewhere
+              if (attempt === 2) throw err;
+            }
+          }
+          return;
+        }
+        // Super Admin: claim the entry first, then add to the wallet.
+        const at = Date.now();
+        const claim = await runTransaction(ref(rtdb, `e_hatud/operator_tx/${uid}/C-${bid}`), (cur) => { if (cur) return; return { ...base, atMs: at }; });
+        if (!claim.committed) return;
+        const res = await runTransaction(ref(rtdb, `e_hatud/operator_wallets/${uid}`), (cur) => {
+          const w = cur || { balance: 0 };
+          return { ...w, balance: r2(Number(w.balance || 0) + amount), updatedAtMs: at, lastCredit: bid };
+        });
+        const after = Number(res.snapshot.val() && res.snapshot.val().balance) || 0;
+        await set(ref(rtdb, `e_hatud/operator_tx/${uid}/C-${bid}/balanceAfter`), after).catch(() => {});
+      } finally {
+        commissionBusy.delete(bid);
+      }
+    }
+    let commissionTimer = null, commissionRunning = false;
+    function scheduleCommissionClaims() {
+      if (!(isFirebaseLive && rtdb) || !(isOperator || isAdminLoggedIn)) return;
+      clearTimeout(commissionTimer);
+      commissionTimer = setTimeout(async () => {
+        if (commissionRunning) return scheduleCommissionClaims();
+        commissionRunning = true;
+        try {
+          for (const b of commissionCandidates()) {
+            try { await creditCommission(b); } catch (e) { console.warn("commission credit failed", b.id, e); }
+          }
+        } finally { commissionRunning = false; }
+      }, 1200);
+    }
     function renderOperatorViews() {
       if (isOperator) {
         const uid = operatorProfile.uid, bal = myOperatorBalance();
         document.getElementById("scope-op-balance").textContent = peso(bal);
         document.getElementById("opw-balance").textContent = peso(bal);
+        document.getElementById("opw-commission").textContent = peso(commissionTotal(uid));
         const reqs = Object.entries(operatorTopups[uid] || {}).map(([k, v]) => ({ ...v, id: k })).filter((r) => r && r.createdAtMs).sort((a, b) => b.createdAtMs - a.createdAtMs);
         document.getElementById("opw-requests").innerHTML = reqs.length ? reqs.map((r) => `
           <div class="flex items-center justify-between gap-2 rounded-lg border border-slate-200 px-2 py-1.5">
@@ -1312,7 +1423,8 @@
                 <p class="text-[11px] text-slate-600 truncate">${escapeHTML(o.email || "")}</p>
                 <p class="text-[11px] font-bold text-emerald-800"><i class="fa-solid fa-location-dot mr-1"></i>${escapeHTML(o.area || "")} • ${riders} rider${riders === 1 ? "" : "s"}</p>
               </div>
-              <div class="text-right shrink-0"><span class="text-[10px] font-bold uppercase text-slate-500 block">Wallet</span><strong class="text-sm text-slate-900">${peso(bal)}</strong></div>
+              <div class="text-right shrink-0"><span class="text-[10px] font-bold uppercase text-slate-500 block">Wallet</span><strong class="text-sm text-slate-900">${peso(bal)}</strong>
+                <span class="text-[10px] font-bold text-emerald-700 block">Commission ${peso(commissionTotal(o.uid))}</span></div>
             </div>
             <div class="flex items-center gap-1.5 flex-wrap">
               <select data-u="${escapeHTML(o.uid)}" onchange="setOperatorArea(this.dataset.u, this.value)" aria-label="Operator area" class="min-h-[30px] px-1.5 rounded-md border border-slate-300 bg-white text-[11px] font-bold">
@@ -1883,8 +1995,14 @@
       const onlineList = getOnlineRidersList();
       document.getElementById("kpi-online-riders").textContent = String(onlineList.length);
       document.getElementById("kpi-revenue").textContent = `₱${totalRevenue.toLocaleString("en-PH")}`;
-      const companyShare = completed.reduce((sum, b) => sum + EHatud.income.split(b).company, 0);
-      document.getElementById("admin-company-share").textContent = `E-Hatud ${EHatud.income.peso(companyShare)}`;
+      const splits = completed.map((b) => EHatud.income.split(b));
+      if (isOperator) {
+        const mine = splits.reduce((sum, x) => sum + (x.operatorId === operatorProfile.uid ? x.operator : 0), 0);
+        document.getElementById("admin-company-share").textContent = `My commission ${EHatud.income.peso(mine)}`;
+      } else {
+        const adminShare = splits.reduce((sum, x) => sum + x.admin, 0), opShare = splits.reduce((sum, x) => sum + x.operator, 0);
+        document.getElementById("admin-company-share").textContent = `E-Hatud ${EHatud.income.peso(adminShare)}` + (opShare > 0 ? ` • Operators ${EHatud.income.peso(opShare)}` : "");
+      }
       document.getElementById("kpi-active").textContent = String(activeOrPending.length);
       document.getElementById("kpi-completed").textContent = String(completed.length);
       document.getElementById("kpi-pending-riders").textContent = String(pendingRiders.length);
@@ -1893,6 +2011,7 @@
       renderBookingsTab();
       renderAccountsTab();
       renderOperatorViews();
+      scheduleCommissionClaims();
     }
 
     window.renderBookingsTab = renderBookingsTab; // used by oninput on the search box (module scope is not global)
@@ -1965,7 +2084,9 @@
             ${b.status === "completed" ? (() => { const inc = EHatud.income.split(b); return `
             <p class="text-[11px] text-slate-600 flex flex-wrap gap-x-2 gap-y-0.5">
               <span><strong>Rider ${inc.pct}%:</strong> ${EHatud.income.peso(inc.rider)}</span>
-              <span class="text-emerald-800"><strong>E-Hatud ${100 - inc.pct}%:</strong> ${EHatud.income.peso(inc.company)}</span>
+              ${inc.operator > 0 ? `<span class="text-emerald-800"><strong>Operator ${(100 - inc.pct) / 2}%:</strong> ${EHatud.income.peso(inc.operator)}${b.operatorName ? ` (${escapeHTML(String(b.operatorName))})` : ""}</span>
+              <span class="text-emerald-800"><strong>E-Hatud ${(100 - inc.pct) / 2}%:</strong> ${EHatud.income.peso(inc.admin)}</span>`
+              : `<span class="text-emerald-800"><strong>E-Hatud ${100 - inc.pct}%:</strong> ${EHatud.income.peso(inc.company)}</span>`}
               ${Number(b.walletDue) > 0 ? (riderWallets[b.riderId] && riderWallets[b.riderId].applied && riderWallets[b.riderId].applied[String(b.id)] != null
                 ? `<span class="text-slate-500"><i class="fa-solid fa-wallet mr-0.5"></i>Deducted from wallet</span>`
                 : `<span class="text-amber-700 font-bold"><i class="fa-solid fa-clock mr-0.5"></i>Not yet deducted from wallet</span>`) : ""}
@@ -2331,10 +2452,11 @@
         if (isConsoleUser()) onValue(ref(rtdb, "e_hatud/rider_wallets"), (s) => { riderWallets = s.val() || {}; renderAdminView(); }, () => {});
         if (isConsoleUser()) onValue(ref(rtdb, "e_hatud/wallet_tx"), (s) => { walletTx = s.val() || {}; renderAdminView(); }, () => {});
         if (isAdminLoggedIn) {
-          onValue(ref(rtdb, "e_hatud/operators"), (s) => { operatorsMap = s.val() || {}; renderOperatorViews(); }, () => {});
+          onValue(ref(rtdb, "e_hatud/operators"), (s) => { operatorsMap = s.val() || {}; operatorsReady = true; renderOperatorViews(); syncAreaOperators(); scheduleCommissionClaims(); }, () => {});
+          onValue(ref(rtdb, "e_hatud/area_operators"), (s) => { areaOperators = s.val() || {}; areaOperatorsReady = true; syncAreaOperators(); }, () => {});
           onValue(ref(rtdb, "e_hatud/operator_wallets"), (s) => { operatorWallets = s.val() || {}; renderOperatorViews(); }, () => {});
           onValue(ref(rtdb, "e_hatud/operator_topups"), (s) => { operatorTopups = s.val() || {}; renderOperatorViews(); }, () => {});
-          onValue(ref(rtdb, "e_hatud/operator_tx"), (s) => { operatorTx = s.val() || {}; renderOperatorViews(); }, () => {});
+          onValue(ref(rtdb, "e_hatud/operator_tx"), (s) => { operatorTx = s.val() || {}; operatorTxReady = true; renderOperatorViews(); scheduleCommissionClaims(); }, () => {});
         }
         if (isOperator) {
           const uid = operatorProfile.uid;
@@ -2346,7 +2468,7 @@
           }, () => {});
           onValue(ref(rtdb, `e_hatud/operator_wallets/${uid}`), (s) => { operatorWallets = { [uid]: s.val() || {} }; renderOperatorViews(); }, () => {});
           onValue(ref(rtdb, `e_hatud/operator_topups/${uid}`), (s) => { operatorTopups = { [uid]: s.val() || {} }; renderOperatorViews(); }, () => {});
-          onValue(ref(rtdb, `e_hatud/operator_tx/${uid}`), (s) => { operatorTx = { [uid]: s.val() || {} }; renderOperatorViews(); }, () => {});
+          onValue(ref(rtdb, `e_hatud/operator_tx/${uid}`), (s) => { operatorTx = { [uid]: s.val() || {} }; operatorTxReady = true; renderOperatorViews(); scheduleCommissionClaims(); }, () => {});
         }
         if (isAdminLoggedIn) onValue(ref(rtdb, "e_hatud/deleted_accounts"), (s) => {
           deletedAccountIds = new Map(Object.entries(s.val() || {}).map(([k, v]) => [String(k), v || {}]));

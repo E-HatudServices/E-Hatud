@@ -367,10 +367,13 @@
           ".read": "auth.uid === 'HwP4ubLT8Qh4JRJWxgJVwibWNso2' || auth.uid === $uid",
           ".write": "auth.uid === 'HwP4ubLT8Qh4JRJWxgJVwibWNso2' || (auth.uid === $uid && (auth != null && root.child('e_hatud/operators/' + auth.uid + '/active').val() === true))",
           "balance": {
-            ".validate": "newData.isNumber() && newData.val() >= 0 && (auth.uid === 'HwP4ubLT8Qh4JRJWxgJVwibWNso2' || (data.exists() && newData.val() < data.val()))"
+            ".validate": "newData.isNumber() && newData.val() >= 0 && (auth.uid === 'HwP4ubLT8Qh4JRJWxgJVwibWNso2' || (data.exists() && newData.val() < data.val() && newData.parent().child('lastCredit').val() === data.parent().child('lastCredit').val()) || (newData.parent().child('lastCredit').val() !== data.parent().child('lastCredit').val() && newData.parent().child('lastCredit').isString() && !root.child('e_hatud/operator_tx/' + $uid + '/C-' + newData.parent().child('lastCredit').val()).exists() && newData.parent().parent().parent().child('operator_tx/' + $uid + '/C-' + newData.parent().child('lastCredit').val()).child('type').val() === 'commission' && (newData.val() - (data.exists() ? data.val() : 0) - newData.parent().parent().parent().child('operator_tx/' + $uid + '/C-' + newData.parent().child('lastCredit').val()).child('amount').val()) < 0.005 && (newData.val() - (data.exists() ? data.val() : 0) - newData.parent().parent().parent().child('operator_tx/' + $uid + '/C-' + newData.parent().child('lastCredit').val()).child('amount').val()) > -0.005))"
           },
           "updatedAtMs": {
             ".validate": "newData.isNumber()"
+          },
+          "lastCredit": {
+            ".validate": "newData.isString() && newData.val().length <= 120"
           },
           "$other": {
             ".validate": false
@@ -402,8 +405,15 @@
           ".read": "auth.uid === 'HwP4ubLT8Qh4JRJWxgJVwibWNso2' || auth.uid === $uid",
           "$tx": {
             ".write": "auth.uid === 'HwP4ubLT8Qh4JRJWxgJVwibWNso2' || (auth.uid === $uid && (auth != null && root.child('e_hatud/operators/' + auth.uid + '/active').val() === true) && !data.exists())",
-            ".validate": "newData.hasChildren(['type', 'amount', 'atMs']) && newData.child('amount').isNumber() && newData.child('amount').val() > 0 && newData.child('atMs').isNumber() && (auth.uid === 'HwP4ubLT8Qh4JRJWxgJVwibWNso2' ? newData.child('type').val().matches(/^(load|transfer|correction)$/) : newData.child('type').val() === 'transfer')"
+            ".validate": "newData.hasChildren(['type', 'amount', 'atMs']) && newData.child('amount').isNumber() && newData.child('amount').val() > 0 && newData.child('atMs').isNumber() && (auth.uid === 'HwP4ubLT8Qh4JRJWxgJVwibWNso2' ? newData.child('type').val().matches(/^(load|transfer|correction|commission)$/) : (newData.child('type').val() === 'transfer' || (newData.child('type').val() === 'commission' && newData.child('bookingId').isString() && $tx === 'C-' + newData.child('bookingId').val() && root.child('e_hatud/bookings/' + newData.child('bookingId').val()).child('status').val() === 'completed' && root.child('e_hatud/bookings/' + newData.child('bookingId').val()).child('operatorId').val() === $uid && root.child('e_hatud/rider_accounts/' + root.child('e_hatud/bookings/' + newData.child('bookingId').val()).child('riderId').val() + '/area').val() === root.child('e_hatud/operators/' + $uid + '/area').val() && root.child('e_hatud/rider_wallets/' + root.child('e_hatud/bookings/' + newData.child('bookingId').val()).child('riderId').val() + '/applied/' + newData.child('bookingId').val()).isNumber() && newData.child('amount').val() <= root.child('e_hatud/rider_wallets/' + root.child('e_hatud/bookings/' + newData.child('bookingId').val()).child('riderId').val() + '/applied/' + newData.child('bookingId').val()).val() / 2 + 0.005)))"
           }
+        }
+      },
+      "area_operators": {
+        ".read": "auth != null",
+        "$area": {
+          ".write": "auth.uid === 'HwP4ubLT8Qh4JRJWxgJVwibWNso2'",
+          ".validate": "$area.matches(/^(El Salvador City|Opol|Alubijid|Laguindingan)$/) && newData.hasChildren(['uid', 'name']) && newData.child('uid').isString() && newData.child('name').isString() && newData.parent().parent().child('operators/' + newData.child('uid').val() + '/active').val() === true && newData.parent().parent().child('operators/' + newData.child('uid').val() + '/area').val() === $area"
         }
       }
     }
