@@ -23,7 +23,7 @@ if [ "$size" -lt 500 ]; then
   err "ANDROID_KEYSTORE_BASE64 decodes to only $size bytes, so it is not a full keystore. Copy the whole base64 text again (base64 -w0 ehatud-upload.jks)."
   exit 1
 fi
-note "keystore file: $size bytes"
+note "keystore file: $size bytes, sha256sum $(sha256sum "$KS" | cut -c1-16)…  (compare: sha256sum ehatud-upload.jks)"
 
 out=$(keytool -list -keystore "$KS" -storepass "$KS_PASS" 2>&1)
 if [ $? -ne 0 ]; then
