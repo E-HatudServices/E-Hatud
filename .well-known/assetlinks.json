@@ -1,0 +1,22 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "click.ehatud.customer",
+      "sha256_cert_fingerprints": [
+        "02:2C:67:60:6D:A3:19:B5:21:DA:F4:50:C0:87:B2:76:41:77:CA:5D:66:09:AF:CC:96:57:BD:83:DA:D0:B0:88"
+      ]
+    }
+  },
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "click.ehatud.rider",
+      "sha256_cert_fingerprints": [
+        "02:2C:67:60:6D:A3:19:B5:21:DA:F4:50:C0:87:B2:76:41:77:CA:5D:66:09:AF:CC:96:57:BD:83:DA:D0:B0:88"
+      ]
+    }
+  }
+]
