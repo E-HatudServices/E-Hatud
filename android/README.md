@@ -19,11 +19,26 @@ Workflow: `.github/workflows/build-android.yml`
    `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`.
 2. Actions > Build Android > Run workflow. Enter the version name (e.g. 1.0.0) and,
    optionally, a version code (must go up on every Play upload; empty = run number).
-3. Download the two artifacts `ehatud-customer-…` and `ehatud-rider-…` (signed `.aab`).
+3. Download the artifacts:
+   - `ehatud-customer-…` and `ehatud-rider-…`: signed `.aab` for the Play Console.
+   - `ehatud-customer-…-apk` and `ehatud-rider-…-apk`: signed `.apk` for testers.
 
 The keystore is decoded to a temporary file only for the build and deleted afterwards.
 Pushes and pull requests that touch `android/` also run the workflow; without the
 secrets they build UNSIGNED bundles as a compile check.
+
+## Free testing with the APK (no Play Store)
+
+1. Download the `…-apk` artifact (a `.zip`) and unzip it to get the `.apk`.
+2. Send the `.apk` to testers (Messenger, Google Drive, etc.).
+3. On the tester's phone: open the `.apk`, allow "Install unknown apps" for the app
+   that opened it (Chrome, Files, Messenger), then tap Install.
+4. To update, install a newer APK from a later run over the old one (same signing key,
+   higher version code). Data is kept.
+
+The APK is signed with the upload key, whose SHA-256 is in `/.well-known/assetlinks.json`,
+so it opens full screen without the address bar. If a phone already has the Play Store
+version installed, uninstall it first (different signing key).
 
 ## Make the upload keystore (one time, on a phone)
 
