@@ -1,0 +1,73 @@
+plugins {
+    id "com.android.application"
+}
+
+// Release signing comes only from environment variables (set by CI from GitHub Secrets).
+// No keystore, password or alias is ever stored in this repository.
+def ksPath = System.getenv("ANDROID_KEYSTORE_PATH")
+def ksReady = ksPath && file(ksPath).exists() &&
+        System.getenv("ANDROID_KEYSTORE_PASSWORD") &&
+        System.getenv("ANDROID_KEY_ALIAS") &&
+        System.getenv("ANDROID_KEY_PASSWORD")
+
+android {
+    namespace "click.ehatud"
+    compileSdk 36
+
+    defaultConfig {
+        minSdk 23
+        targetSdk 36
+        versionCode((System.getenv("VERSION_CODE") ?: "1") as Integer)
+        versionName(System.getenv("VERSION_NAME") ?: "1.0.0")
+        manifestPlaceholders = [hostName: "e-hatud.click"]
+    }
+
+    flavorDimensions "app"
+    productFlavors {
+        customer {
+            dimension "app"
+            applicationId "click.ehatud.customer"
+            resValue "string", "app_name", "E-Hatud"
+            manifestPlaceholders += [launchPath: "/customer.html"]
+        }
+        rider {
+            dimension "app"
+            applicationId "click.ehatud.rider"
+            resValue "string", "app_name", "E-Hatud Rider"
+            manifestPlaceholders += [launchPath: "/rider.html"]
+        }
+    }
+
+    signingConfigs {
+        if (ksReady) {
+            release {
+                storeFile file(ksPath)
+                storePassword System.getenv("ANDROID_KEYSTORE_PASSWORD")
+                keyAlias System.getenv("ANDROID_KEY_ALIAS")
+                keyPassword System.getenv("ANDROID_KEY_PASSWORD")
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            if (ksReady) {
+                signingConfig signingConfigs.release
+            }
+        }
+    }
+
+    buildFeatures {
+        resValues true
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+
+dependencies {
+    implementation "com.google.androidbrowserhelper:androidbrowserhelper:2.5.0"
+}

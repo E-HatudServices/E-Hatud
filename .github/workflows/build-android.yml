@@ -1,0 +1,110 @@
+name: Build Android
+
+# Builds the Customer (click.ehatud.customer) and Rider (click.ehatud.rider)
+# release bundles (.aab). Signing uses GitHub Secrets only:
+#   ANDROID_KEYSTORE_BASE64, ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS, ANDROID_KEY_PASSWORD
+# Manual runs (workflow_dispatch) require all four and fail without them.
+# Push / pull request runs without the secrets build UNSIGNED bundles as a compile check.
+
+on:
+  workflow_dispatch:
+    inputs:
+      version_name:
+        description: "Version name shown in the Play Store (e.g. 1.0.0)"
+        required: true
+        default: "1.0.0"
+      version_code:
+        description: "Version code (whole number, must go up each upload). Empty = run number."
+        required: false
+        default: ""
+  push:
+    paths:
+      - "android/**"
+      - ".github/workflows/build-android.yml"
+  pull_request:
+    paths:
+      - "android/**"
+      - ".github/workflows/build-android.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-android-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  bundle:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      VERSION_NAME: ${{ inputs.version_name || '1.0.0' }}
+      VERSION_CODE: ${{ inputs.version_code || github.run_number }}
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: gradle/actions/setup-gradle@v5
+        with:
+          gradle-version: "8.14.3"
+
+      - name: Decode upload keystore
+        id: keystore
+        env:
+          KS_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KS_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASS: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          if [ -n "$KS_B64" ] && [ -n "$KS_PASS" ] && [ -n "$KEY_ALIAS" ] && [ -n "$KEY_PASS" ]; then
+            umask 077
+            printf '%s' "$KS_B64" | tr -d '\r\n ' | base64 -d > "$RUNNER_TEMP/upload.jks"
+            echo "ANDROID_KEYSTORE_PATH=$RUNNER_TEMP/upload.jks" >> "$GITHUB_ENV"
+            echo "signed=true" >> "$GITHUB_OUTPUT"
+            echo "Keystore decoded to a temporary file."
+          elif [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            echo "::error::Signing secrets are missing. Add ANDROID_KEYSTORE_BASE64, ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS and ANDROID_KEY_PASSWORD in Settings > Secrets and variables > Actions."
+            exit 1
+          else
+            echo "signed=false" >> "$GITHUB_OUTPUT"
+            echo "::warning::Signing secrets not available; building UNSIGNED bundles (compile check only)."
+          fi
+
+      - name: Build release bundles
+        env:
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: gradle -p android --no-daemon bundleRelease
+
+      - name: Verify signatures
+        if: steps.keystore.outputs.signed == 'true'
+        run: |
+          for f in android/app/build/outputs/bundle/*Release/*.aab; do
+            jarsigner -verify "$f" | tail -1
+            jarsigner -verify "$f" | grep -q "jar verified" || { echo "::error::$f is not signed"; exit 1; }
+          done
+
+      - name: Upload Customer bundle
+        uses: actions/upload-artifact@v6
+        with:
+          name: ehatud-customer-${{ env.VERSION_NAME }}-${{ env.VERSION_CODE }}${{ steps.keystore.outputs.signed != 'true' && '-UNSIGNED' || '' }}
+          path: android/app/build/outputs/bundle/customerRelease/*.aab
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Upload Rider bundle
+        uses: actions/upload-artifact@v6
+        with:
+          name: ehatud-rider-${{ env.VERSION_NAME }}-${{ env.VERSION_CODE }}${{ steps.keystore.outputs.signed != 'true' && '-UNSIGNED' || '' }}
+          path: android/app/build/outputs/bundle/riderRelease/*.aab
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Remove temporary keystore
+        if: always()
+        run: rm -f "$RUNNER_TEMP/upload.jks"

@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Digital Asset Links: lets Chrome open e-hatud.click full screen once
+         https://e-hatud.click/.well-known/assetlinks.json lists this app's signing fingerprint. -->
+    <string name="asset_statements" translatable="false">
+        [{ \"relation\": [\"delegate_permission/common.handle_all_urls\"],
+           \"target\": { \"namespace\": \"web\", \"site\": \"https://e-hatud.click\" } }]
+    </string>
+</resources>
