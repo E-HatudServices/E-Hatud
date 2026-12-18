@@ -21,10 +21,12 @@ on:
     paths:
       - "android/**"
       - ".github/workflows/build-android.yml"
+      - ".github/scripts/check-signing.sh"
   pull_request:
     paths:
       - "android/**"
       - ".github/workflows/build-android.yml"
+      - ".github/scripts/check-signing.sh"
 
 permissions:
   contents: read
@@ -73,6 +75,14 @@ jobs:
             echo "signed=false" >> "$GITHUB_OUTPUT"
             echo "::warning::Signing secrets not available; building UNSIGNED bundles (compile check only)."
           fi
+
+      - name: Check signing secrets
+        if: steps.keystore.outputs.signed == 'true'
+        env:
+          KS_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASS: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: bash .github/scripts/check-signing.sh "$ANDROID_KEYSTORE_PATH"
 
       - name: Build release bundles
         env:
