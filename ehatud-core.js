@@ -1213,12 +1213,16 @@
     function pct(acc) { return norm(acc && acc.incomePct); }
     function round2(n) { return Math.round(n * 100) / 100; }
     function fareOf(b) { return Number((b && (b.meterFare != null ? b.meterFare : b.fare != null ? b.fare : b.estimateFare)) || 0); }
+    // The Area Operator of the rider's area gets half of E-Hatud's share (90 % rider: 5 % operator, 5 % admin),
+    // recorded on the booking at completion (operatorId, operatorDue).
+    function operatorDue(company) { return round2((Number(company) || 0) / 2); }
     function split(b) {
-      var fare = fareOf(b), p = norm(b && b.riderIncomePct), rider = round2(fare * p / 100);
-      return { fare: fare, pct: p, rider: rider, company: round2(fare - rider) };
+      var fare = fareOf(b), p = norm(b && b.riderIncomePct), rider = round2(fare * p / 100), company = round2(fare - rider);
+      var op = b && b.operatorId && Number(b.operatorDue) > 0 ? Math.min(round2(Number(b.operatorDue)), company) : 0;
+      return { fare: fare, pct: p, rider: rider, company: company, operator: op, admin: round2(company - op), operatorId: op ? String(b.operatorId) : null };
     }
     function peso(n) { var v = round2(Number(n) || 0); return "\u20b1" + v.toLocaleString("en-PH", { minimumFractionDigits: v % 1 ? 2 : 0, maximumFractionDigits: 2 }); }
-    return { PCTS: PCTS, norm: norm, pct: pct, split: split, peso: peso };
+    return { PCTS: PCTS, norm: norm, pct: pct, split: split, operatorDue: operatorDue, peso: peso };
   })();
 
   /* Service areas: one Area Operator per city/municipality. A booking's area is the city of its

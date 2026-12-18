@@ -3106,6 +3106,11 @@
     }
 
     // Area Operator system: each rider serves one city / municipality (rider_accounts/<id>/area).
+    let areaOperators = {};
+    function myAreaOperator() {
+      const area = getRiderArea(), op = area && areaOperators[area];
+      return op && typeof op.uid === "string" && op.uid ? op : null;
+    }
     function getRiderArea() {
       return EHatud.areas.norm(currentRiderAccount && currentRiderAccount.area);
     }
@@ -3606,7 +3611,16 @@
         };
         // E-Hatud's share is taken from the rider's wallet (once per trip, see applyWalletDeduction).
         const walletDue = EHatud.income.split({ ...live, ...completion }).company;
-        if (walletDue > 0) completion.walletDue = walletDue;
+        if (walletDue > 0) {
+          completion.walletDue = walletDue;
+          // Half of E-Hatud's share goes to the Area Operator of this rider's area (credited from their console).
+          const areaOp = myAreaOperator();
+          if (areaOp) {
+            completion.operatorId = areaOp.uid;
+            completion.operatorName = String(areaOp.name || "Operator").slice(0, 80);
+            completion.operatorDue = EHatud.income.operatorDue(walletDue);
+          }
+        }
         if (isSugo) {
           completion.itemCost = m.itemCost;
           completion.totalDue = finalAmount + m.itemCost;
@@ -4416,6 +4430,8 @@
       }, () => {}));
 
       riderWallet = null; riderWalletTx = [];
+      // Area → Operator map (public), so a completed trip records who gets the operator share.
+      riderUnsubs.push(onValue(ref(rtdb, "e_hatud/area_operators"), (snap) => { areaOperators = snap.val() || {}; }, () => {}));
       riderUnsubs.push(onValue(ref(rtdb, `e_hatud/rider_wallets/${id}`), (snap) => {
         riderWallet = snap.val() || { balance: 0 };
         renderRiderWallet();
