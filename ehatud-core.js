@@ -1221,9 +1221,31 @@
     return { PCTS: PCTS, norm: norm, pct: pct, split: split, peso: peso };
   })();
 
+  /* Service areas: one Area Operator per city/municipality. A booking's area is the city of its
+   * pickup point (official barangay boundaries, else the nearest barangay within 3 km). */
+  var areas = (function () {
+    var LIST = ["El Salvador City", "Opol", "Alubijid", "Laguindingan"];
+    function norm(v) { return LIST.indexOf(String(v || "")) >= 0 ? String(v) : null; }
+    function ofCoords(c) {
+      if (!c || typeof c.lat !== "number" || typeof c.lng !== "number" || !isFinite(c.lat) || !isFinite(c.lng)) return null;
+      var B = W.EHatudBarangays;
+      if (!B) return null;
+      var hit = B.locate(c.lat, c.lng);
+      if (hit) return norm(hit.city);
+      var best = null, bestKm = 3;
+      B.list.forEach(function (b) {
+        var km = haversineKm({ lat: b.lat, lng: b.lng }, c);
+        if (km < bestKm) { bestKm = km; best = b; }
+      });
+      return best ? norm(best.city) : null;
+    }
+    function ofBooking(b) { return (b && norm(b.area)) || ofCoords(b && b.pickupCoords); }
+    return { LIST: LIST, norm: norm, ofCoords: ofCoords, ofBooking: ofBooking };
+  })();
+
   /* Safe mode: open any page with ?safe=1 to disable voice/updater/SW and wipe E-Hatud caches (for troubleshooting). */
   if (/[?&]safe=1/.test(location.search)) {
-    W.EHatud = { now: now, trustedNow: now, setServerOffset: setServerOffset, meter: meter, gps: gps, map: mapKit, sugoPickupText: sugoPickupText, cleanPlace: cleanPlace, sugoBoxesHTML: sugoBoxesHTML, chat: chat, call: call, creds: creds, serial: serial, income: income,
+    W.EHatud = { now: now, trustedNow: now, setServerOffset: setServerOffset, meter: meter, gps: gps, map: mapKit, sugoPickupText: sugoPickupText, cleanPlace: cleanPlace, sugoBoxesHTML: sugoBoxesHTML, chat: chat, call: call, creds: creds, serial: serial, income: income, areas: areas,
       voice: { muted: true, say: function () {}, meterEvent: function () { return false; }, setMuted: function () { return true; }, toggle: function () { return true; } }, updater: { init: function () {}, onRemote: function () {} } };
     if ("serviceWorker" in navigator) navigator.serviceWorker.getRegistrations().then(function (rs) { rs.forEach(function (r) { r.unregister(); }); });
     if (W.caches) caches.keys().then(function (ks) { ks.forEach(function (k) { caches.delete(k); }); });
@@ -1335,7 +1357,7 @@
   }
 
   W.EHatud = {
-    now: now, trustedNow: now, setServerOffset: setServerOffset, voice: voice, meter: meter, gps: gps, map: mapKit, sugoPickupText: sugoPickupText, cleanPlace: cleanPlace, sugoBoxesHTML: sugoBoxesHTML, chat: chat, call: call, creds: creds, serial: serial, income: income,
+    now: now, trustedNow: now, setServerOffset: setServerOffset, voice: voice, meter: meter, gps: gps, map: mapKit, sugoPickupText: sugoPickupText, cleanPlace: cleanPlace, sugoBoxesHTML: sugoBoxesHTML, chat: chat, call: call, creds: creds, serial: serial, income: income, areas: areas,
     updater: { init: function (o) { if (o && o.hasActiveTrip) hasActiveTrip = o.hasActiveTrip; buildUI(); }, onRemote: onRemote }
   };
 

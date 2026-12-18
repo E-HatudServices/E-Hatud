@@ -218,6 +218,7 @@
                   <span id="settings-rider-approval-pill" class="text-[10px] font-extrabold uppercase px-2 py-0.5 rounded bg-amber-100 text-amber-800">PENDING</span>
                 </div>
                 <p id="settings-rider-phone" class="text-xs text-slate-500 truncate mt-0.5">---</p>
+                <p id="settings-rider-area" class="text-xs font-semibold text-emerald-800 truncate mt-0.5"></p>
               </div>
             </div>
 
@@ -227,6 +228,21 @@
               <span>Log Out</span>
             </button>
           </div>
+
+          <form id="settings-area-picker" class="hidden rounded-xl border border-amber-300 bg-amber-50 p-2.5 space-y-2" onsubmit="saveRiderArea(event)">
+            <label for="settings-area-select" class="block text-[11px] font-extrabold text-amber-900">Choose your Service Area to receive bookings</label>
+            <div class="flex gap-2">
+              <select id="settings-area-select" required class="flex-1 min-w-0 min-h-[40px] px-2.5 rounded-xl bg-white border border-amber-300 text-sm text-slate-900 outline-none">
+                <option value="">Choose city / municipality</option>
+                <option>El Salvador City</option>
+                <option>Opol</option>
+                <option>Alubijid</option>
+                <option>Laguindingan</option>
+              </select>
+              <button type="submit" class="min-h-[40px] px-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold">Save</button>
+            </div>
+            <p class="text-[10px] text-amber-800">Only the Admin can change it later.</p>
+          </form>
 
           <div class="eh-photo-notice flex items-start gap-2 rounded-xl border border-emerald-200 bg-emerald-50/70 px-2.5 py-2" id="settings-photo-notice">
             <i class="fa-solid fa-circle-info text-emerald-600 text-xs mt-0.5" aria-hidden="true"></i>
@@ -499,6 +515,18 @@
             <input type="tel" id="rider-reg-phone" required oninput="setRiderRegPhoneError('')" placeholder="09XX XXX XXXX"
               class="w-full min-h-[44px] px-3.5 py-2 rounded-xl bg-white border border-slate-200 focus:border-emerald-500 text-sm text-slate-900 outline-none" />
             <p id="rider-reg-phone-error" class="hidden mt-1.5 text-[11px] font-bold text-red-600 leading-snug" role="alert"></p>
+          </div>
+          <div>
+            <label for="rider-reg-area" class="block text-xs font-bold text-slate-700 mb-1">Service Area *</label>
+            <select id="rider-reg-area" required
+              class="w-full min-h-[44px] px-3 py-2 rounded-xl bg-white border border-slate-200 focus:border-emerald-500 text-sm text-slate-900 outline-none">
+              <option value="">Choose your city / municipality</option>
+              <option>El Salvador City</option>
+              <option>Opol</option>
+              <option>Alubijid</option>
+              <option>Laguindingan</option>
+            </select>
+            <p class="mt-1 text-[11px] text-slate-500 leading-snug">You only receive bookings and Sugo in this area.</p>
           </div>
           <div class="space-y-1.5">
             <label class="block text-xs font-bold text-slate-700">Driver's License, OR &amp; CR</label>
@@ -1923,9 +1951,10 @@
       const name = document.getElementById("rider-reg-name").value.trim();
       const phoneRaw = document.getElementById("rider-reg-phone").value.trim();
       const password = document.getElementById("rider-reg-password").value;
+      const area = EHatud.areas.norm(document.getElementById("rider-reg-area").value);
       const phoneKey = normalizePhone(phoneRaw);
 
-      if (!name || phoneKey.length < 7 || password.length < 4) {
+      if (!name || phoneKey.length < 7 || !area || password.length < 4) {
         showToast("Please fill all required rider fields.", "error");
         return;
       }
@@ -1950,18 +1979,19 @@
           showToast(DUPLICATE_RIDER_MSG, "error");
           return;
         }
-        await createRiderAccount(accounts, { name, phoneKey, password });
+        await createRiderAccount(accounts, { name, phoneKey, area, password });
       } finally {
         riderRegisterBusy = false;
       }
     };
 
-    async function createRiderAccount(accounts, { name, phoneKey, password }) {
+    async function createRiderAccount(accounts, { name, phoneKey, area, password }) {
       const newAcc = {
         id: "RDR-" + EHatud.now(),
         role: "rider",
         name,
         phone: phoneKey,
+        area,
         avatar: regPhotos.avatar || "",
         driversLicense: regPhotos.driversLicense || "",
         orPhoto: regPhotos.orPhoto || "",
@@ -2173,6 +2203,11 @@
 
       nameEl.textContent = rName;
       phoneEl.textContent = rPhone;
+      const myArea = getRiderArea();
+      const areaEl = document.getElementById("settings-rider-area");
+      if (areaEl) areaEl.textContent = myArea ? `Area: ${myArea}` : "Area: not set";
+      const areaPicker = document.getElementById("settings-area-picker");
+      if (areaPicker) areaPicker.classList.toggle("hidden", Boolean(myArea));
       renderSettingsMediaSlots();
 
       const status = getRiderFieldValue(currentRiderAccount, ["approvalStatus", "status"], "pending");
@@ -3048,6 +3083,13 @@
       if (!pickupCity) {
         return { eligible: false, reason: "Pick-up area unknown", pickupCity: "", riderCity };
       }
+      const myArea = getRiderArea();
+      if (!myArea) {
+        return { eligible: false, reason: "Choose your Service Area in Settings first", pickupCity, riderCity, noArea: true };
+      }
+      if (myArea !== pickupCity) {
+        return { eligible: false, reason: `Outside your area (${pickupCity})`, pickupCity, riderCity };
+      }
       if (!riderCity) {
         return { eligible: false, reason: `Pick-up is in ${pickupCity} (You are outside service area)`, pickupCity, riderCity };
       }
@@ -3062,6 +3104,41 @@
       }
       return { eligible: true, reason: "", pickupCity, riderCity };
     }
+
+    // Area Operator system: each rider serves one city / municipality (rider_accounts/<id>/area).
+    function getRiderArea() {
+      return EHatud.areas.norm(currentRiderAccount && currentRiderAccount.area);
+    }
+    function bookingAreaOf(b) {
+      return EHatud.areas.ofBooking(b) || EHatud.areas.norm(detectAreaCityFromBooking(b));
+    }
+    // Riders only see bookings of their own area (all of them until an area is chosen).
+    function isBookingInMyArea(b) {
+      const mine = getRiderArea();
+      if (!mine) return true;
+      const area = bookingAreaOf(b);
+      return !area || area === mine;
+    }
+    window.saveRiderArea = async function (e) {
+      if (e) e.preventDefault();
+      if (!currentRiderAccount) return;
+      if (getRiderArea()) { showToast("Your area is already set. Ask the Admin to change it.", "info"); return; }
+      const area = EHatud.areas.norm(document.getElementById("settings-area-select").value);
+      if (!area) { showToast("Please choose your Service Area.", "error"); return; }
+      try {
+        if (isFirebaseLive && rtdb) await withTimeout(set(ref(rtdb, `e_hatud/rider_accounts/${currentRiderAccount.id}/area`), area), 8000);
+      } catch (err) {
+        showToast("Could not save your area. Check your connection and try again.", "error");
+        return;
+      }
+      currentRiderAccount = { ...currentRiderAccount, area };
+      try { localStorage.setItem(STORAGE_KEY_RIDER_SESSION, JSON.stringify(currentRiderAccount)); } catch (err) {}
+      const accounts = loadAccounts();
+      const i = accounts.findIndex((a) => a.id === currentRiderAccount.id && a.role === "rider");
+      if (i >= 0) { accounts[i] = { ...accounts[i], area }; try { localStorage.setItem(STORAGE_KEY_ACCOUNTS, JSON.stringify(accounts)); } catch (err) {} }
+      showToast(`Service Area set to ${area}.`, "success");
+      renderRiderView();
+    };
 
     function getMyActiveBooking() {
       if (!currentRiderAccount) return null;
@@ -4059,7 +4136,7 @@
       pendingSection.classList.remove("hidden");
 
       const pending = allBookings
-        .filter((b) => b.status === "pending")
+        .filter((b) => b.status === "pending" && isBookingInMyArea(b))
         .sort((a, b) => (b.createdAtMs || 0) - (a.createdAtMs || 0));
 
       pendingBadge.textContent = pending.length;

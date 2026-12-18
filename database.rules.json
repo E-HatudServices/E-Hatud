@@ -34,7 +34,7 @@
         }
       },
       "riders": {
-        ".read": "auth.uid === 'HwP4ubLT8Qh4JRJWxgJVwibWNso2'",
+        ".read": "auth.uid === 'HwP4ubLT8Qh4JRJWxgJVwibWNso2' || (auth != null && root.child('e_hatud/operators/' + auth.uid + '/active').val() === true)",
         ".indexOn": [
           "isOnline"
         ],
@@ -117,6 +117,10 @@
           "passAlgo": {
             ".write": "auth.uid === 'HwP4ubLT8Qh4JRJWxgJVwibWNso2' || (auth != null && !newData.exists())",
             ".validate": "auth.uid === 'HwP4ubLT8Qh4JRJWxgJVwibWNso2'"
+          },
+          "area": {
+            ".write": "auth.uid === 'HwP4ubLT8Qh4JRJWxgJVwibWNso2' || (auth != null && (!data.exists() || newData.val() === data.val()))",
+            ".validate": "newData.isString() && newData.val().matches(/^(El Salvador City|Opol|Alubijid|Laguindingan)$/)"
           }
         }
       },
@@ -325,7 +329,7 @@
         "$rid": {
           ".write": "auth != null",
           "balance": {
-            ".validate": "newData.isNumber() && (auth.uid === 'HwP4ubLT8Qh4JRJWxgJVwibWNso2' || (data.exists() ? newData.val() <= data.val() : newData.val() <= 0))"
+            ".validate": "newData.isNumber() && (auth.uid === 'HwP4ubLT8Qh4JRJWxgJVwibWNso2' || ((auth != null && root.child('e_hatud/operators/' + auth.uid + '/active').val() === true) && root.child('e_hatud/rider_accounts/' + $rid + '/area').val() === root.child('e_hatud/operators/' + auth.uid + '/area').val() && newData.val() > (data.exists() ? data.val() : 0) && newData.parent().parent().parent().child('operator_wallets/' + auth.uid + '/balance').isNumber() && (newData.parent().parent().parent().child('operator_wallets/' + auth.uid + '/balance').val() - (root.child('e_hatud/operator_wallets/' + auth.uid + '/balance').val() - (newData.val() - (data.exists() ? data.val() : 0)))) < 0.005 && (newData.parent().parent().parent().child('operator_wallets/' + auth.uid + '/balance').val() - (root.child('e_hatud/operator_wallets/' + auth.uid + '/balance').val() - (newData.val() - (data.exists() ? data.val() : 0)))) > -0.005) || (data.exists() ? newData.val() <= data.val() : newData.val() <= 0))"
           },
           "applied": {
             "$bid": {
@@ -345,7 +349,60 @@
         "$rid": {
           "$tx": {
             ".write": "auth.uid === 'HwP4ubLT8Qh4JRJWxgJVwibWNso2' || (auth != null && !data.exists())",
-            ".validate": "newData.hasChildren(['type', 'amount', 'atMs']) && newData.child('amount').isNumber() && newData.child('amount').val() > 0 && newData.child('atMs').isNumber() && (auth.uid === 'HwP4ubLT8Qh4JRJWxgJVwibWNso2' ? newData.child('type').val().matches(/^(topup|deduct|correction)$/) : newData.child('type').val() === 'deduct')"
+            ".validate": "newData.hasChildren(['type', 'amount', 'atMs']) && newData.child('amount').isNumber() && newData.child('amount').val() > 0 && newData.child('atMs').isNumber() && (auth.uid === 'HwP4ubLT8Qh4JRJWxgJVwibWNso2' ? newData.child('type').val().matches(/^(topup|deduct|correction)$/) : (newData.child('type').val() === 'deduct' || (newData.child('type').val() === 'topup' && (auth != null && root.child('e_hatud/operators/' + auth.uid + '/active').val() === true) && newData.child('by').val() === auth.uid && root.child('e_hatud/rider_accounts/' + $rid + '/area').val() === root.child('e_hatud/operators/' + auth.uid + '/area').val())))"
+          }
+        }
+      },
+      "operators": {
+        ".read": "auth.uid === 'HwP4ubLT8Qh4JRJWxgJVwibWNso2'",
+        "$uid": {
+          ".read": "auth.uid === 'HwP4ubLT8Qh4JRJWxgJVwibWNso2' || auth.uid === $uid",
+          ".write": "auth.uid === 'HwP4ubLT8Qh4JRJWxgJVwibWNso2'",
+          ".validate": "newData.hasChildren(['name', 'email', 'area', 'active']) && newData.child('name').isString() && newData.child('name').val().length <= 80 && newData.child('email').isString() && newData.child('area').isString() && newData.child('area').val().matches(/^(El Salvador City|Opol|Alubijid|Laguindingan)$/) && newData.child('active').isBoolean()"
+        }
+      },
+      "operator_wallets": {
+        ".read": "auth.uid === 'HwP4ubLT8Qh4JRJWxgJVwibWNso2'",
+        "$uid": {
+          ".read": "auth.uid === 'HwP4ubLT8Qh4JRJWxgJVwibWNso2' || auth.uid === $uid",
+          ".write": "auth.uid === 'HwP4ubLT8Qh4JRJWxgJVwibWNso2' || (auth.uid === $uid && (auth != null && root.child('e_hatud/operators/' + auth.uid + '/active').val() === true))",
+          "balance": {
+            ".validate": "newData.isNumber() && newData.val() >= 0 && (auth.uid === 'HwP4ubLT8Qh4JRJWxgJVwibWNso2' || (data.exists() && newData.val() < data.val()))"
+          },
+          "updatedAtMs": {
+            ".validate": "newData.isNumber()"
+          },
+          "$other": {
+            ".validate": false
+          }
+        }
+      },
+      "operator_topups": {
+        ".read": "auth.uid === 'HwP4ubLT8Qh4JRJWxgJVwibWNso2'",
+        "$uid": {
+          ".read": "auth.uid === 'HwP4ubLT8Qh4JRJWxgJVwibWNso2' || auth.uid === $uid",
+          "$req": {
+            ".write": "auth.uid === 'HwP4ubLT8Qh4JRJWxgJVwibWNso2' || (auth.uid === $uid && (auth != null && root.child('e_hatud/operators/' + auth.uid + '/active').val() === true) && !data.exists() && newData.child('status').val() === 'pending')",
+            ".validate": "newData.hasChildren(['amount', 'status', 'createdAtMs']) && newData.child('amount').isNumber() && newData.child('amount').val() > 0 && newData.child('amount').val() <= 1000000 && newData.child('status').isString() && newData.child('status').val().matches(/^(pending|approved|rejected)$/) && newData.child('createdAtMs').isNumber()",
+            "reference": {
+              ".validate": "newData.isString() && newData.val().length <= 120"
+            },
+            "note": {
+              ".validate": "newData.isString() && newData.val().length <= 300"
+            },
+            "proof": {
+              ".validate": "newData.isString() && newData.val().length <= 600000"
+            }
+          }
+        }
+      },
+      "operator_tx": {
+        ".read": "auth.uid === 'HwP4ubLT8Qh4JRJWxgJVwibWNso2'",
+        "$uid": {
+          ".read": "auth.uid === 'HwP4ubLT8Qh4JRJWxgJVwibWNso2' || auth.uid === $uid",
+          "$tx": {
+            ".write": "auth.uid === 'HwP4ubLT8Qh4JRJWxgJVwibWNso2' || (auth.uid === $uid && (auth != null && root.child('e_hatud/operators/' + auth.uid + '/active').val() === true) && !data.exists())",
+            ".validate": "newData.hasChildren(['type', 'amount', 'atMs']) && newData.child('amount').isNumber() && newData.child('amount').val() > 0 && newData.child('atMs').isNumber() && (auth.uid === 'HwP4ubLT8Qh4JRJWxgJVwibWNso2' ? newData.child('type').val().matches(/^(load|transfer|correction)$/) : newData.child('type').val() === 'transfer')"
           }
         }
       }

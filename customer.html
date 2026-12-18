@@ -4407,6 +4407,8 @@
         pickupCity: route.pickupLoc ? route.pickupLoc.city : "",
         pickupNote: isSugo ? sugoPickupLandmark : locNote,
         pickupCoords: route.pickupCoords ? { lat: Number(route.pickupCoords.lat), lng: Number(route.pickupCoords.lng) } : null,
+        // Service area (city) of the pickup: only riders of this area see the booking.
+        area: (route.pickupCoords && EHatud.areas.ofCoords({ lat: Number(route.pickupCoords.lat), lng: Number(route.pickupCoords.lng) })) || EHatud.areas.norm(route.pickupLoc && route.pickupLoc.city) || null,
         dropoffName: isSugo ? gpsAreaText : `${route.dropoffLoc.name}, ${route.dropoffLoc.city}`,
         dropoffMethod: isSugo ? "Live GPS" : (customDropoffCoords ? "Map Pin" : "Barangay"),
         dropoffNote: dNote,
