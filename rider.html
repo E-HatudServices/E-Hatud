@@ -238,6 +238,7 @@
                 <option>Opol</option>
                 <option>Alubijid</option>
                 <option>Laguindingan</option>
+                <option>Cagayan de Oro City</option>
               </select>
               <button type="submit" class="min-h-[40px] px-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold">Save</button>
             </div>
@@ -525,6 +526,7 @@
               <option>Opol</option>
               <option>Alubijid</option>
               <option>Laguindingan</option>
+              <option>Cagayan de Oro City</option>
             </select>
             <p class="mt-1 text-[11px] text-slate-500 leading-snug">You only receive bookings and Sugo in this area.</p>
           </div>
@@ -2996,6 +2998,7 @@
       if (/\balubijid\b/.test(t)) return "Alubijid";
       if (/\blaguindingan\b/.test(t)) return "Laguindingan";
       if (/\bopol\b/.test(t)) return "Opol";
+      if (/\b(cagayan de oro|cdo)\b/.test(t)) return "Cagayan de Oro City";
       return "";
     }
 

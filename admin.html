@@ -396,6 +396,7 @@
                 <option>Opol</option>
                 <option>Alubijid</option>
                 <option>Laguindingan</option>
+                <option>Cagayan de Oro City</option>
                   </select></label>
                 <label class="block"><span class="font-bold text-slate-700">Email *</span>
                   <input id="op-email" type="email" required autocomplete="off" placeholder="operator@email.com" class="mt-1 w-full min-h-[40px] rounded-xl border border-slate-300 px-3 py-2 text-sm outline-none focus:border-emerald-500" /></label>
@@ -2747,7 +2748,7 @@
 
     function detectRiderArea(rider) {
       const explicitCity = String(rider.city || rider.municipality || rider.areaCity || "").trim();
-      const knownAreas = ["El Salvador City", "Alubijid", "Laguindingan", "Opol"];
+      const knownAreas = ["El Salvador City", "Alubijid", "Laguindingan", "Opol", "Cagayan de Oro City"];
 
       if (explicitCity) {
         const matchedExplicit = knownAreas.find(
@@ -2905,7 +2906,8 @@
         "El Salvador City": 0,
         "Alubijid": 0,
         "Laguindingan": 0,
-        "Opol": 0
+        "Opol": 0,
+        "Cagayan de Oro City": 0
       };
       allOnline.forEach((r) => {
         if (Object.prototype.hasOwnProperty.call(areaCounts, r.detectedArea)) {
@@ -2920,7 +2922,8 @@
           { key: "El Salvador City", label: "El Salvador", count: areaCounts["El Salvador City"] },
           { key: "Alubijid", label: "Alubijid", count: areaCounts["Alubijid"] },
           { key: "Laguindingan", label: "Laguindingan", count: areaCounts["Laguindingan"] },
-          { key: "Opol", label: "Opol", count: areaCounts["Opol"] }
+          { key: "Opol", label: "Opol", count: areaCounts["Opol"] },
+          { key: "Cagayan de Oro City", label: "Cagayan de Oro", count: areaCounts["Cagayan de Oro City"] }
         ];
 
         areaBreakdownEl.innerHTML = pills.map((p) => {

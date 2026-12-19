@@ -2,7 +2,7 @@
   "id": "./rider.html",
   "name": "E-Hatud Rider",
   "short_name": "E-Hatud Rider",
-  "description": "E-Hatud Rider Console for ride bookings and sugo across Alubijid, Laguindingan, El Salvador City, and Opol.",
+  "description": "E-Hatud Rider Console for ride bookings and sugo across E-Hatud service areas.",
   "start_url": "./rider.html",
   "scope": "./",
   "display": "standalone",
