@@ -366,6 +366,10 @@
             class="city-filter-pill px-3 py-1.5 rounded-full text-xs font-semibold bg-white border border-slate-200 text-slate-600 hover:bg-slate-100 shrink-0 transition">
             Alubijid
           </button>
+          <button type="button" onclick="playTapSound(); setModalCityFilter('Cagayan de Oro City')" data-city="Cagayan de Oro City"
+            class="city-filter-pill px-3 py-1.5 rounded-full text-xs font-semibold bg-white border border-slate-200 text-slate-600 hover:bg-slate-100 shrink-0 transition">
+            Cagayan de Oro
+          </button>
           <button type="button" onclick="playTapSound(); setModalCityFilter('El Salvador City')" data-city="El Salvador City"
             class="city-filter-pill px-3 py-1.5 rounded-full text-xs font-semibold bg-white border border-slate-200 text-slate-600 hover:bg-slate-100 shrink-0 transition">
             El Salvador City
@@ -403,8 +407,9 @@
           <span id="map-picker-step-num" class="w-5 h-5 rounded-full bg-emerald-600 text-white text-[10px] flex items-center justify-center shrink-0">1</span>
           <span id="map-picker-hint-text">Select Area</span>
         </p>
-        <div id="map-picker-areas" class="grid grid-cols-4 gap-1.5">
+        <div id="map-picker-areas" class="grid grid-cols-3 gap-1.5">
           <button type="button" data-area="Alubijid" onclick="playTapSound(); selectMapPickerArea('Alubijid')" class="map-picker-area">Alubijid</button>
+          <button type="button" data-area="Cagayan de Oro City" onclick="playTapSound(); selectMapPickerArea('Cagayan de Oro City')" class="map-picker-area">Cagayan de Oro</button>
           <button type="button" data-area="El Salvador City" onclick="playTapSound(); selectMapPickerArea('El Salvador City')" class="map-picker-area">El Salvador City</button>
           <button type="button" data-area="Laguindingan" onclick="playTapSound(); selectMapPickerArea('Laguindingan')" class="map-picker-area">Laguindingan</button>
           <button type="button" data-area="Opol" onclick="playTapSound(); selectMapPickerArea('Opol')" class="map-picker-area">Opol</button>
@@ -4090,7 +4095,7 @@
       });
     }
 
-    const CITY_FILTER_ORDER = ["Alubijid", "El Salvador City", "Laguindingan", "Opol"];
+    const CITY_FILTER_ORDER = ["Alubijid", "Cagayan de Oro City", "El Salvador City", "Laguindingan", "Opol"];
     function barangaySortName(loc) {
       return String(loc.name || "").replace(/^brgy\.?\s*/i, "").trim().toLowerCase();
     }
@@ -4098,9 +4103,10 @@
     function sortBarangaysPoblacionFirst(list) {
       return list.slice().sort((a, b) => {
         const an = barangaySortName(a), bn = barangaySortName(b);
-        const ap = an === "poblacion" ? 0 : 1, bp = bn === "poblacion" ? 0 : 1;
+        // Poblacion, then named barangays A–Z, then numbered ones (e.g. Cagayan de Oro's Brgy. 1–40) in number order.
+        const ap = an === "poblacion" ? 0 : /^\d/.test(an) ? 2 : 1, bp = bn === "poblacion" ? 0 : /^\d/.test(bn) ? 2 : 1;
         if (ap !== bp) return ap - bp;
-        if (an !== bn) return an.localeCompare(bn);
+        if (an !== bn) return an.localeCompare(bn, undefined, { numeric: true });
         return CITY_FILTER_ORDER.indexOf(a.city) - CITY_FILTER_ORDER.indexOf(b.city);
       });
     }

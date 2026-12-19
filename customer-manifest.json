@@ -2,7 +2,7 @@
   "id": "./customer.html",
   "name": "E-Hatud",
   "short_name": "E-Hatud Book",
-  "description": "E-Hatud online booking for passengers and sugo across Alubijid, Laguindingan, El Salvador City, and Opol.",
+  "description": "E-Hatud online booking for passengers and sugo across E-Hatud service areas.",
   "start_url": "./customer.html",
   "scope": "./",
   "display": "standalone",

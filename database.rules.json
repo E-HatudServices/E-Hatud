@@ -120,7 +120,7 @@
           },
           "area": {
             ".write": "auth.uid === 'HwP4ubLT8Qh4JRJWxgJVwibWNso2' || (auth != null && (!data.exists() || newData.val() === data.val()))",
-            ".validate": "newData.isString() && newData.val().matches(/^(El Salvador City|Opol|Alubijid|Laguindingan)$/)"
+            ".validate": "newData.isString() && newData.val().matches(/^(El Salvador City|Opol|Alubijid|Laguindingan|Cagayan de Oro City)$/)"
           }
         }
       },
@@ -358,10 +358,10 @@
         "$uid": {
           ".read": "auth.uid === 'HwP4ubLT8Qh4JRJWxgJVwibWNso2' || auth.uid === $uid",
           ".write": "auth.uid === 'HwP4ubLT8Qh4JRJWxgJVwibWNso2'",
-          ".validate": "newData.hasChildren(['name', 'email', 'area', 'active']) && newData.child('name').isString() && newData.child('name').val().length <= 80 && newData.child('email').isString() && newData.child('area').isString() && newData.child('area').val().matches(/^(El Salvador City|Opol|Alubijid|Laguindingan)$/) && newData.child('active').isBoolean()",
+          ".validate": "newData.hasChildren(['name', 'email', 'area', 'active']) && newData.child('name').isString() && newData.child('name').val().length <= 80 && newData.child('email').isString() && newData.child('area').isString() && newData.child('area').val().matches(/^(El Salvador City|Opol|Alubijid|Laguindingan|Cagayan de Oro City)$/) && newData.child('active').isBoolean()",
           "areas": {
             "$a": {
-              ".validate": "$a.matches(/^(El Salvador City|Opol|Alubijid|Laguindingan)$/) && newData.val() === true"
+              ".validate": "$a.matches(/^(El Salvador City|Opol|Alubijid|Laguindingan|Cagayan de Oro City)$/) && newData.val() === true"
             }
           }
         }
@@ -418,7 +418,7 @@
         ".read": "auth != null",
         "$area": {
           ".write": "auth.uid === 'HwP4ubLT8Qh4JRJWxgJVwibWNso2'",
-          ".validate": "$area.matches(/^(El Salvador City|Opol|Alubijid|Laguindingan)$/) && newData.hasChildren(['uid', 'name']) && newData.child('uid').isString() && newData.child('name').isString() && newData.parent().parent().child('operators/' + newData.child('uid').val() + '/active').val() === true && (newData.parent().parent().child('operators/' + newData.child('uid').val() + '/area').val() === $area || newData.parent().parent().child('operators/' + newData.child('uid').val() + '/areas/' + $area).val() === true)"
+          ".validate": "$area.matches(/^(El Salvador City|Opol|Alubijid|Laguindingan|Cagayan de Oro City)$/) && newData.hasChildren(['uid', 'name']) && newData.child('uid').isString() && newData.child('name').isString() && newData.parent().parent().child('operators/' + newData.child('uid').val() + '/active').val() === true && (newData.parent().parent().child('operators/' + newData.child('uid').val() + '/area').val() === $area || newData.parent().parent().child('operators/' + newData.child('uid').val() + '/areas/' + $area).val() === true)"
         }
       }
     }

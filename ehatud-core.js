@@ -1228,7 +1228,7 @@
   /* Service areas: one Area Operator per city/municipality. A booking's area is the city of its
    * pickup point (official barangay boundaries, else the nearest barangay within 3 km). */
   var areas = (function () {
-    var LIST = ["El Salvador City", "Opol", "Alubijid", "Laguindingan"];
+    var LIST = ["El Salvador City", "Opol", "Alubijid", "Laguindingan", "Cagayan de Oro City"];
     function norm(v) { return LIST.indexOf(String(v || "")) >= 0 ? String(v) : null; }
     function ofCoords(c) {
       if (!c || typeof c.lat !== "number" || typeof c.lng !== "number" || !isFinite(c.lat) || !isFinite(c.lng)) return null;
